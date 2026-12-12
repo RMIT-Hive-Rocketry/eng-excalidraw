@@ -1,0 +1,16 @@
+{
+  "name": "eng-excalidraw",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./excalidraw-app/build",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [
+    {
+      "pattern": "eng-excalidraw.hiverocketry.com",
+      "custom_domain": true
+    }
+  ]
+}

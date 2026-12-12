@@ -1360,6 +1360,7 @@ export type AppClassProperties = {
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
+  insertNewElement: App["insertNewElement"];
   onExportImage: App["onExportImage"];
   viewport: App["viewport"];
   wheel: App["wheel"];

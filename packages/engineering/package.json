@@ -70,7 +70,8 @@
   },
   "dependencies": {
     "@excalidraw/common": "workspace:*",
-    "@excalidraw/math": "workspace:*"
+    "@excalidraw/math": "workspace:*",
+    "mathjax-full": "3.2.2"
   },
   "scripts": {
     "gen:types": "rimraf types && tsc",

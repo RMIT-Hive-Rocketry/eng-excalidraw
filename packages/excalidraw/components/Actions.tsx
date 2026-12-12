@@ -53,6 +53,7 @@ import {
 } from "./icons";
 
 import { Island } from "./Island";
+import { SymbolPicker } from "./Engineering/SymbolPicker";
 
 import { getShapeActionPredicates } from "./shapeActionPredicates";
 
@@ -195,6 +196,7 @@ export const SelectedShapeActions = ({
           <fieldset>{renderAction("changeFontFamily")}</fieldset>
           {renderAction("changeFontSize")}
           {predicates.textAlign && renderAction("changeTextAlign")}
+          <SymbolPicker app={app} />
         </>
       )}
 

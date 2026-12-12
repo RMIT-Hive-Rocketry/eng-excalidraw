@@ -870,6 +870,12 @@
     "balloonsAndStamps": "Balloons & Stamps",
     "balloonPrefixLabel": "Prefix",
     "balloonNumberLabel": "Number",
-    "balloonStyleLabel": "Style"
+    "balloonStyleLabel": "Style",
+    "latexDialogTitle": "LaTeX Math Equation",
+    "latexFontSize": "Size",
+    "latexColor": "Color",
+    "latexInsert": "Insert Equation",
+    "latexUpdate": "Update Equation",
+    "symbolPickerTitle": "Engineering symbols"
   }
 }

@@ -64,6 +64,7 @@ import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
+import { LatexDialog } from "./Engineering/LatexDialog";
 import { ScaleCalibrationModal } from "./Engineering/ScaleCalibrationModal";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
@@ -940,6 +941,18 @@ const LayerUI = ({
             }
           />
         )}
+      {defaultUIEnabled && appState.openDialog?.name === "engineeringLatex" && (
+        <LatexDialog
+          elementId={appState.openDialog.elementId}
+          x={appState.openDialog.x}
+          y={appState.openDialog.y}
+          onClose={() =>
+            setAppState({
+              openDialog: null,
+            })
+          }
+        />
+      )}
       {editorInterface.formFactor === "phone" && (
         <MobileMenu
           app={app}

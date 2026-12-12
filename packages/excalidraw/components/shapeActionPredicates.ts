@@ -1,3 +1,4 @@
+import { getEngineeringData } from "@excalidraw/engineering";
 import { isTransparent } from "@excalidraw/common";
 
 import {
@@ -179,7 +180,8 @@ export const getShapeActionPredicates = (
     cropEditor:
       !appState.croppingElementId &&
       singleSelected &&
-      isImageElement(targetElements[0]),
+      isImageElement(targetElements[0]) &&
+      getEngineeringData(targetElements[0])?.kind !== "latex",
     lineEditor:
       !appState.selectedLinearElement?.isEditing &&
       singleSelected &&

@@ -91,6 +91,7 @@ import {
 
 import {
   DEFAULT_LAYER_ID,
+  getEngineeringData,
   getLayerMap,
   isEffectivelyLocked,
   isElementLockedByLayer,
@@ -5138,6 +5139,15 @@ class App extends React.Component<AppProps, AppState> {
           isImageElement(selectedElements[0]) &&
           event.key === KEYS.ENTER
         ) {
+          if (getEngineeringData(selectedElements[0])?.kind === "latex") {
+            this.setState({
+              openDialog: {
+                name: "engineeringLatex",
+                elementId: selectedElements[0].id,
+              },
+            });
+            return;
+          }
           this.startImageCropping(selectedElements[0]);
           return;
         }
@@ -6353,6 +6363,15 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (selectedElements.length === 1 && isImageElement(selectedElements[0])) {
+      if (getEngineeringData(selectedElements[0])?.kind === "latex") {
+        this.setState({
+          openDialog: {
+            name: "engineeringLatex",
+            elementId: selectedElements[0].id,
+          },
+        });
+        return;
+      }
       if (
         !this.selectionTool.maybeUncropSides(
           selectedElements[0],

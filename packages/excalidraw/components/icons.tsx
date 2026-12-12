@@ -2801,22 +2801,6 @@ export const BalloonIcon = createIcon(
   tablerIconProps,
 );
 
-export const RevisionCloudIcon = createIcon(
-  <g strokeWidth="1.5">
-    <path d="M7 18a3.5 3.5 0 0 1 -1.5 -6.65a4 4 0 0 1 7.2 -2.6a3.5 3.5 0 0 1 5.3 3.25a3 3 0 0 1 -1 5.8h-10z" />
-  </g>,
-  tablerIconProps,
-);
-
-export const StampIcon = createIcon(
-  <g strokeWidth="1.5">
-    <rect x="4" y="6" width="16" height="12" rx="1.5" />
-    <rect x="6.5" y="8.5" width="11" height="7" rx="0.5" />
-    <path d="M9 12h6" />
-  </g>,
-  tablerIconProps,
-);
-
 export const DimensionLinearIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M4 6v12" />
@@ -2862,6 +2846,112 @@ export const CalibrateScaleIcon = createIcon(
 export const LatexMathIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M18 6h-10l5 6l-5 6h10" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalSymbolIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M13 3l-6 10h6l-2 8l6 -10h-6z" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalResistorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h3l1.5 -4l3 8l3 -8l3 8l2 -4h2.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalCapacitorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h8" />
+    <path d="M10 6v12" />
+    <path d="M14 6v12" />
+    <path d="M14 12h8" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalInductorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 14h3a2.2 2.2 0 0 1 4.5 0a2.2 2.2 0 0 1 4.5 0a2.2 2.2 0 0 1 4.5 0h3.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalDiodeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h6" />
+    <path d="M8 7l7 5l-7 5z" />
+    <path d="M15 7v10" />
+    <path d="M15 12h7" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalLedIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 14h6" />
+    <path d="M8 10l6 4l-6 4z" />
+    <path d="M14 10v8" />
+    <path d="M14 14h7" />
+    <path d="M13 7l3 -3m-2 0h2v2" />
+    <path d="M17 9l3 -3m-2 0h2v2" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalGroundIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M12 4v7" />
+    <path d="M5 11h14" />
+    <path d="M7.5 15h9" />
+    <path d="M10 19h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalBatteryIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h6" />
+    <path d="M8 6v12" />
+    <path d="M11 9v6" />
+    <path d="M14 6v12" />
+    <path d="M17 9v6" />
+    <path d="M17 12h5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalAcSourceIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h3" />
+    <circle cx="12" cy="12" r="7" />
+    <path d="M8.5 12c1 -2.5 2.5 -2.5 3.5 0c1 2.5 2.5 2.5 3.5 0" />
+    <path d="M19 12h3" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalSwitchIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 14h5" />
+    <circle cx="8" cy="14" r="1.2" />
+    <path d="M9.2 13.4l6.5 -4.4" />
+    <circle cx="17" cy="14" r="1.2" />
+    <path d="M18.2 14h3.8" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalOpAmpIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 9h4" />
+    <path d="M3 15h4" />
+    <path d="M7 5l11 7l-11 7z" />
+    <path d="M18 12h4" />
   </g>,
   tablerIconProps,
 );

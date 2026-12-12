@@ -89,14 +89,7 @@ import {
   getStrokeWidthByKey,
 } from "@excalidraw/common";
 
-import {
-  DEFAULT_LAYER_ID,
-  getEngineeringData,
-  getLayerMap,
-  isEffectivelyLocked,
-  isElementLockedByLayer,
-  isElementVisibleInLayers,
-} from "@excalidraw/engineering";
+import { getEngineeringData } from "@excalidraw/engineering";
 
 import {
   getCommonBounds,
@@ -2300,7 +2293,6 @@ class App extends React.Component<AppProps, AppState> {
       selectedElementsAreBeingDragged:
         this.state.selectedElementsAreBeingDragged,
       frameToHighlight: this.state.frameToHighlight,
-      engineeringLayers: this.state.engineeringLayers,
     });
     this.visibleElements = visibleElements;
     this.hasRenderableElements = renderableElementsMap.size > 0;
@@ -2594,7 +2586,6 @@ class App extends React.Component<AppProps, AppState> {
                                 this.flowchart.pendingNodes,
                               theme: this.state.theme,
                               isFontBlocked: this.fonts.isFontBlocked,
-                              engineeringLayers: this.state.engineeringLayers,
                               engineeringScale: this.state.engineeringScale,
                               ...this.getRenderOverrideConfig(),
                             }}
@@ -6053,20 +6044,18 @@ class App extends React.Component<AppProps, AppState> {
   ): NonDeleted<ExcalidrawElement>[] {
     const iframeLikes: Ordered<NonDeleted<ExcalidrawIframeLikeElement>>[] = [];
 
-    const elementsMap = this.scene.getNonDeletedElementsMap();
-    const layerMap = getLayerMap(this.state.engineeringLayers);
-
-    const elements = this.scene
-      .getNonDeletedElements()
-      .filter(
-        (element) =>
-          isElementVisibleInLayers(element, layerMap, elementsMap) &&
-          (opts?.includeLockedElements ||
-            (!element.locked &&
-              !isElementLockedByLayer(element, layerMap, elementsMap))) &&
-          (opts?.includeBoundTextElement ||
-            !(isTextElement(element) && element.containerId)),
-      )
+    const elements = (
+      opts?.includeBoundTextElement && opts?.includeLockedElements
+        ? this.scene.getNonDeletedElements()
+        : this.scene
+            .getNonDeletedElements()
+            .filter(
+              (element) =>
+                (opts?.includeLockedElements || !element.locked) &&
+                (opts?.includeBoundTextElement ||
+                  !(isTextElement(element) && element.containerId)),
+            )
+    )
       .filter((el) => this.hitElement(x, y, el))
       .filter((element) => !this.isClippedByFrameAt(x, y, element))
       .filter((el) => {
@@ -6499,14 +6488,7 @@ class App extends React.Component<AppProps, AppState> {
     scenePointer: Readonly<{ x: number; y: number }>,
     hitElementMightBeLocked: NonDeletedExcalidrawElement | null,
   ): NonDeletedExcalidrawElement | undefined => {
-    if (
-      hitElementMightBeLocked &&
-      isEffectivelyLocked(
-        hitElementMightBeLocked,
-        getLayerMap(this.state.engineeringLayers),
-        this.scene.getNonDeletedElementsMap(),
-      )
-    ) {
+    if (hitElementMightBeLocked && hitElementMightBeLocked.locked) {
       return undefined;
     }
 
@@ -6682,13 +6664,9 @@ class App extends React.Component<AppProps, AppState> {
     );
 
     if (this.isEmbedsEnabled()) {
-      const layerMap = getLayerMap(this.state.engineeringLayers);
-      const elementsMap = this.scene.getNonDeletedElementsMap();
-      const hitElement =
-        hitElementMightBeLocked &&
-        isEffectivelyLocked(hitElementMightBeLocked, layerMap, elementsMap)
-          ? null
-          : hitElementMightBeLocked;
+      const hitElement = hitElementMightBeLocked?.locked
+        ? null
+        : hitElementMightBeLocked;
       if (
         this.handleIframeLikeElementHover({
           hitElement,
@@ -6848,18 +6826,6 @@ class App extends React.Component<AppProps, AppState> {
   public insertNewElements = (elements: readonly ExcalidrawElement[]) => {
     if (!elements.length) {
       return;
-    }
-
-    const activeLayerId = this.state.activeEngineeringLayerId;
-    if (activeLayerId && activeLayerId !== DEFAULT_LAYER_ID) {
-      for (const element of elements) {
-        if (!element.customData?.engineeringLayerId) {
-          (element as { customData?: Record<string, any> }).customData = {
-            ...element.customData,
-            engineeringLayerId: activeLayerId,
-          };
-        }
-      }
     }
 
     const chunkedElements: ExcalidrawElement[][] = [];
@@ -7337,13 +7303,8 @@ class App extends React.Component<AppProps, AppState> {
       },
     );
 
-    const layerMap = getLayerMap(this.state.engineeringLayers);
-    const elementsMap = this.scene.getNonDeletedElementsMap();
     let hitElement: NonDeleted<ExcalidrawElement> | null = null;
-    if (
-      hitElementMightBeLocked &&
-      isEffectivelyLocked(hitElementMightBeLocked, layerMap, elementsMap)
-    ) {
+    if (hitElementMightBeLocked && hitElementMightBeLocked.locked) {
       hitElement = null;
     } else {
       hitElement = hitElementMightBeLocked;
@@ -7402,11 +7363,7 @@ class App extends React.Component<AppProps, AppState> {
               scenePointer,
               selectedElements,
             )) &&
-          !isEffectivelyLocked(
-            hitElement ?? ({ locked: false } as ExcalidrawElement),
-            layerMap,
-            elementsMap,
-          )
+          !hitElement?.locked
         ) {
           if (
             !hitElement ||
@@ -10374,9 +10331,10 @@ class App extends React.Component<AppProps, AppState> {
         childEvent.type === "pointerup" &&
         !this.isToolLocked() &&
         activeTool.type !== "freedraw" &&
-        // bucket fill stays active for back-to-back fills regardless of the
-        // tool lock (paint-bucket UX)
+        // bucket fill and balloon stay active for back-to-back placement
+        // regardless of the tool lock (until user presses Escape or switches)
         activeTool.type !== TOOL_TYPE.bucketfill &&
+        activeTool.type !== "balloon" &&
         !this.engineering.hasPendingGesture() &&
         (activeTool.type !== "lasso" ||
           // if lasso is turned on but from selection => reset to selection

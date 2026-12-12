@@ -16,7 +16,6 @@ import {
   isShallowEqual,
   setColorAlpha,
 } from "@excalidraw/common";
-import { getLayerMap, isElementLockedByLayer } from "@excalidraw/engineering";
 
 import type {
   ExcalidrawElement,
@@ -195,14 +194,10 @@ export class LassoTrail extends AnimatedTrail {
     }
 
     if (lassoPath) {
-      const layerMap = getLayerMap(this.app.state.engineeringLayers);
-      const elementsMap = this.app.scene.getNonDeletedElementsMap();
       const { selectedElementIds } = getLassoSelectedElementIds({
         lassoPath,
-        elements: this.app.visibleElements.filter(
-          (el) => !isElementLockedByLayer(el, layerMap, elementsMap),
-        ),
-        elementsMap,
+        elements: this.app.visibleElements,
+        elementsMap: this.app.scene.getNonDeletedElementsMap(),
         elementsSegments: this.elementsSegments,
         intersectedElements: this.intersectedElements,
         enclosedElements: this.enclosedElements,

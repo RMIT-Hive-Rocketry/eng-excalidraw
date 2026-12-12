@@ -54,16 +54,20 @@ describe("Engineering stroke styles, arch_tick & ShapeCache invalidation", () =>
   });
 
   it("invalidates inherited ShapeCache when customData.engineering changes but reuses on move", () => {
-    const base = newElement({
-      type: "rectangle",
+    const base = newArrowElement({
+      type: "arrow",
       x: 10,
       y: 20,
-      width: 120,
-      height: 80,
+      points: [[0, 0] as any, [120, 0] as any],
       customData: {
-        engineering: { kind: "revision_cloud", arcRadius: 12 },
+        engineering: {
+          kind: "dimension_linear",
+          offset: 32,
+          extGap: 6,
+          extOvershoot: 6,
+        },
       },
-    }) as ExcalidrawRectangleElement;
+    });
     ShapeCache.generateElementShape(base, null);
 
     // Moving x/y with same customData.engineering should inherit shape
@@ -74,7 +78,12 @@ describe("Engineering stroke styles, arch_tick & ShapeCache invalidation", () =>
     // Mutating customData.engineering must NOT inherit stale shape
     const edited = newElementWith(base, {
       customData: {
-        engineering: { kind: "revision_cloud", arcRadius: 24 },
+        engineering: {
+          kind: "dimension_linear",
+          offset: 48,
+          extGap: 6,
+          extOvershoot: 6,
+        },
       },
     });
     ShapeCache.inherit(base, edited);
@@ -99,7 +108,14 @@ describe("Engineering stroke styles, arch_tick & ShapeCache invalidation", () =>
     expect(ShapeCache.get(rect, null)).toBeDefined();
 
     mutateElement(rect, new Map(), {
-      customData: { engineering: { kind: "revision_cloud", arcRadius: 16 } },
+      customData: {
+        engineering: {
+          kind: "balloon",
+          number: 1,
+          prefix: "",
+          style: "numeric",
+        },
+      },
     });
     expect(ShapeCache.get(rect, null)).toBeUndefined();
   });

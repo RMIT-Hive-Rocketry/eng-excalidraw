@@ -214,6 +214,7 @@ export class AppText {
       isExistingElement = false,
       initialCaretSceneCoords = null,
       initialSelection = null,
+      placeholder,
     }: {
       isExistingElement?: boolean;
       /**
@@ -223,6 +224,7 @@ export class AppText {
       initialCaretSceneCoords?: { x: number; y: number } | null;
       /** range of the text to select (takes precedence over the caret) */
       initialSelection?: { start: number; end: number } | null;
+      placeholder?: string;
     },
   ) {
     const elementsMap = this.app.scene.getElementsMapIncludingDeleted();
@@ -425,6 +427,7 @@ export class AppText {
       app: this.app,
       initialCaretSceneCoords,
       initialSelection,
+      placeholder,
       // when text is selected, it's hard (at least on iOS) to re-position the
       // caret (i.e. deselect). There's not much use for always selecting
       // the text on edit anyway (and users can select-all from contextmenu
@@ -914,6 +917,7 @@ export class AppText {
     initialSelection,
     arrowEndpoint,
     textElement,
+    placeholder,
   }: {
     /** X position to insert text at */
     sceneX: number;
@@ -938,6 +942,7 @@ export class AppText {
      * selected or passed arrow container, else the text at (sceneX, sceneY)
      */
     textElement?: NonDeleted<ExcalidrawTextElement> | null;
+    placeholder?: string;
   }) => {
     let shouldBindToContainer = false;
 
@@ -1161,6 +1166,7 @@ export class AppText {
           ? initialCaretSceneCoords
           : null,
         initialSelection: existingTextElement ? initialSelection : null,
+        placeholder,
       });
     } else {
       this.app.setState({

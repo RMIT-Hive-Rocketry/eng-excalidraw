@@ -64,9 +64,7 @@ const EngineeringProps = ({
     eng?.kind === "dimension_linear" ? String(round(eng.offset, 1)) : "",
   );
   const [arcRadiusInput, setArcRadiusInput] = useState(
-    eng?.kind === "dimension_angular" || eng?.kind === "revision_cloud"
-      ? String(round(eng.arcRadius, 1))
-      : "",
+    eng?.kind === "dimension_angular" ? String(round(eng.arcRadius, 1)) : "",
   );
   const [balloonNumInput, setBalloonNumInput] = useState(
     eng?.kind === "balloon" ? String(eng.number) : "",
@@ -89,9 +87,7 @@ const EngineeringProps = ({
       eng?.kind === "dimension_linear" ? String(round(eng.offset, 1)) : "",
     );
     setArcRadiusInput(
-      eng?.kind === "dimension_angular" || eng?.kind === "revision_cloud"
-        ? String(round(eng.arcRadius, 1))
-        : "",
+      eng?.kind === "dimension_angular" ? String(round(eng.arcRadius, 1)) : "",
     );
     setBalloonNumInput(eng?.kind === "balloon" ? String(eng.number) : "");
     setBalloonPrefixInput(eng?.kind === "balloon" ? eng.prefix : "");
@@ -375,37 +371,6 @@ const EngineeringProps = ({
             )}
           </>
         )}
-
-      {eng?.kind === "revision_cloud" && (
-        <div className="exc-stats__eng-row">
-          <label className="exc-stats__eng-label">
-            {t("engineering.arcRadiusLabel")}
-          </label>
-          <input
-            className="exc-stats__eng-input"
-            aria-label={t("engineering.arcRadiusLabel")}
-            value={arcRadiusInput}
-            onChange={(e) => setArcRadiusInput(e.target.value)}
-            onBlur={() => {
-              const v = Number(arcRadiusInput.trim());
-              if (Number.isFinite(v) && v >= 4) {
-                updateEngineeringData({ ...eng, arcRadius: v });
-              } else {
-                setArcRadiusInput(String(round(eng.arcRadius, 1)));
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                const v = Number(arcRadiusInput.trim());
-                if (Number.isFinite(v) && v >= 4) {
-                  updateEngineeringData({ ...eng, arcRadius: v });
-                }
-                app.focusContainer();
-              }
-            }}
-          />
-        </div>
-      )}
 
       {eng?.kind === "balloon" && (
         <>

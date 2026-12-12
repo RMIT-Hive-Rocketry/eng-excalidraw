@@ -1,12 +1,16 @@
 import {
   getGridPoint,
+  getLineHeight,
   getSizeFromPoints,
   KEYS,
+  randomId,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
   FONT_FAMILY,
+  viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
+  getLineHeightInPx,
   getLockedLinearCursorAlignSize,
   newArrowElement,
   newElement,
@@ -22,16 +26,15 @@ import {
   formatBalloonLabel,
   formatLinearValue,
   formatRadialValue,
+  getElectricalSymbolById,
   getNextBalloonNumber,
-  getStampPresetById,
+  type ElectricalSymbolId,
 } from "@excalidraw/engineering";
 import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
 
-import type {
-  ExcalidrawArrowElement,
-  NonDeleted,
-  ToolType,
-} from "@excalidraw/element/types";
+import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
+
+import { t } from "../i18n";
 
 import type App from "./App";
 import type { PointerDownState } from "../types";
@@ -43,8 +46,6 @@ export type EngineeringToolType =
   | "dimension_radial"
   | "leader"
   | "balloon"
-  | "revision_cloud"
-  | "stamp"
   | "latex";
 
 const ENGINEERING_TOOL_SET = new Set<string>([
@@ -54,8 +55,6 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "dimension_radial",
   "leader",
   "balloon",
-  "revision_cloud",
-  "stamp",
   "latex",
 ]);
 
@@ -98,9 +97,7 @@ export class AppEngineering {
       | "calibrate_scale"
       | "dimension_linear"
       | "dimension_radial"
-      | "revision_cloud"
       | "balloon"
-      | "stamp"
       | "latex";
     start: [number, number];
     current: [number, number];
@@ -120,6 +117,7 @@ export class AppEngineering {
   } | null = null;
 
   private listeners = new Set<() => void>();
+  private symbolInsertCount = 0;
 
   constructor(private app: App) {}
 
@@ -340,11 +338,12 @@ export class AppEngineering {
       }
       const { target, elbow } = this.leaderState;
       this.leaderState = null;
-      const landingLength = 48;
+      const landingLength = 72;
       const rawPoints = computeLeaderPoints(target, elbow, landingLength);
       const points: LocalPoint[] = rawPoints.map((p) =>
         pointFrom<LocalPoint>(p[0], p[1]),
       );
+      const groupId = randomId();
       const element = newArrowElement({
         type: "arrow",
         x: target[0],
@@ -362,6 +361,7 @@ export class AppEngineering {
         elbowed: false,
         startArrowhead: "arrow",
         endArrowhead: null,
+        groupIds: [groupId],
         locked: false,
         customData: {
           engineering: {
@@ -371,24 +371,53 @@ export class AppEngineering {
           },
         },
       });
-      this.app.insertNewElement(element);
+
+      const dir = elbow[0] - target[0] >= 0 ? 1 : -1;
+      const shelfLeftX = Math.min(elbow[0], elbow[0] + dir * landingLength);
+      const shelfY = elbow[1];
+      const fontFamily = this.app.state.currentItemFontFamily;
+      const fontSize = this.app.state.currentItemFontSize;
+      const lineHeight = getLineHeight(fontFamily);
+      const lineHeightPx = getLineHeightInPx(fontSize, lineHeight);
+      const textX = shelfLeftX + 6;
+      const textY = shelfY - lineHeightPx - 4;
+
+      const textEl = newTextElement({
+        x: textX,
+        y: textY,
+        text: "",
+        fontSize,
+        fontFamily,
+        lineHeight,
+        strokeColor: this.app.state.currentItemStrokeColor,
+        backgroundColor: "transparent",
+        fillStyle: this.app.state.currentItemFillStyle,
+        strokeWidth: this.app.getCurrentItemStrokeWidth("text"),
+        strokeStyle: this.app.state.currentItemStrokeStyle,
+        roughness: this.app.state.currentItemRoughness,
+        opacity: this.app.state.currentItemOpacity,
+        textAlign: TEXT_ALIGN.LEFT,
+        verticalAlign: VERTICAL_ALIGN.TOP,
+        groupIds: [groupId],
+        locked: false,
+        renderEnvironment: this.app.renderEnvironment,
+      });
+
+      this.app.insertNewElements([element, textEl]);
       this.app.setState({
-        selectedElementIds: { [element.id]: true },
+        selectedElementIds: { [element.id]: true, [textEl.id]: true },
+        selectedGroupIds: { [groupId]: true },
       });
       this.app.store.scheduleCapture();
       this.notify();
 
-      const landingEndX = target[0] + points[2][0];
-      const landingEndY = target[1] + points[2][1];
       this.app.text.startTextEditing({
-        sceneX: landingEndX,
-        sceneY: landingEndY,
-        arrowEndpoint: {
-          arrow: element as NonDeleted<ExcalidrawArrowElement>,
-          startOrEnd: "end",
-        },
-        autoEdit: false,
-        textElement: null,
+        sceneX: textX,
+        sceneY: textY,
+        insertAtParentCenter: false,
+        autoEdit: true,
+        textElement: textEl,
+        placeholder: t("engineering.leaderTextPlaceholder"),
       });
       return true;
     }
@@ -463,61 +492,8 @@ export class AppEngineering {
       this.app.insertNewElements([boundContainer, textEl]);
       redrawTextBoundingBox(textEl, boundContainer, this.app.scene);
       this.app.setState({
-        selectedElementIds: { [boundContainer.id]: true },
+        selectedElementIds: {},
         engineeringBalloonCounter: num + 1,
-      });
-      this.app.store.scheduleCapture();
-      this.notify();
-      return true;
-    }
-
-    if (drag.tool === "stamp") {
-      const preset = getStampPresetById(this.app.state.engineeringStampPreset);
-      const width = 148;
-      const height = 42;
-      const rect = newElement({
-        type: "rectangle",
-        x: drag.start[0] - width / 2,
-        y: drag.start[1] - height / 2,
-        width,
-        height,
-        strokeColor: preset.strokeColor,
-        backgroundColor: preset.backgroundColor,
-        fillStyle: "solid",
-        strokeWidth: 2,
-        strokeStyle: "solid",
-        roughness: 0,
-        opacity: this.app.state.currentItemOpacity,
-        roundness: null,
-        locked: false,
-        customData: {
-          engineering: {
-            kind: "stamp",
-            preset: preset.id,
-            showDoubleBorder: true,
-          },
-        },
-      });
-      const textEl = newTextElement({
-        x: rect.x,
-        y: rect.y,
-        text: preset.label,
-        fontSize: 18,
-        fontFamily: FONT_FAMILY.Cascadia,
-        strokeColor: preset.strokeColor,
-        textAlign: TEXT_ALIGN.CENTER,
-        verticalAlign: VERTICAL_ALIGN.MIDDLE,
-        containerId: rect.id,
-        locked: false,
-      });
-      const boundRect = {
-        ...rect,
-        boundElements: [{ type: "text" as const, id: textEl.id }],
-      };
-      this.app.insertNewElements([boundRect, textEl]);
-      redrawTextBoundingBox(textEl, boundRect, this.app.scene);
-      this.app.setState({
-        selectedElementIds: { [boundRect.id]: true },
       });
       this.app.store.scheduleCapture();
       this.notify();
@@ -532,46 +508,6 @@ export class AppEngineering {
           y: drag.start[1],
         },
       });
-      this.notify();
-      return true;
-    }
-
-    if (drag.tool === "revision_cloud") {
-      const x = Math.min(drag.start[0], drag.current[0]);
-      const y = Math.min(drag.start[1], drag.current[1]);
-      const width = Math.abs(drag.current[0] - drag.start[0]);
-      const height = Math.abs(drag.current[1] - drag.start[1]);
-      if (width < 8 || height < 8) {
-        this.notify();
-        return true;
-      }
-      const element = newElement({
-        type: "rectangle",
-        x,
-        y,
-        width,
-        height,
-        strokeColor: this.app.state.currentItemStrokeColor,
-        backgroundColor: this.app.state.currentItemBackgroundColor,
-        fillStyle: this.app.state.currentItemFillStyle,
-        strokeWidth: this.app.getCurrentItemStrokeWidth("rectangle"),
-        strokeStyle: this.app.state.currentItemStrokeStyle,
-        roughness: this.app.state.currentItemRoughness,
-        opacity: this.app.state.currentItemOpacity,
-        roundness: null,
-        locked: false,
-        customData: {
-          engineering: {
-            kind: "revision_cloud",
-            arcRadius: 12,
-          },
-        },
-      });
-      this.app.insertNewElement(element);
-      this.app.setState({
-        selectedElementIds: { [element.id]: true },
-      });
-      this.app.store.scheduleCapture();
       this.notify();
       return true;
     }
@@ -712,20 +648,6 @@ export class AppEngineering {
           label: formatRadialValue(span, altKey ? "diameter" : "radius", scale),
         };
       }
-      if (tool === "revision_cloud") {
-        const x = Math.min(start[0], current[0]);
-        const y = Math.min(start[1], current[1]);
-        const width = Math.abs(current[0] - start[0]);
-        const height = Math.abs(current[1] - start[1]);
-        return {
-          kind: "rect",
-          x,
-          y,
-          width,
-          height,
-          label: "Revision Cloud",
-        };
-      }
     }
 
     if (this.angularState) {
@@ -750,7 +672,7 @@ export class AppEngineering {
 
     if (this.leaderState) {
       const { target, hover } = this.leaderState;
-      const localPts = computeLeaderPoints(target, hover, 48);
+      const localPts = computeLeaderPoints(target, hover, 72);
       return {
         kind: "leader",
         points: localPts.map((p) => [target[0] + p[0], target[1] + p[1]]),
@@ -759,5 +681,146 @@ export class AppEngineering {
     }
 
     return null;
+  };
+
+  public insertElectricalSymbol = (symbolId: ElectricalSymbolId): void => {
+    const symbol = getElectricalSymbolById(symbolId);
+    if (!symbol) {
+      return;
+    }
+
+    const center = viewportCoordsToSceneCoords(
+      {
+        clientX: this.app.state.offsetLeft + this.app.state.width / 2,
+        clientY: this.app.state.offsetTop + this.app.state.height / 2,
+      },
+      this.app.state,
+    );
+    const stagger = (this.symbolInsertCount % 5) * 18;
+    this.symbolInsertCount += 1;
+
+    const originX = center.x - symbol.width / 2 + stagger;
+    const originY = center.y - symbol.height / 2 + stagger;
+    const groupId = randomId();
+    const strokeColor = this.app.state.currentItemStrokeColor;
+    const strokeWidth = this.app.getCurrentItemStrokeWidth("line");
+    const roughness = this.app.state.currentItemRoughness;
+    const opacity = this.app.state.currentItemOpacity;
+    const fillStyle = this.app.state.currentItemFillStyle;
+
+    const created: ExcalidrawElement[] = [];
+
+    for (const prim of symbol.primitives) {
+      if (prim.kind === "line") {
+        const [firstX, firstY] = prim.points[0];
+        const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
+          pointFrom<LocalPoint>(px - firstX, py - firstY),
+        );
+        created.push(
+          newLinearElement({
+            type: "line",
+            x: originX + firstX,
+            y: originY + firstY,
+            points: localPts,
+            ...getSizeFromPoints(localPts),
+            polygon: Boolean(prim.polygon),
+            strokeColor,
+            backgroundColor: "transparent",
+            fillStyle,
+            strokeWidth,
+            strokeStyle: "solid",
+            roughness,
+            opacity,
+            roundness: null,
+            groupIds: [groupId],
+            locked: false,
+          }),
+        );
+      } else if (prim.kind === "ellipse") {
+        created.push(
+          newElement({
+            type: "ellipse",
+            x: originX + prim.x,
+            y: originY + prim.y,
+            width: prim.width,
+            height: prim.height,
+            strokeColor,
+            backgroundColor: prim.filled ? strokeColor : "transparent",
+            fillStyle: prim.filled ? "solid" : fillStyle,
+            strokeWidth,
+            strokeStyle: "solid",
+            roughness,
+            opacity,
+            roundness: null,
+            groupIds: [groupId],
+            locked: false,
+          }),
+        );
+      } else if (prim.kind === "arrow") {
+        const [firstX, firstY] = prim.points[0];
+        const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
+          pointFrom<LocalPoint>(px - firstX, py - firstY),
+        );
+        created.push(
+          newArrowElement({
+            type: "arrow",
+            x: originX + firstX,
+            y: originY + firstY,
+            points: localPts,
+            ...getSizeFromPoints(localPts),
+            strokeColor,
+            backgroundColor: "transparent",
+            fillStyle,
+            strokeWidth,
+            strokeStyle: "solid",
+            roughness,
+            opacity,
+            roundness: null,
+            elbowed: false,
+            startArrowhead: null,
+            endArrowhead: "arrow",
+            groupIds: [groupId],
+            locked: false,
+          }),
+        );
+      } else if (prim.kind === "text") {
+        created.push(
+          newTextElement({
+            x: originX + prim.x,
+            y: originY + prim.y,
+            text: prim.text,
+            fontSize: prim.fontSize,
+            fontFamily: FONT_FAMILY.Cascadia,
+            strokeColor,
+            textAlign: TEXT_ALIGN.LEFT,
+            verticalAlign: VERTICAL_ALIGN.TOP,
+            groupIds: [groupId],
+            locked: false,
+            renderEnvironment: this.app.renderEnvironment,
+          }),
+        );
+      }
+    }
+
+    if (created.length === 0) {
+      return;
+    }
+
+    const selectedElementIds = created.reduce(
+      (acc: Record<string, true>, el) => {
+        acc[el.id] = true;
+        return acc;
+      },
+      {},
+    );
+
+    this.app.insertNewElements(created);
+    this.app.setActiveTool({ type: "selection" });
+    this.app.setState({
+      selectedElementIds,
+      selectedGroupIds: { [groupId]: true },
+    });
+    this.app.store.scheduleCapture();
+    this.notify();
   };
 }

@@ -10,7 +10,6 @@ export const hasBackground = (type: ElementOrToolType) =>
   type === "freedraw" ||
   type === "autoshape" ||
   type === "balloon" ||
-  type === "revision_cloud" ||
   // tool-only type; makes the `G` background shortcut work for bucket fill
   type === "bucketfill";
 
@@ -32,8 +31,7 @@ export const hasStrokeColor = (type: ElementOrToolType) =>
   type === "dimension_angular" ||
   type === "dimension_radial" ||
   type === "leader" ||
-  type === "balloon" ||
-  type === "revision_cloud";
+  type === "balloon";
 
 export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -49,8 +47,7 @@ export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "dimension_angular" ||
   type === "dimension_radial" ||
   type === "leader" ||
-  type === "balloon" ||
-  type === "revision_cloud";
+  type === "balloon";
 
 export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -65,8 +62,7 @@ export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "dimension_angular" ||
   type === "dimension_radial" ||
   type === "leader" ||
-  type === "balloon" ||
-  type === "revision_cloud";
+  type === "balloon";
 
 export const hasRoughness = (type: ElementOrToolType) =>
   hasStrokeStyle(type) || type === "stickynote";

@@ -704,8 +704,6 @@ export const TOOL_TYPE = {
   dimension_radial: "dimension_radial",
   leader: "leader",
   balloon: "balloon",
-  revision_cloud: "revision_cloud",
-  stamp: "stamp",
   latex: "latex",
 } as const;
 

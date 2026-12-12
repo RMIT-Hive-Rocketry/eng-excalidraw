@@ -12,16 +12,6 @@ export interface DrawingScaleConfig {
   showScaleBar: boolean;
 }
 
-export interface EngineeringLayer {
-  id: string;
-  name: string;
-  color: string;
-  visible: boolean;
-  locked: boolean;
-  opacity: number;
-  dimmed: boolean;
-}
-
 export interface SketchyPrefsSnapshot {
   currentItemRoughness: number;
   currentItemRoundness: "round" | "sharp";
@@ -33,8 +23,6 @@ export interface SketchyPrefsSnapshot {
 export type EngineeringElementKind =
   | "leader"
   | "balloon"
-  | "revision_cloud"
-  | "stamp"
   | "dimension_linear"
   | "dimension_angular"
   | "dimension_radial"
@@ -51,16 +39,6 @@ export type EngineeringElementData =
       number: number;
       prefix: string;
       style: "numeric" | "alpha";
-    }
-  | {
-      kind: "revision_cloud";
-      arcRadius: number;
-    }
-  | {
-      kind: "stamp";
-      preset: string;
-      subtitle?: string;
-      showDoubleBorder: boolean;
     }
   | {
       kind: "dimension_linear";
@@ -92,7 +70,6 @@ export type EngineeringElementData =
 
 export interface EngineeringCustomData {
   engineering?: EngineeringElementData;
-  engineeringLayerId?: string;
 }
 
 export const getEngineeringData = (

@@ -70,6 +70,7 @@ export const actionDeselect = register({
   label: "",
   trackEvent: false,
   perform: (_elements, appState, _, app) => {
+    app.engineering.cancelGesture();
     const activeTool = getNextActiveTool(appState, app);
     app.cursor.applyForTool(activeTool);
 

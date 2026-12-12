@@ -60,6 +60,9 @@ export const ScaleCalibrationModal = ({
           {t("engineering.measuredSpan")}:{" "}
           <strong>{measuredPx.toFixed(1)} px</strong>
         </p>
+        <div className="engineering-sidebar__info-note" role="note">
+          <span>{t("engineering.scaleLinearInfo")}</span>
+        </div>
         <div className="engineering-modal-form__row">
           <label htmlFor="eng-cal-length">{t("engineering.knownLength")}</label>
           <input

@@ -95,7 +95,6 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
     gridSize: appState.gridSize,
     gridStep: appState.gridStep,
     engineeringGridMode: appState.engineeringGridMode,
-    engineeringLayers: appState.engineeringLayers,
     engineeringScale: appState.engineeringScale,
     frameRendering: appState.frameRendering,
     selectedElementIds: appState.selectedElementIds,

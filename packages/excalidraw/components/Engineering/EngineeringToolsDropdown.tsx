@@ -2,6 +2,11 @@ import clsx from "clsx";
 
 import { Fragment, useState } from "react";
 
+import {
+  ELECTRICAL_SYMBOLS,
+  type ElectricalSymbolId,
+} from "@excalidraw/engineering";
+
 import { trackEvent } from "../../analytics";
 import { t } from "../../i18n";
 import {
@@ -15,17 +20,29 @@ import {
   DimensionAngularIcon,
   DimensionLinearIcon,
   DimensionRadialIcon,
+  ElectricalAcSourceIcon,
+  ElectricalBatteryIcon,
+  ElectricalCapacitorIcon,
+  ElectricalDiodeIcon,
+  ElectricalGroundIcon,
+  ElectricalInductorIcon,
+  ElectricalLedIcon,
+  ElectricalOpAmpIcon,
+  ElectricalResistorIcon,
+  ElectricalSwitchIcon,
+  ElectricalSymbolIcon,
   EngineeringToolsIcon,
   LatexMathIcon,
   LeaderIcon,
-  RevisionCloudIcon,
-  StampIcon,
 } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
 import type { JSX } from "react";
 
 import type { AppClassProperties, AppState, UIAppState } from "../../types";
+
+export const ENGINEERING_TOOLS_SEEN_STORAGE_KEY =
+  "eng-excalidraw-engineering-tools-seen";
 
 export interface EngineeringToolEntry {
   type: EngineeringToolType;
@@ -46,8 +63,6 @@ export const ENGINEERING_TOOL_GROUPS: readonly EngineeringToolGroup[] = [
     items: [
       { type: "leader", icon: LeaderIcon },
       { type: "balloon", icon: BalloonIcon },
-      { type: "revision_cloud", icon: RevisionCloudIcon },
-      { type: "stamp", icon: StampIcon },
     ],
   },
   {
@@ -68,8 +83,6 @@ export const ENGINEERING_TOOL_GROUPS: readonly EngineeringToolGroup[] = [
 const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   leader: LeaderIcon,
   balloon: BalloonIcon,
-  revision_cloud: RevisionCloudIcon,
-  stamp: StampIcon,
   dimension_linear: DimensionLinearIcon,
   dimension_angular: DimensionAngularIcon,
   dimension_radial: DimensionRadialIcon,
@@ -77,10 +90,46 @@ const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   latex: LatexMathIcon,
 };
 
+const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
+  resistor: ElectricalResistorIcon,
+  capacitor: ElectricalCapacitorIcon,
+  inductor: ElectricalInductorIcon,
+  diode: ElectricalDiodeIcon,
+  led: ElectricalLedIcon,
+  ground: ElectricalGroundIcon,
+  battery: ElectricalBatteryIcon,
+  ac_source: ElectricalAcSourceIcon,
+  switch: ElectricalSwitchIcon,
+  opamp: ElectricalOpAmpIcon,
+};
+
 export const getEngineeringToolIcon = (
   type: UIAppState["activeTool"]["type"],
 ): JSX.Element | null =>
   isEngineeringTool(type) ? ENGINEERING_ICON_MAP[type] : null;
+
+const readHasSeenEngineeringTools = (app: AppClassProperties): boolean => {
+  try {
+    return (
+      app.ownerWindow?.localStorage?.getItem(
+        ENGINEERING_TOOLS_SEEN_STORAGE_KEY,
+      ) === "true"
+    );
+  } catch {
+    return false;
+  }
+};
+
+const markSeenEngineeringTools = (app: AppClassProperties): void => {
+  try {
+    app.ownerWindow?.localStorage?.setItem(
+      ENGINEERING_TOOLS_SEEN_STORAGE_KEY,
+      "true",
+    );
+  } catch {
+    // Ignore storage quota / privacy restrictions
+  }
+};
 
 export const EngineeringToolMenuItems = ({
   app,
@@ -102,8 +151,14 @@ export const EngineeringToolMenuItems = ({
             onSelect={() => {
               trackEvent("toolbar", item.type, "ui");
               app.setActiveTool({ type: item.type });
+              app.focusContainer();
             }}
             icon={item.icon}
+            title={
+              item.type === "calibrate_scale"
+                ? t("engineering.calibrateScaleTooltip")
+                : undefined
+            }
             data-testid={`toolbar-${item.type}`}
             selected={activeTool.type === item.type}
             disabled={isToolButtonDisabled(app, item.type)}
@@ -113,6 +168,31 @@ export const EngineeringToolMenuItems = ({
         ))}
       </Fragment>
     ))}
+    <DropdownMenu.Separator />
+    <DropdownMenu.Sub>
+      <DropdownMenu.Sub.Trigger
+        icon={ElectricalSymbolIcon}
+        data-testid="toolbar-electrical-symbols-trigger"
+      >
+        {t("engineering.electricalSymbols")}
+      </DropdownMenu.Sub.Trigger>
+      <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
+        {ELECTRICAL_SYMBOLS.map((sym) => (
+          <DropdownMenu.Item
+            key={sym.id}
+            icon={ELECTRICAL_SYMBOL_ICONS[sym.id]}
+            data-testid={`toolbar-electrical-${sym.id}`}
+            onSelect={() => {
+              trackEvent("toolbar", `electrical_${sym.id}`, "ui");
+              app.engineering.insertElectricalSymbol(sym.id);
+              app.focusContainer();
+            }}
+          >
+            {sym.label}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Sub.Content>
+    </DropdownMenu.Sub>
   </>
 );
 
@@ -126,6 +206,9 @@ export const EngineeringToolsDropdown = ({
   setAppState: React.Component<any, AppState>["setState"];
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [hasSeen, setHasSeen] = useState(() =>
+    readHasSeenEngineeringTools(app),
+  );
   const activeIcon = getEngineeringToolIcon(activeTool.type);
 
   return (
@@ -136,6 +219,10 @@ export const EngineeringToolsDropdown = ({
             Boolean(activeIcon),
         })}
         onToggle={() => {
+          if (!hasSeen) {
+            setHasSeen(true);
+            markSeenEngineeringTools(app);
+          }
           setIsOpen(!isOpen);
           setAppState({ openMenu: null, openPopup: null });
         }}
@@ -143,6 +230,13 @@ export const EngineeringToolsDropdown = ({
         data-testid="toolbar-engineering-trigger"
       >
         {activeIcon ?? EngineeringToolsIcon}
+        {!hasSeen && (
+          <span
+            className="App-toolbar__engineering-tools-unread-dot"
+            data-testid="toolbar-engineering-unread-dot"
+            aria-hidden="true"
+          />
+        )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
         onClickOutside={() => setIsOpen(false)}

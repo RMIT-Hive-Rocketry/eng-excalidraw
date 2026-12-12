@@ -1,7 +1,6 @@
 import type {
   DrawingScaleConfig,
   EngineeringGridMode,
-  EngineeringLayer,
   SketchyPrefsSnapshot,
 } from "@excalidraw/engineering";
 
@@ -230,7 +229,6 @@ export type StaticCanvasAppState = Readonly<
     gridSize: AppState["gridSize"];
     gridStep: AppState["gridStep"];
     engineeringGridMode: AppState["engineeringGridMode"];
-    engineeringLayers: AppState["engineeringLayers"];
     engineeringScale: AppState["engineeringScale"];
     frameRendering: AppState["frameRendering"];
     currentHoveredFontFamily: AppState["currentHoveredFontFamily"];
@@ -520,10 +518,6 @@ export interface AppState extends ElementsState {
   engineeringCadPresetActive: boolean;
   /** Saved user sketchy defaults prior to enabling Clean CAD */
   engineeringSavedSketchyPrefs: SketchyPrefsSnapshot | null;
-  /** Discipline layers for visibility, locking, and base-media dimming */
-  engineeringLayers: readonly EngineeringLayer[];
-  /** Active discipline layer ID assigned to newly drawn elements */
-  activeEngineeringLayerId: string;
   /** Calibrated drawing scale and units */
   engineeringScale: DrawingScaleConfig;
   /** Next auto-incrementing balloon callout number */
@@ -532,8 +526,6 @@ export interface AppState extends ElementsState {
   engineeringBalloonPrefix: string;
   /** Numbering style for newly created balloon callouts */
   engineeringBalloonStyle: "numeric" | "alpha";
-  /** Active preset ID for new engineering stamps */
-  engineeringStampPreset: string;
 }
 
 export type SearchMatch = {

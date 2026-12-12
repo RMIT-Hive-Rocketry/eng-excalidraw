@@ -1,8 +1,5 @@
 import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
-import type {
-  DrawingScaleConfig,
-  EngineeringLayer,
-} from "@excalidraw/engineering";
+import type { DrawingScaleConfig } from "@excalidraw/engineering";
 
 import type {
   FillStyle,
@@ -605,8 +602,6 @@ export type ToolType =
   | "dimension_radial"
   | "leader"
   | "balloon"
-  | "revision_cloud"
-  | "stamp"
   | "latex";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
@@ -865,6 +860,5 @@ export type StaticCanvasRenderConfig = {
    * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`
    */
   isFontBlocked?: (fontFamily: FontFamily) => boolean;
-  engineeringLayers?: readonly EngineeringLayer[];
   engineeringScale?: DrawingScaleConfig;
 };

@@ -1,9 +1,6 @@
-import { newElementWith } from "@excalidraw/element";
 import {
-  DEFAULT_LAYER_ID,
   disableCleanCadPreset,
   enableCleanCadPreset,
-  getElementLayerId,
   type EngineeringGridMode,
 } from "@excalidraw/engineering";
 import { CaptureUpdateAction } from "@excalidraw/history";
@@ -38,13 +35,25 @@ export const actionToggleCleanCadPreset = register({
   },
 });
 
-export const actionSetEngineeringGridMode = register<EngineeringGridMode>({
+export const actionSetEngineeringGridMode = register<
+  EngineeringGridMode | "none"
+>({
   name: "setEngineeringGridMode",
   label: "Engineering grid mode",
-  keywords: ["grid", "isometric", "polar", "cartesian"],
+  keywords: ["grid", "blank", "isometric", "polar", "cartesian"],
   trackEvent: false,
   viewMode: true,
   perform: (_elements, appState, value) => {
+    if (value === "none") {
+      return {
+        appState: {
+          ...appState,
+          gridModeEnabled: false,
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      };
+    }
+
     const mode: EngineeringGridMode =
       value === "isometric" || value === "polar" ? value : "cartesian";
     return {
@@ -54,64 +63,6 @@ export const actionSetEngineeringGridMode = register<EngineeringGridMode>({
         gridModeEnabled: true,
       },
       captureUpdate: CaptureUpdateAction.NEVER,
-    };
-  },
-});
-
-export const actionAssignEngineeringLayer = register<string>({
-  name: "assignEngineeringLayer",
-  label: "Assign selection to engineering layer",
-  trackEvent: false,
-  viewMode: false,
-  perform: (elements, appState, targetLayerId) => {
-    const layerId = targetLayerId || appState.activeEngineeringLayerId;
-    return {
-      elements: elements.map((el) =>
-        appState.selectedElementIds[el.id]
-          ? newElementWith(el, {
-              customData: {
-                ...el.customData,
-                engineeringLayerId: layerId,
-              },
-            })
-          : el,
-      ),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    };
-  },
-});
-
-export const actionDeleteEngineeringLayer = register<string>({
-  name: "deleteEngineeringLayer",
-  label: "Delete engineering layer",
-  trackEvent: false,
-  viewMode: false,
-  perform: (elements, appState, layerId) => {
-    if (!layerId || layerId === DEFAULT_LAYER_ID) {
-      return false;
-    }
-    return {
-      elements: elements.map((el) =>
-        getElementLayerId(el) === layerId
-          ? newElementWith(el, {
-              customData: {
-                ...el.customData,
-                engineeringLayerId: DEFAULT_LAYER_ID,
-              },
-            })
-          : el,
-      ),
-      appState: {
-        ...appState,
-        engineeringLayers: appState.engineeringLayers.filter(
-          (l) => l.id !== layerId,
-        ),
-        activeEngineeringLayerId:
-          appState.activeEngineeringLayerId === layerId
-            ? DEFAULT_LAYER_ID
-            : appState.activeEngineeringLayerId,
-      },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
 });

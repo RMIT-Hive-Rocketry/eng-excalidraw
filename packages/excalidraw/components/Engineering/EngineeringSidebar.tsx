@@ -1,18 +1,12 @@
 import clsx from "clsx";
-import { useState } from "react";
 
 import {
-  DEFAULT_LAYER_ID,
-  ENGINEERING_STAMP_PRESETS,
   ENGINEERING_UNITS,
   type EngineeringGridMode,
-  type EngineeringLayer,
   type EngineeringUnit,
 } from "@excalidraw/engineering";
 
 import {
-  actionAssignEngineeringLayer,
-  actionDeleteEngineeringLayer,
   actionSetEngineeringGridMode,
   actionToggleCleanCadPreset,
 } from "../../actions";
@@ -23,83 +17,17 @@ import {
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
-import {
-  eyeClosedIcon,
-  eyeIcon,
-  LockedIcon,
-  TrashIcon,
-  UnlockedIcon,
-} from "../icons";
 
 import "./Engineering.scss";
-
-const LAYER_COLORS = [
-  "#2563eb",
-  "#dc2626",
-  "#0891b2",
-  "#d97706",
-  "#16a34a",
-  "#7c3aed",
-];
 
 export const EngineeringSidebar = () => {
   const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
   const actionManager = useExcalidrawActionManager();
-  const [newLayerName, setNewLayerName] = useState("");
 
-  const layers = appState.engineeringLayers;
-  const activeLayerId = appState.activeEngineeringLayerId;
-  const selectedIds = Object.keys(appState.selectedElementIds);
-
-  const updateLayer = (layerId: string, patch: Partial<EngineeringLayer>) => {
-    setAppState((prev) => ({
-      engineeringLayers: prev.engineeringLayers.map((layer) =>
-        layer.id === layerId ? { ...layer, ...patch } : layer,
-      ),
-    }));
-  };
-
-  const handleAddLayer = () => {
-    const trimmed = newLayerName.trim();
-    if (!trimmed) {
-      return;
-    }
-    const id = `layer-${Date.now().toString(36)}`;
-    const color = LAYER_COLORS[layers.length % LAYER_COLORS.length];
-    const nextLayer: EngineeringLayer = {
-      id,
-      name: trimmed.slice(0, 64),
-      color,
-      visible: true,
-      locked: false,
-      opacity: 1,
-      dimmed: false,
-    };
-    setAppState((prev) => ({
-      engineeringLayers: [...prev.engineeringLayers, nextLayer],
-      activeEngineeringLayerId: id,
-    }));
-    setNewLayerName("");
-  };
-
-  const handleDeleteLayer = (layerId: string) => {
-    actionManager.executeAction(actionDeleteEngineeringLayer, "ui", layerId);
-  };
-
-  const handleAssignSelectionToActiveLayer = () => {
-    if (selectedIds.length === 0) {
-      return;
-    }
-    actionManager.executeAction(
-      actionAssignEngineeringLayer,
-      "ui",
-      activeLayerId,
-    );
-  };
-
-  const gridModes: { value: EngineeringGridMode; label: string }[] = [
+  const gridModes: { value: EngineeringGridMode | "none"; label: string }[] = [
+    { value: "none", label: t("engineering.gridBlank") },
     { value: "cartesian", label: t("engineering.gridCartesian") },
     { value: "isometric", label: t("engineering.gridIsometric") },
     { value: "polar", label: t("engineering.gridPolar") },
@@ -128,182 +56,32 @@ export const EngineeringSidebar = () => {
           </button>
         </div>
         <div className="engineering-sidebar__btn-row">
-          {gridModes.map((mode) => (
-            <button
-              key={mode.value}
-              type="button"
-              className={clsx("engineering-sidebar__pill-btn", {
-                "is-active":
-                  appState.gridModeEnabled &&
-                  appState.engineeringGridMode === mode.value,
-              })}
-              onClick={() =>
-                actionManager.executeAction(
-                  actionSetEngineeringGridMode,
-                  "ui",
-                  mode.value,
-                )
-              }
-              data-testid={`engineering-grid-${mode.value}`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="engineering-sidebar__section">
-        <div className="engineering-sidebar__section-header">
-          <span>{t("engineering.layers")}</span>
-          <button
-            type="button"
-            className="engineering-sidebar__pill-btn"
-            disabled={selectedIds.length === 0}
-            onClick={handleAssignSelectionToActiveLayer}
-            data-testid="engineering-assign-layer-btn"
-          >
-            {t("engineering.assignSelection")}
-          </button>
-        </div>
-
-        <div className="engineering-sidebar__layer-list">
-          {layers.map((layer) => {
-            const isActive = layer.id === activeLayerId;
+          {gridModes.map((mode) => {
+            const isActive =
+              mode.value === "none"
+                ? !appState.gridModeEnabled
+                : appState.gridModeEnabled &&
+                  appState.engineeringGridMode === mode.value;
             return (
-              <div
-                key={layer.id}
-                className={clsx("engineering-sidebar__layer-row", {
+              <button
+                key={mode.value}
+                type="button"
+                className={clsx("engineering-sidebar__pill-btn", {
                   "is-active": isActive,
                 })}
-                data-testid={`engineering-layer-${layer.id}`}
+                onClick={() =>
+                  actionManager.executeAction(
+                    actionSetEngineeringGridMode,
+                    "ui",
+                    mode.value,
+                  )
+                }
+                data-testid={`engineering-grid-${mode.value}`}
               >
-                <div className="engineering-sidebar__layer-main">
-                  <button
-                    type="button"
-                    className="engineering-sidebar__layer-select"
-                    onClick={() =>
-                      setAppState({ activeEngineeringLayerId: layer.id })
-                    }
-                    title={layer.name}
-                  >
-                    <span
-                      className="engineering-sidebar__layer-dot"
-                      style={{ backgroundColor: layer.color }}
-                    />
-                    <span className="engineering-sidebar__layer-name">
-                      {layer.name}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={clsx("engineering-sidebar__icon-btn", {
-                      "is-on": !layer.visible,
-                    })}
-                    title={
-                      layer.visible
-                        ? t("engineering.hideLayer")
-                        : t("engineering.showLayer")
-                    }
-                    aria-label={`${layer.visible ? "Hide" : "Show"} ${
-                      layer.name
-                    }`}
-                    onClick={() =>
-                      updateLayer(layer.id, { visible: !layer.visible })
-                    }
-                  >
-                    {layer.visible ? eyeIcon : eyeClosedIcon}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={clsx("engineering-sidebar__icon-btn", {
-                      "is-on": layer.locked,
-                    })}
-                    title={
-                      layer.locked
-                        ? t("engineering.unlockLayer")
-                        : t("engineering.lockLayer")
-                    }
-                    aria-label={`${layer.locked ? "Unlock" : "Lock"} ${
-                      layer.name
-                    }`}
-                    onClick={() =>
-                      updateLayer(layer.id, { locked: !layer.locked })
-                    }
-                  >
-                    {layer.locked ? LockedIcon : UnlockedIcon}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={clsx(
-                      "engineering-sidebar__icon-btn",
-                      "engineering-sidebar__dim-badge",
-                      { "is-on": layer.dimmed },
-                    )}
-                    title={t("engineering.dimLayer")}
-                    aria-label={`Dim ${layer.name}`}
-                    onClick={() =>
-                      updateLayer(layer.id, { dimmed: !layer.dimmed })
-                    }
-                  >
-                    DIM
-                  </button>
-
-                  {layer.id !== DEFAULT_LAYER_ID && (
-                    <button
-                      type="button"
-                      className="engineering-sidebar__icon-btn"
-                      title={t("engineering.deleteLayer")}
-                      aria-label={`Delete ${layer.name}`}
-                      onClick={() => handleDeleteLayer(layer.id)}
-                    >
-                      {TrashIcon}
-                    </button>
-                  )}
-                </div>
-
-                <div className="engineering-sidebar__layer-controls">
-                  <span>{Math.round(layer.opacity * 100)}%</span>
-                  <input
-                    type="range"
-                    min={10}
-                    max={100}
-                    step={5}
-                    value={Math.round(layer.opacity * 100)}
-                    aria-label={`${layer.name} opacity`}
-                    onChange={(e) =>
-                      updateLayer(layer.id, {
-                        opacity: Number(e.target.value) / 100,
-                      })
-                    }
-                  />
-                </div>
-              </div>
+                {mode.label}
+              </button>
             );
           })}
-        </div>
-
-        <div className="engineering-sidebar__add-row">
-          <input
-            type="text"
-            value={newLayerName}
-            placeholder={t("engineering.newLayerPlaceholder")}
-            onChange={(e) => setNewLayerName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleAddLayer();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="engineering-sidebar__pill-btn"
-            onClick={handleAddLayer}
-          >
-            {t("engineering.addLayer")}
-          </button>
         </div>
       </div>
 
@@ -313,11 +91,31 @@ export const EngineeringSidebar = () => {
           <button
             type="button"
             className="engineering-sidebar__pill-btn"
+            title={t("engineering.calibrateScaleTooltip")}
             onClick={() => app.setActiveTool({ type: "calibrate_scale" })}
             data-testid="engineering-calibrate-scale-btn"
           >
             {t("engineering.calibrateFromCanvas")}
           </button>
+        </div>
+
+        <div
+          className="engineering-sidebar__info-note"
+          role="note"
+          data-testid="engineering-scale-info-note"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="8" />
+            <path d="M10 9v5" strokeLinecap="round" />
+            <circle cx="10" cy="6" r="0.8" fill="currentColor" stroke="none" />
+          </svg>
+          <span>{t("engineering.scaleLinearInfo")}</span>
         </div>
 
         <div className="engineering-sidebar__scale-grid">
@@ -402,7 +200,7 @@ export const EngineeringSidebar = () => {
 
       <div className="engineering-sidebar__section">
         <div className="engineering-sidebar__section-header">
-          <span>{t("engineering.balloonsAndStamps")}</span>
+          <span>{t("engineering.balloons")}</span>
         </div>
         <div className="engineering-sidebar__scale-grid">
           <label>
@@ -447,35 +245,6 @@ export const EngineeringSidebar = () => {
               <option value="alpha">A, B, C</option>
             </select>
           </label>
-        </div>
-
-        <div className="engineering-sidebar__btn-row">
-          {ENGINEERING_STAMP_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={clsx("engineering-sidebar__pill-btn", {
-                "is-active": appState.engineeringStampPreset === preset.id,
-              })}
-              onClick={() => {
-                setAppState({ engineeringStampPreset: preset.id });
-                app.setActiveTool({ type: "stamp" });
-              }}
-              style={{
-                borderColor: preset.strokeColor,
-                color:
-                  appState.engineeringStampPreset === preset.id
-                    ? "#fff"
-                    : preset.strokeColor,
-                backgroundColor:
-                  appState.engineeringStampPreset === preset.id
-                    ? preset.strokeColor
-                    : undefined,
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
         </div>
       </div>
     </div>

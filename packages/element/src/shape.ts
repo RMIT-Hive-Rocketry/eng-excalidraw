@@ -28,8 +28,6 @@ import {
   computeAngularDimensionGeometry,
   computeLinearDimensionGeometry,
   computeRadialDimensionGeometry,
-  generateRevisionCloudPath,
-  generateStampDoubleBorderPath,
   getEngineeringData,
 } from "@excalidraw/engineering";
 
@@ -979,27 +977,7 @@ const _generateElementShape = (
       let shape: ElementShapes[typeof element.type];
       // this is for rendering the stroke/bg of the embeddable, especially
       // when the src url is not set
-      const rectEng = getEngineeringData(element);
-
-      if (element.type === "rectangle" && rectEng?.kind === "revision_cloud") {
-        shape = generator.path(
-          generateRevisionCloudPath(
-            element.width,
-            element.height,
-            rectEng.arcRadius,
-          ),
-          generateRoughOptions(element, true, isDarkMode),
-        );
-      } else if (
-        element.type === "rectangle" &&
-        rectEng?.kind === "stamp" &&
-        rectEng.showDoubleBorder
-      ) {
-        shape = generator.path(
-          generateStampDoubleBorderPath(element.width, element.height),
-          generateRoughOptions(element, true, isDarkMode),
-        );
-      } else if (element.roundness) {
+      if (element.roundness) {
         const w = element.width;
         const h = element.height;
         const r = getCornerRadius(Math.min(w, h), element);

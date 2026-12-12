@@ -15,7 +15,6 @@ import {
   applyDarkModeFilter,
   removeDarkModeFilter,
 } from "@excalidraw/common";
-import { getLayerMap, isElementVisibleInLayers } from "@excalidraw/engineering";
 
 import {
   getCommonBounds,
@@ -635,12 +634,6 @@ const configExportDimension = async ({
     null,
   );
 
-  const exportLayerMap = getLayerMap(appState.engineeringLayers);
-  const allRestoredMap = arrayToMap(elements);
-  const visibleLayerElements = elements.filter((el) =>
-    isElementVisibleInLayers(el, exportLayerMap, allRestoredMap),
-  );
-
   const theme = cfg.theme ?? THEME.LIGHT;
 
   // the background the scene is rendered against. Used even when the
@@ -665,7 +658,7 @@ const configExportDimension = async ({
   }
 
   const elementsForRender = prepareElementsForRender({
-    elements: visibleLayerElements,
+    elements,
     exportingFrame,
     theme,
     frameRendering,
@@ -984,7 +977,6 @@ const exportToCanvas = async ({
       elementsPendingErasure: new Set(),
       pendingFlowchartNodes: null,
       theme,
-      engineeringLayers: appState.engineeringLayers,
       engineeringScale: appState.engineeringScale,
     },
   });
@@ -1244,7 +1236,6 @@ const exportToSvg = async ({
         : new Map(),
       reuseImages: config?.reuseImages ?? true,
       theme,
-      engineeringLayers: appState.engineeringLayers,
       engineeringScale: appState.engineeringScale,
     },
   );

@@ -1,23 +1,37 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
+import {
+  DEFAULT_SIDEBAR,
+  ENGINEERING_SIDEBAR_TAB,
+  KEYS,
+} from "@excalidraw/common";
 import { getBoundTextElement } from "@excalidraw/element";
 
+import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { Excalidraw } from "../index";
-import { exportScene } from "../scene/export";
 
 import { API } from "./helpers/api";
-import { Pointer } from "./helpers/ui";
-import { render } from "./test-utils";
+import { Keyboard, Pointer } from "./helpers/ui";
+import { GlobalTestState, render } from "./test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
 
-describe("Engineering annotation kit & toolbar", () => {
-  it("selects engineering tools from EngineeringToolsDropdown and places auto-numbered balloons", async () => {
+describe("Engineering annotation kit, sidebar & toolbar", () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
+  });
+
+  it("shows first-boot unread dot on Engineering Tools, clears it on click, and omits removed tools", async () => {
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
+
+    const unreadDot = document.querySelector(
+      '[data-testid="toolbar-engineering-unread-dot"]',
+    );
+    expect(unreadDot).toBeTruthy();
 
     const trigger = document.querySelector(
       '[data-testid="toolbar-engineering-trigger"]',
@@ -25,17 +39,51 @@ describe("Engineering annotation kit & toolbar", () => {
     expect(trigger).toBeTruthy();
     fireEvent.click(trigger);
 
+    expect(
+      document.querySelector('[data-testid="toolbar-engineering-unread-dot"]'),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY),
+    ).toBe("true");
+
+    expect(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("toolbar-revision_cloud")).toBeNull();
+    expect(screen.queryByTestId("toolbar-stamp")).toBeNull();
+  });
+
+  it("keeps unread dot hidden when Engineering Tools was previously opened", async () => {
+    window.localStorage.setItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY, "true");
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    expect(
+      document.querySelector('[data-testid="toolbar-engineering-unread-dot"]'),
+    ).toBeNull();
+  });
+
+  it("keeps unlocked numbered balloon tool active across consecutive placements until Escape", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
     const balloonItem = await screen.findByTestId("toolbar-balloon");
     fireEvent.click(balloonItem);
     expect(h.state.activeTool.type).toBe("balloon");
+    expect(h.state.activeTool.locked).toBe(false);
 
-    // Place 1st balloon (unlocked reverts -> re-lock to place multiple)
-    act(() => {
-      h.app.setActiveTool({ type: "balloon", locked: true });
-    });
+    // Must remain on balloon across multiple placements without locking tool
     mouse.clickAt(100, 100);
+    expect(h.state.activeTool.type).toBe("balloon");
     mouse.clickAt(180, 100);
+    expect(h.state.activeTool.type).toBe("balloon");
     mouse.clickAt(260, 100);
+    expect(h.state.activeTool.type).toBe("balloon");
 
     const nonDeleted = h.app.scene.getNonDeletedElements();
     const balloons = nonDeleted.filter(
@@ -61,13 +109,16 @@ describe("Engineering annotation kit & toolbar", () => {
       .filter((el) => el.customData?.engineering?.kind === "balloon")
       .at(-1)!;
     expect(getBoundTextElement(alphaBalloon, updatedMap)?.text).toBe("D-A");
+
+    // Escape exits balloon tool back to selection
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
   });
 
-  it("places 2-click leader, dragged revision cloud, and double-bordered stamp", async () => {
+  it("places 2-click leader callout and opens grouped text box on flat shelf with prompt", async () => {
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
-    // 1. 2-click Leader callout
     act(() => {
       h.app.setActiveTool({ type: "leader" });
     });
@@ -81,54 +132,88 @@ describe("Engineering annotation kit & toolbar", () => {
     expect(leader.type).toBe("arrow");
     expect(leader.startArrowhead).toBe("arrow");
     expect(leader.points).toHaveLength(3);
-    // Landing extends right by 48px
-    expect(leader.points[2][0]).toBeCloseTo(80 + 48, 4);
+    // Landing extends right by 72px
+    expect(leader.points[2][0]).toBeCloseTo(80 + 72, 4);
 
-    // 2. Revision cloud drag
-    act(() => {
-      h.app.setActiveTool({ type: "revision_cloud" });
-    });
-    mouse.downAt(50, 220);
-    mouse.moveTo(190, 310);
-    mouse.upAt(190, 310);
+    const textarea = document.querySelector(
+      ".excalidraw-wysiwyg",
+    ) as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+    expect(textarea.placeholder).toBe("Enter callout text...");
 
-    const cloud = h.app.scene
+    fireEvent.input(textarea, { target: { value: "M6 TAP" } });
+    Keyboard.keyPress(KEYS.ESCAPE, textarea);
+
+    const textEl = h.app.scene
       .getNonDeletedElements()
-      .find((el) => el.customData?.engineering?.kind === "revision_cloud");
-    expect(cloud).toBeTruthy();
-    expect(cloud!.width).toBeCloseTo(140, 4);
-    expect(cloud!.height).toBeCloseTo(90, 4);
+      .find((el) => el.type === "text") as any;
+    expect(textEl).toBeTruthy();
+    expect(textEl.text).toBe("M6 TAP");
+    expect(textEl.groupIds).toEqual(leader.groupIds);
+    expect(textEl.x).toBeGreaterThanOrEqual(180);
+    expect(textEl.y).toBeLessThan(70);
+  });
 
-    // 3. Engineering Stamp
-    API.setAppState({ engineeringStampPreset: "HOLD" });
+  it("inserts electrical symbols as grouped schematic elements", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
     act(() => {
-      h.app.setActiveTool({ type: "stamp" });
+      h.app.engineering.insertElectricalSymbol("resistor");
     });
-    mouse.clickAt(320, 260);
 
-    const stamp = h.app.scene
-      .getNonDeletedElements()
-      .find((el) => el.customData?.engineering?.kind === "stamp");
-    expect(stamp).toBeTruthy();
-    expect(stamp!.customData?.engineering?.preset).toBe("HOLD");
-    const stampText = getBoundTextElement(
-      stamp!,
-      h.app.scene.getNonDeletedElementsMap(),
-    );
-    expect(stampText?.text).toBe("HOLD");
+    const elements = h.app.scene.getNonDeletedElements();
+    expect(elements).toHaveLength(1);
+    expect(elements[0].type).toBe("line");
+    expect(elements[0].groupIds).toHaveLength(1);
 
-    // Verify SVG export renders both scalloped cloud and stamp text
-    const svg = await exportScene({
-      type: "svg",
-      data: {
-        elements: h.app.scene.getNonDeletedElements(),
-        appState: h.state,
-        files: {},
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("battery");
+    });
+
+    const updated = h.app.scene.getNonDeletedElements();
+    expect(updated.length).toBeGreaterThan(2);
+    const batteryElements = updated.slice(1);
+    const batteryGroupId = batteryElements[0].groupIds[0];
+    expect(batteryGroupId).toBeTruthy();
+    expect(
+      batteryElements.every((el) => el.groupIds.includes(batteryGroupId)),
+    ).toBe(true);
+  });
+
+  it("renders engineering sidebar without layers/stamps, provides Blank grid option, and displays linear-dimension scale note", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
       },
     });
-    const svgText = new XMLSerializer().serializeToString(svg);
-    expect(svgText).toContain("HOLD");
-    expect(svgText).toContain("C");
+
+    expect(
+      await screen.findByTestId("engineering-scale-info-note"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("engineering-layer-default")).toBeNull();
+    expect(screen.queryByTestId("engineering-status-layer-btn")).toBeNull();
+    expect(screen.queryByText("REDLINE")).toBeNull();
+
+    // Switch grid to Cartesian, Isometric, Polar, then back to Blank (none)
+    fireEvent.click(screen.getByTestId("engineering-grid-cartesian"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("cartesian");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-isometric"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("isometric");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-polar"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("polar");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-none"));
+    expect(h.state.gridModeEnabled).toBe(false);
   });
 
   it("inserts pure-SVG LaTeX math, intercepts double-click instead of cropping, and rotates fileId on edit", async () => {

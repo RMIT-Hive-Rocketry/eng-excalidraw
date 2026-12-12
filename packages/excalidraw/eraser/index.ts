@@ -1,9 +1,4 @@
 import { arrayToMap, easeOut, THEME } from "@excalidraw/common";
-import {
-  getLayerMap,
-  isEffectivelyLocked,
-  isElementVisibleInLayers,
-} from "@excalidraw/engineering";
 
 import {
   computeBoundTextPosition,
@@ -103,12 +98,8 @@ export class EraserTrail extends AnimatedTrail {
       eraserPath[eraserPath.length - 2],
     );
 
-    const layerMap = getLayerMap(this.app.state.engineeringLayers);
-    const elementsMap = this.app.scene.getNonDeletedElementsMap();
     const candidateElements = this.app.visibleElements.filter(
-      (el) =>
-        isElementVisibleInLayers(el, layerMap, elementsMap) &&
-        !isEffectivelyLocked(el, layerMap, elementsMap),
+      (el) => !el.locked,
     );
 
     const candidateElementsMap = arrayToMap(candidateElements);

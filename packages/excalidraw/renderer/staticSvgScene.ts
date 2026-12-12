@@ -17,11 +17,7 @@ import {
   STICKY_NOTE_SHADOW_OPACITY,
 } from "@excalidraw/common";
 import { normalizeLink, toValidURL } from "@excalidraw/common";
-import {
-  getElementLayerRenderModifier,
-  getEngineeringData,
-  getLayerMap,
-} from "@excalidraw/engineering";
+import { getEngineeringData } from "@excalidraw/engineering";
 import {
   getDimensionLabelInfo,
   getUncroppedWidthAndHeight,
@@ -151,30 +147,17 @@ const renderElementToSvg = (
     root = anchorTag;
   }
 
-  const layerModifier =
-    renderConfig.engineeringLayers && renderConfig.engineeringLayers.length > 0
-      ? getElementLayerRenderModifier(
-          element,
-          getLayerMap(renderConfig.engineeringLayers),
-          elementsMap,
-        )
-      : { opacity: 1, dimmed: false };
-
   const addToRoot = (node: SVGElement, element: ExcalidrawElement) => {
     if (isTestEnv()) {
       node.setAttribute("data-id", element.id);
-    }
-    if (layerModifier.dimmed) {
-      node.style.filter = "grayscale(75%)";
     }
     root.appendChild(node);
   };
 
   const opacity =
-    (((getContainingFrame(element, elementsMap)?.opacity ?? 100) *
+    ((getContainingFrame(element, elementsMap)?.opacity ?? 100) *
       element.opacity) /
-      10000) *
-    layerModifier.opacity;
+    10000;
 
   switch (element.type) {
     case "selection": {

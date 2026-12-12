@@ -1,0 +1,478 @@
+export type ElectricalSymbolId =
+  | "resistor"
+  | "capacitor"
+  | "inductor"
+  | "diode"
+  | "led"
+  | "ground"
+  | "battery"
+  | "ac_source"
+  | "switch"
+  | "opamp";
+
+export type ElectricalSymbolPrimitive =
+  | {
+      kind: "line";
+      points: readonly [number, number][];
+      polygon?: boolean;
+    }
+  | {
+      kind: "ellipse";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      filled?: boolean;
+    }
+  | {
+      kind: "arrow";
+      points: readonly [number, number][];
+    }
+  | {
+      kind: "text";
+      x: number;
+      y: number;
+      text: string;
+      fontSize: number;
+    };
+
+export interface ElectricalSymbolDefinition {
+  id: ElectricalSymbolId;
+  label: string;
+  width: number;
+  height: number;
+  primitives: readonly ElectricalSymbolPrimitive[];
+}
+
+export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
+  {
+    id: "resistor",
+    label: "Resistor",
+    width: 120,
+    height: 36,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 18],
+          [24, 18],
+          [30, 4],
+          [42, 32],
+          [54, 4],
+          [66, 32],
+          [78, 4],
+          [90, 32],
+          [96, 18],
+          [120, 18],
+        ],
+      },
+    ],
+  },
+  {
+    id: "capacitor",
+    label: "Capacitor",
+    width: 100,
+    height: 48,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 24],
+          [42, 24],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [42, 0],
+          [42, 48],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [58, 0],
+          [58, 48],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [58, 24],
+          [100, 24],
+        ],
+      },
+    ],
+  },
+  {
+    id: "inductor",
+    label: "Inductor",
+    width: 120,
+    height: 32,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 24],
+          [20, 24],
+          [22, 12],
+          [26, 6],
+          [32, 6],
+          [36, 12],
+          [38, 24],
+          [40, 12],
+          [44, 6],
+          [50, 6],
+          [54, 12],
+          [56, 24],
+          [58, 12],
+          [62, 6],
+          [68, 6],
+          [72, 12],
+          [74, 24],
+          [76, 12],
+          [80, 6],
+          [86, 6],
+          [90, 12],
+          [92, 24],
+          [120, 24],
+        ],
+      },
+    ],
+  },
+  {
+    id: "diode",
+    label: "Diode",
+    width: 100,
+    height: 44,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 22],
+          [34, 22],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 4],
+          [66, 22],
+          [34, 40],
+          [34, 4],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 4],
+          [66, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 22],
+          [100, 22],
+        ],
+      },
+    ],
+  },
+  {
+    id: "led",
+    label: "LED",
+    width: 100,
+    height: 60,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 38],
+          [34, 38],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 20],
+          [66, 38],
+          [34, 56],
+          [34, 20],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 20],
+          [66, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 38],
+          [100, 38],
+        ],
+      },
+      {
+        kind: "arrow",
+        points: [
+          [52, 14],
+          [66, 0],
+        ],
+      },
+      {
+        kind: "arrow",
+        points: [
+          [66, 18],
+          [80, 4],
+        ],
+      },
+    ],
+  },
+  {
+    id: "ground",
+    label: "Ground (GND)",
+    width: 56,
+    height: 56,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [28, 0],
+          [28, 28],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 28],
+          [56, 28],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [10, 40],
+          [46, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [20, 52],
+          [36, 52],
+        ],
+      },
+    ],
+  },
+  {
+    id: "battery",
+    label: "DC Battery",
+    width: 100,
+    height: 56,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 28],
+          [34, 28],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 4],
+          [34, 52],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [44, 16],
+          [44, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [56, 4],
+          [56, 52],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 16],
+          [66, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 28],
+          [100, 28],
+        ],
+      },
+      {
+        kind: "text",
+        x: 16,
+        y: 4,
+        text: "+",
+        fontSize: 14,
+      },
+      {
+        kind: "text",
+        x: 74,
+        y: 4,
+        text: "-",
+        fontSize: 14,
+      },
+    ],
+  },
+  {
+    id: "ac_source",
+    label: "AC Source",
+    width: 104,
+    height: 56,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 28],
+          [24, 28],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 24,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 28],
+          [42, 18],
+          [48, 18],
+          [56, 38],
+          [62, 38],
+          [68, 28],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [80, 28],
+          [104, 28],
+        ],
+      },
+    ],
+  },
+  {
+    id: "switch",
+    label: "SPST Switch",
+    width: 108,
+    height: 36,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 26],
+          [28, 26],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 28,
+        y: 22,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [35, 24],
+          [72, 6],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 72,
+        y: 22,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [80, 26],
+          [108, 26],
+        ],
+      },
+    ],
+  },
+  {
+    id: "opamp",
+    label: "Op-Amp",
+    width: 120,
+    height: 80,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 22],
+          [28, 22],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 58],
+          [28, 58],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 0],
+          [94, 40],
+          [28, 80],
+          [28, 0],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [94, 40],
+          [120, 40],
+        ],
+      },
+      {
+        kind: "text",
+        x: 34,
+        y: 12,
+        text: "-",
+        fontSize: 16,
+      },
+      {
+        kind: "text",
+        x: 34,
+        y: 48,
+        text: "+",
+        fontSize: 16,
+      },
+    ],
+  },
+];
+
+export const getElectricalSymbolById = (
+  id: string,
+): ElectricalSymbolDefinition | undefined =>
+  ELECTRICAL_SYMBOLS.find((symbol) => symbol.id === id);

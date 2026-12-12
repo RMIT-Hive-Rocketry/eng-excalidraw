@@ -15,11 +15,7 @@ import {
   DEFAULT_STICKY_NOTE_BG,
 } from "@excalidraw/common";
 
-import {
-  DEFAULT_DRAWING_SCALE,
-  DEFAULT_ENGINEERING_LAYERS,
-  DEFAULT_LAYER_ID,
-} from "@excalidraw/engineering";
+import { DEFAULT_DRAWING_SCALE } from "@excalidraw/engineering";
 
 import type {
   ActiveTool,
@@ -142,15 +138,10 @@ export const getDefaultAppState = (
     engineeringGridMode: "cartesian",
     engineeringCadPresetActive: false,
     engineeringSavedSketchyPrefs: null,
-    engineeringLayers: DEFAULT_ENGINEERING_LAYERS.map((layer) => ({
-      ...layer,
-    })),
-    activeEngineeringLayerId: DEFAULT_LAYER_ID,
     engineeringScale: { ...DEFAULT_DRAWING_SCALE },
     engineeringBalloonCounter: 1,
     engineeringBalloonPrefix: "",
     engineeringBalloonStyle: "numeric",
-    engineeringStampPreset: "REDLINE",
     isBindingEnabled: true,
     bindingPreference: "enabled",
     isMidpointSnappingEnabled: true,
@@ -303,8 +294,6 @@ const APP_STATE_STORAGE_CONF = (<
   engineeringGridMode: { browser: true, export: true, server: true },
   engineeringCadPresetActive: { browser: true, export: false, server: false },
   engineeringSavedSketchyPrefs: { browser: true, export: false, server: false },
-  engineeringLayers: { browser: true, export: true, server: true },
-  activeEngineeringLayerId: { browser: true, export: true, server: false },
   engineeringScale: { browser: true, export: true, server: true },
   height: { browser: false, export: false, server: false },
   isBindingEnabled: { browser: true, export: false, server: false },
@@ -378,7 +367,6 @@ const APP_STATE_STORAGE_CONF = (<
   engineeringBalloonCounter: { browser: true, export: true, server: true },
   engineeringBalloonPrefix: { browser: true, export: true, server: true },
   engineeringBalloonStyle: { browser: true, export: true, server: true },
-  engineeringStampPreset: { browser: true, export: false, server: false },
 });
 
 const _clearAppStateForStorage = <

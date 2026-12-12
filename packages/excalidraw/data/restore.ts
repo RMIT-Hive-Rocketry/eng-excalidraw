@@ -5,11 +5,7 @@ import {
   pointFrom,
 } from "@excalidraw/math";
 
-import {
-  DEFAULT_LAYER_ID,
-  sanitizeDrawingScale,
-  sanitizeEngineeringLayers,
-} from "@excalidraw/engineering";
+import { sanitizeDrawingScale } from "@excalidraw/engineering";
 
 import {
   colorToHex,
@@ -258,8 +254,6 @@ export const AllowedExcalidrawActiveTools: Record<
   dimension_radial: true,
   leader: true,
   balloon: true,
-  revision_cloud: true,
-  stamp: true,
   latex: false,
 };
 
@@ -1450,20 +1444,6 @@ export const restoreAppState = (
       typeof nextAppState.engineeringSavedSketchyPrefs === "object"
         ? nextAppState.engineeringSavedSketchyPrefs
         : null,
-    engineeringLayers: sanitizeEngineeringLayers(
-      nextAppState.engineeringLayers,
-    ),
-    activeEngineeringLayerId: (() => {
-      const sanitizedLayers = sanitizeEngineeringLayers(
-        nextAppState.engineeringLayers,
-      );
-      return typeof nextAppState.activeEngineeringLayerId === "string" &&
-        sanitizedLayers.some(
-          (l) => l.id === nextAppState.activeEngineeringLayerId,
-        )
-        ? nextAppState.activeEngineeringLayerId
-        : DEFAULT_LAYER_ID;
-    })(),
     engineeringScale: sanitizeDrawingScale(nextAppState.engineeringScale),
     engineeringBalloonCounter:
       typeof nextAppState.engineeringBalloonCounter === "number" &&
@@ -1477,11 +1457,6 @@ export const restoreAppState = (
         : "",
     engineeringBalloonStyle:
       nextAppState.engineeringBalloonStyle === "alpha" ? "alpha" : "numeric",
-    engineeringStampPreset:
-      typeof nextAppState.engineeringStampPreset === "string" &&
-      nextAppState.engineeringStampPreset.length > 0
-        ? nextAppState.engineeringStampPreset
-        : "REDLINE",
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

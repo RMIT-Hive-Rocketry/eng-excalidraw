@@ -733,7 +733,10 @@ body.excalidraw-cursor-resize * {
 
   .exc-region-bottom-center {
     grid-column: 2;
-    align-items: end;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 0.75rem;
     min-width: 0;
     // `<Footer>` content can respond to its own width with
     // `@container exc-footer (…)`. Its width is the band's flexible track,

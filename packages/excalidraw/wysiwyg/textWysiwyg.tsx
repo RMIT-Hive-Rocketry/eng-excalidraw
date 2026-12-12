@@ -313,6 +313,7 @@ export const textWysiwyg = ({
   autoSelect = true,
   initialCaretSceneCoords = null,
   initialSelection = null,
+  placeholder,
 }: {
   /**
    * textWysiwyg only deals with `originalText`
@@ -331,6 +332,7 @@ export const textWysiwyg = ({
   initialCaretSceneCoords?: { x: number; y: number } | null;
   /** range of `originalText` to select (takes precedence over the caret) */
   initialSelection?: { start: number; end: number } | null;
+  placeholder?: string;
 }): SubmitHandler => {
   const ownerDocument = excalidrawContainer?.ownerDocument ?? document;
   const ownerWindow = ownerDocument.defaultView ?? window;
@@ -505,13 +507,19 @@ export const textWysiwyg = ({
       height *= 1.05;
 
       const font = getFontString(updatedTextElement);
+      const effectiveBoxWidth = Math.max(
+        width,
+        placeholder && !updatedTextElement.originalText
+          ? Math.ceil(placeholder.length * updatedTextElement.fontSize * 0.65)
+          : 0,
+      );
       const editorBoxLeft = updateEditorBoxInsets();
       const { editorWidth, transform } = getEditorPlacement({
         x: coordX,
         y: coordY,
         textWidth: updatedTextElement.width,
         textHeight: updatedTextElement.height,
-        boxWidth: width,
+        boxWidth: effectiveBoxWidth,
         // see the whiteSpace set below and at the editor's creation
         wraps: !!container || !updatedTextElement.autoResize,
         textAlign,
@@ -629,6 +637,9 @@ export const textWysiwyg = ({
     boxSizing: "content-box",
   });
   editable.value = element.originalText;
+  if (placeholder) {
+    editable.placeholder = placeholder;
+  }
   updateWysiwygStyle();
 
   const getCaretIndexFromInitialSceneCoords = () => {

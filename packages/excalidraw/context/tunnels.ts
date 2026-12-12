@@ -9,6 +9,7 @@ export type Tunnel = ReturnType<typeof tunnel>;
 type TunnelsContextValue = {
   MainMenuTunnel: Tunnel;
   WelcomeScreenMenuHintTunnel: Tunnel;
+  WelcomeScreenSidebarHintTunnel: Tunnel;
   WelcomeScreenToolbarHintTunnel: Tunnel;
   WelcomeScreenHelpHintTunnel: Tunnel;
   WelcomeScreenCenterTunnel: Tunnel;
@@ -35,6 +36,7 @@ export const useInitializeTunnels = () => {
     return {
       MainMenuTunnel: tunnel(),
       WelcomeScreenMenuHintTunnel: tunnel(),
+      WelcomeScreenSidebarHintTunnel: tunnel(),
       WelcomeScreenToolbarHintTunnel: tunnel(),
       WelcomeScreenHelpHintTunnel: tunnel(),
       WelcomeScreenCenterTunnel: tunnel(),

@@ -1,5 +1,10 @@
 import { Excalidraw } from "@excalidraw/excalidraw";
-import { render, screen } from "@excalidraw/excalidraw/tests/test-utils";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@excalidraw/excalidraw/tests/test-utils";
 
 import { AppWelcomeScreen } from "../components/AppWelcomeScreen";
 
@@ -41,5 +46,30 @@ describe("AppWelcomeScreen", () => {
     expect(screen.queryByText(/Live collaboration/i)).toBeNull();
     expect(screen.queryByText(/Sign up/i)).toBeNull();
     expect(screen.queryByText(/Excalidraw\+/i)).toBeNull();
+
+    const topRightRegion = container.querySelector(".exc-region-top-right");
+    expect(topRightRegion).not.toBeNull();
+    expect(
+      topRightRegion?.querySelector(".default-sidebar-trigger"),
+    ).not.toBeNull();
+
+    const sidebarHint = topRightRegion?.querySelector(
+      ".welcome-screen-decor-hint--sidebar",
+    );
+    expect(sidebarHint).not.toBeNull();
+    expect(sidebarHint?.textContent).toContain("edit settings");
+    expect(sidebarHint?.querySelector("svg")).not.toBeNull();
+
+    const sidebarButton = topRightRegion?.querySelector(
+      ".sidebar-trigger__label-element",
+    );
+    expect(sidebarButton).not.toBeNull();
+    fireEvent.click(sidebarButton!);
+
+    await waitFor(() => {
+      expect(
+        container.querySelector(".welcome-screen-decor-hint--sidebar"),
+      ).toBeNull();
+    });
   });
 });

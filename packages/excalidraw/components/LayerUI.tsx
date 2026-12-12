@@ -583,7 +583,12 @@ const LayerUI = ({
                         editorItem(
                           "sidebar-trigger",
                           100,
-                          <tunnels.DefaultSidebarTriggerTunnel.Out />,
+                          <div style={{ position: "relative" }}>
+                            <tunnels.DefaultSidebarTriggerTunnel.Out />
+                            {renderWelcomeScreen && !appState.openSidebar && (
+                              <tunnels.WelcomeScreenSidebarHintTunnel.Out />
+                            )}
+                          </div>,
                         ),
                       ]
                     : []),

@@ -119,6 +119,42 @@
         }
       }
     }
+
+    &--sidebar {
+      position: absolute;
+      font-size: 1rem;
+      white-space: nowrap;
+
+      top: 100%;
+      right: 0;
+      margin-top: 0.25rem;
+      margin-inline-end: 0.6rem;
+
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 0.5rem;
+
+      :root[dir="rtl"] & {
+        left: 0;
+        right: auto;
+      }
+
+      .welcome-screen-decor-hint__label {
+        text-align: end;
+      }
+
+      svg {
+        flex-shrink: 0;
+        width: 41px;
+        height: 94px;
+        transform: scaleX(-1);
+
+        :root[dir="rtl"] & {
+          transform: none;
+        }
+      }
+    }
   }
 
   // WelcomeSreen.Center

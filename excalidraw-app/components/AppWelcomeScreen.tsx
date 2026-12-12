@@ -12,6 +12,9 @@ export const AppWelcomeScreen: React.FC = React.memo(() => {
       <WelcomeScreen.Hints.MenuHint>
         {t("welcomeScreen.app.menuHint")}
       </WelcomeScreen.Hints.MenuHint>
+      <WelcomeScreen.Hints.SidebarHint>
+        {t("welcomeScreen.app.sidebarHint")}
+      </WelcomeScreen.Hints.SidebarHint>
       <WelcomeScreen.Hints.ToolbarHint />
       <WelcomeScreen.Hints.HelpHint />
       <WelcomeScreen.Center>

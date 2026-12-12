@@ -1,5 +1,10 @@
 import { Center } from "./WelcomeScreen.Center";
-import { MenuHint, ToolbarHint, HelpHint } from "./WelcomeScreen.Hints";
+import {
+  MenuHint,
+  ToolbarHint,
+  HelpHint,
+  SidebarHint,
+} from "./WelcomeScreen.Hints";
 
 import "./WelcomeScreen.scss";
 
@@ -21,6 +26,6 @@ const WelcomeScreen = (props: { children?: React.ReactNode }) => {
 WelcomeScreen.displayName = "WelcomeScreen";
 
 WelcomeScreen.Center = Center;
-WelcomeScreen.Hints = { MenuHint, ToolbarHint, HelpHint };
+WelcomeScreen.Hints = { MenuHint, ToolbarHint, HelpHint, SidebarHint };
 
 export default WelcomeScreen;

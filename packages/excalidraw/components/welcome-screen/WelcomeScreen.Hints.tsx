@@ -21,6 +21,21 @@ const MenuHint = ({ children }: { children?: React.ReactNode }) => {
 };
 MenuHint.displayName = "MenuHint";
 
+const SidebarHint = ({ children }: { children?: React.ReactNode }) => {
+  const { WelcomeScreenSidebarHintTunnel } = useTunnels();
+  return (
+    <WelcomeScreenSidebarHintTunnel.In>
+      <div className="excalifont welcome-screen-decor welcome-screen-decor-hint welcome-screen-decor-hint--sidebar">
+        <div className="welcome-screen-decor-hint__label">
+          {children || t("welcomeScreen.defaults.sidebarHint")}
+        </div>
+        {WelcomeScreenMenuArrow}
+      </div>
+    </WelcomeScreenSidebarHintTunnel.In>
+  );
+};
+SidebarHint.displayName = "SidebarHint";
+
 const ToolbarHint = ({ children }: { children?: React.ReactNode }) => {
   const { WelcomeScreenToolbarHintTunnel } = useTunnels();
   return (
@@ -49,4 +64,4 @@ const HelpHint = ({ children }: { children?: React.ReactNode }) => {
 };
 HelpHint.displayName = "HelpHint";
 
-export { HelpHint, MenuHint, ToolbarHint };
+export { HelpHint, MenuHint, SidebarHint, ToolbarHint };

@@ -829,6 +829,93 @@ export const generateLinearCollisionShape = (
         ? element.points
         : [pointFrom<LocalPoint>(0, 0)];
 
+      const eng = getEngineeringData(element);
+      if (eng) {
+        type OpEntry = { op: string; data: number[] };
+        const toRotatedLocal = (p: readonly [number, number]): number[] => {
+          const rotated = pointRotateRads(
+            pointFrom<GlobalPoint>(element.x + p[0], element.y + p[1]),
+            center,
+            element.angle,
+          );
+          return [rotated[0] - element.x, rotated[1] - element.y];
+        };
+        const pushSegment = (
+          ops: OpEntry[],
+          p1: readonly [number, number],
+          p2: readonly [number, number],
+        ) => {
+          ops.push({ op: "move", data: toRotatedLocal(p1) });
+          ops.push({ op: "lineTo", data: toRotatedLocal(p2) });
+        };
+
+        if (eng.kind === "dimension_linear" && points.length >= 2) {
+          const geom = computeLinearDimensionGeometry(
+            points[0],
+            points[points.length - 1],
+            eng.offset,
+            eng.extGap,
+            eng.extOvershoot,
+          );
+          const ops: OpEntry[] = [];
+          pushSegment(ops, geom.dimStart, geom.dimEnd);
+          pushSegment(ops, geom.ext1[0], geom.ext1[1]);
+          pushSegment(ops, geom.ext2[0], geom.ext2[1]);
+          const cos = Math.cos(geom.angleRad);
+          const sin = Math.sin(geom.angleRad);
+          pushSegment(
+            ops,
+            [geom.labelPos[0] - cos * 20, geom.labelPos[1] - sin * 20],
+            [geom.labelPos[0] + cos * 20, geom.labelPos[1] + sin * 20],
+          );
+          return ops;
+        }
+
+        if (eng.kind === "dimension_angular" && points.length >= 3) {
+          const geom = computeAngularDimensionGeometry(
+            points[0],
+            points[1],
+            points[2],
+            eng.arcRadius,
+          );
+          const ops: OpEntry[] = [];
+          pushSegment(ops, geom.ray1[0], geom.ray1[1]);
+          pushSegment(ops, geom.ray2[0], geom.ray2[1]);
+          const r = Math.max(12, eng.arcRadius);
+          const steps = 16;
+          for (let i = 0; i <= steps; i++) {
+            const a = geom.startAngle + (geom.sweepAngle * i) / steps;
+            const pt: [number, number] = [
+              geom.center[0] + Math.cos(a) * r,
+              geom.center[1] + Math.sin(a) * r,
+            ];
+            ops.push({
+              op: i === 0 ? "move" : "lineTo",
+              data: toRotatedLocal(pt),
+            });
+          }
+          pushSegment(
+            ops,
+            [geom.labelPos[0] - 20, geom.labelPos[1]],
+            [geom.labelPos[0] + 20, geom.labelPos[1]],
+          );
+          return ops;
+        }
+
+        if (eng.kind === "dimension_radial" && points.length >= 2) {
+          const geom = computeRadialDimensionGeometry(
+            points[0],
+            points[points.length - 1],
+            eng.mode,
+          );
+          const ops: OpEntry[] = [];
+          pushSegment(ops, geom.lineStart, geom.lineEnd);
+          pushSegment(ops, geom.crossH[0], geom.crossH[1]);
+          pushSegment(ops, geom.crossV[0], geom.crossV[1]);
+          return ops;
+        }
+      }
+
       if (isElbowArrow(element)) {
         return generator.path(
           generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),

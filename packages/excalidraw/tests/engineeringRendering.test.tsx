@@ -2,14 +2,20 @@ import React from "react";
 import { act, fireEvent, queryByTestId } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getElementBounds, newElementWith } from "@excalidraw/element";
+import {
+  getElementBounds,
+  hasBoundingBox,
+  LinearElementEditor,
+  newElementWith,
+} from "@excalidraw/element";
+import { computeAngularDimensionGeometry } from "@excalidraw/engineering";
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
 
 import { API } from "./helpers/api";
-import { Pointer, UI } from "./helpers/ui";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { render, GlobalTestState } from "./test-utils";
 
 const { h } = window;
@@ -200,5 +206,118 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     expect(
       Math.hypot((dim as any).points[1][0], (dim as any).points[1][1]),
     ).toBeCloseTo(200, 3);
+  });
+
+  it("allows click-selecting linear/angular dimensions, omits bogus midpoint handle, preserves Shift straightening, and snaps angular dimensions to 10-degree increments", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Place linear dimension from (100, 200) to (260, 200) (offset 32 -> dim line at y=232)
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+    mouse.downAt(100, 200);
+    mouse.moveTo(260, 200);
+    mouse.upAt(260, 200);
+
+    const getDim = () => h.app.scene.getNonDeletedElements()[0] as any;
+    expect(getDim().customData?.engineering?.kind).toBe("dimension_linear");
+    expect(h.state.selectedLinearElement?.elementId).toBe(getDim().id);
+
+    // 2. Deselect, then click directly on the visible dimension line (180, 232)
+    mouse.clickAt(20, 20);
+    expect(h.state.selectedElementIds[getDim().id]).toBeUndefined();
+
+    mouse.clickAt(180, 232);
+    expect(h.state.selectedElementIds[getDim().id]).toBe(true);
+
+    // Also selectable via witness/extension line at (100, 220)
+    mouse.clickAt(20, 20);
+    expect(h.state.selectedElementIds[getDim().id]).toBeUndefined();
+    mouse.clickAt(100, 220);
+    expect(h.state.selectedElementIds[getDim().id]).toBe(true);
+
+    // 3. No midpoint handle between the two top corners & no accidental 3rd point or bounding box
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    expect(
+      LinearElementEditor.getEditorMidPoints(getDim(), elementsMap, h.state),
+    ).toEqual([]);
+    expect(hasBoundingBox([getDim()], h.state, h.app.editorInterface)).toBe(
+      false,
+    );
+
+    mouse.downAt(180, 200);
+    mouse.moveTo(180, 150);
+    mouse.upAt(180, 150);
+    expect(getDim().points).toHaveLength(2);
+    expect(hasBoundingBox([getDim()], h.state, h.app.editorInterface)).toBe(
+      false,
+    );
+
+    // 4. Move placed linear dimension by dragging its visible dimension line
+    mouse.clickAt(180, 232);
+    mouse.downAt(180, 232);
+    mouse.moveTo(230, 282);
+    mouse.upAt(230, 282);
+    expect(getDim().x).toBeCloseTo(150, 1);
+    expect(getDim().y).toBeCloseTo(250, 1);
+
+    // 5. Lengthen via endpoint handle with Shift held -> stays strictly straight horizontally
+    const rightHandleX = getDim().x + getDim().points[1][0];
+    const rightHandleY = getDim().y + getDim().points[1][1];
+    mouse.downAt(rightHandleX, rightHandleY);
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      mouse.moveTo(rightHandleX + 80, rightHandleY + 18);
+      mouse.upAt(rightHandleX + 80, rightHandleY + 18);
+    });
+    expect(getDim().points).toHaveLength(2);
+    expect(getDim().points[1][0]).toBeGreaterThan(220);
+    expect(getDim().points[1][1]).toBeCloseTo(0, 5);
+
+    // 6. Angular dimension 10-degree Shift snapping during placement
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_angular" });
+    });
+    mouse.clickAt(400, 300); // vertex
+    mouse.clickAt(500, 300); // 1st ray along 0 deg
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      // atan2(56, 83) ~ 34 deg -> snaps to 30 deg
+      mouse.clickAt(483, 356);
+    });
+
+    const getAng = () => h.app.scene.getNonDeletedElements()[1] as any;
+    expect(getAng().customData?.engineering?.kind).toBe("dimension_angular");
+    const placedGeom = computeAngularDimensionGeometry(
+      getAng().points[0],
+      getAng().points[1],
+      getAng().points[2],
+      40,
+    );
+    expect((placedGeom.angleRad * 180) / Math.PI).toBeCloseTo(30, 2);
+
+    // 7. Dragging existing angular dimension ray endpoint with Shift snaps to 10 deg increments
+    const ray2GlobalX = getAng().x + getAng().points[2][0];
+    const ray2GlobalY = getAng().y + getAng().points[2][1];
+    mouse.downAt(ray2GlobalX, ray2GlobalY);
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      // Relative to vertex (400, 300): (460, 380) has atan2(80, 60) ~ 53.13 deg -> 50 deg
+      mouse.moveTo(460, 380);
+      mouse.upAt(460, 380);
+    });
+    const editedGeom = computeAngularDimensionGeometry(
+      getAng().points[0],
+      getAng().points[1],
+      getAng().points[2],
+      40,
+    );
+    expect((editedGeom.angleRad * 180) / Math.PI).toBeCloseTo(50, 2);
+
+    // 8. Click directly on angular arc selects it (50 deg span -> midpoint at 25 deg, r=40)
+    mouse.clickAt(20, 20);
+    expect(h.state.selectedElementIds[getAng().id]).toBeUndefined();
+    const arcHitX = 400 + 40 * Math.cos((25 * Math.PI) / 180);
+    const arcHitY = 300 + 40 * Math.sin((25 * Math.PI) / 180);
+    mouse.clickAt(arcHitX, arcHitY);
+    expect(h.state.selectedElementIds[getAng().id]).toBe(true);
   });
 });

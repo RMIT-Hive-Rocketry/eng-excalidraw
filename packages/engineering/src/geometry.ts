@@ -70,6 +70,33 @@ export interface AngularDimensionGeometry {
   angleRad: number;
 }
 
+export const ANGULAR_SHIFT_INCREMENT_RAD = Math.PI / 18;
+
+export const snapPointToAngleIncrement = (
+  vertex: Point2D,
+  target: Point2D,
+  referenceRay: Point2D | null = null,
+  incrementRad: number = ANGULAR_SHIFT_INCREMENT_RAD,
+): [number, number] => {
+  const dx = target[0] - vertex[0];
+  const dy = target[1] - vertex[1];
+  const radius = Math.hypot(dx, dy);
+  if (radius < 1e-6) {
+    return [target[0], target[1]];
+  }
+  const rawAngle = Math.atan2(dy, dx);
+  const baseAngle = referenceRay
+    ? Math.atan2(referenceRay[1] - vertex[1], referenceRay[0] - vertex[0])
+    : 0;
+  const snappedDelta =
+    Math.round((rawAngle - baseAngle) / incrementRad) * incrementRad;
+  const finalAngle = baseAngle + snappedDelta;
+  return [
+    vertex[0] + Math.cos(finalAngle) * radius,
+    vertex[1] + Math.sin(finalAngle) * radius,
+  ];
+};
+
 const normalizeAngle2Pi = (angle: number): number => {
   const twoPi = Math.PI * 2;
   return ((angle % twoPi) + twoPi) % twoPi;

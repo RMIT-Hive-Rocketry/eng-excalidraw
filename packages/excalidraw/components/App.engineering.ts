@@ -12,6 +12,7 @@ import {
 import {
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
+  LinearElementEditor,
   newArrowElement,
   newElement,
   newLinearElement,
@@ -28,6 +29,7 @@ import {
   formatRadialValue,
   getElectricalSymbolById,
   getNextBalloonNumber,
+  snapPointToAngleIncrement,
   type ElectricalSymbolId,
 } from "@excalidraw/engineering";
 import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
@@ -194,27 +196,33 @@ export class AppEngineering {
           hover: pt,
         };
       } else if (!this.angularState.rayA) {
+        const rayAPt = event.shiftKey
+          ? snapPointToAngleIncrement(this.angularState.vertex, pt, null)
+          : pt;
         if (
           pointDistance(
             pointFrom(...this.angularState.vertex),
-            pointFrom(...pt),
+            pointFrom(...rayAPt),
           ) >= 4
         ) {
           this.angularState = {
             ...this.angularState,
-            rayA: pt,
-            hover: pt,
+            rayA: rayAPt,
+            hover: rayAPt,
           };
         }
       } else {
         const { vertex, rayA } = this.angularState;
-        if (pointDistance(pointFrom(...vertex), pointFrom(...pt)) >= 4) {
+        const rayBPt = event.shiftKey
+          ? snapPointToAngleIncrement(vertex, pt, rayA)
+          : pt;
+        if (pointDistance(pointFrom(...vertex), pointFrom(...rayBPt)) >= 4) {
           const baseX = rayA[0];
           const baseY = rayA[1];
           const points: LocalPoint[] = [
             pointFrom<LocalPoint>(0, 0),
             pointFrom<LocalPoint>(vertex[0] - baseX, vertex[1] - baseY),
-            pointFrom<LocalPoint>(pt[0] - baseX, pt[1] - baseY),
+            pointFrom<LocalPoint>(rayBPt[0] - baseX, rayBPt[1] - baseY),
           ];
           const element = newLinearElement({
             type: "line",
@@ -241,6 +249,10 @@ export class AppEngineering {
           this.app.insertNewElement(element);
           this.app.setState({
             selectedElementIds: { [element.id]: true },
+            selectedLinearElement: new LinearElementEditor(
+              element,
+              this.app.scene.getNonDeletedElementsMap(),
+            ),
           });
           this.app.store.scheduleCapture();
           this.angularState = null;
@@ -313,9 +325,16 @@ export class AppEngineering {
     }
 
     if (this.angularState) {
+      const hoverPt = event.shiftKey
+        ? snapPointToAngleIncrement(
+            this.angularState.vertex,
+            pt,
+            this.angularState.rayA,
+          )
+        : pt;
       this.angularState = {
         ...this.angularState,
-        hover: pt,
+        hover: hoverPt,
       };
       this.notify();
       return true;
@@ -592,6 +611,10 @@ export class AppEngineering {
       this.app.insertNewElement(element);
       this.app.setState({
         selectedElementIds: { [element.id]: true },
+        selectedLinearElement: new LinearElementEditor(
+          element,
+          this.app.scene.getNonDeletedElementsMap(),
+        ),
       });
       this.app.store.scheduleCapture();
       this.notify();
@@ -628,6 +651,10 @@ export class AppEngineering {
       this.app.insertNewElement(element);
       this.app.setState({
         selectedElementIds: { [element.id]: true },
+        selectedLinearElement: new LinearElementEditor(
+          element,
+          this.app.scene.getNonDeletedElementsMap(),
+        ),
       });
       this.app.store.scheduleCapture();
       this.notify();

@@ -28,7 +28,11 @@ import {
   getFeatureFlag,
 } from "@excalidraw/common";
 
-import { computeDimensionExtraBounds } from "@excalidraw/engineering";
+import {
+  computeDimensionExtraBounds,
+  getEngineeringData,
+  snapPointToAngleIncrement,
+} from "@excalidraw/engineering";
 
 import type { Radians } from "@excalidraw/math";
 
@@ -94,6 +98,17 @@ import type {
 import type { PointerCoords } from "./types";
 import type { ElementsState } from "./types";
 import type { RenderEnvironment } from "./renderEnvironment";
+
+const isEngineeringDimensionElement = (
+  element: ExcalidrawElement | null | undefined,
+): boolean => {
+  const kind = element ? getEngineeringData(element)?.kind : undefined;
+  return (
+    kind === "dimension_linear" ||
+    kind === "dimension_angular" ||
+    kind === "dimension_radial"
+  );
+};
 
 /**
  * Normalizes line points so that the start point is at [0,0]. This is
@@ -584,20 +599,46 @@ export class LinearElementEditor {
     let deltaX = 0;
     let deltaY = 0;
     if (shouldRotateWithDiscreteAngle(event) && singlePointDragged) {
-      const [width, height] = LinearElementEditor._getShiftLockedDelta(
-        element,
-        elementsMap,
-        pivotPoint,
-        pointFrom(scenePointerX, scenePointerY),
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
-        customLineAngle,
-      );
-      const target = pointFrom<LocalPoint>(
-        width + pivotPoint[0],
-        height + pivotPoint[1],
-      );
-      deltaX = target[0] - draggingPoint[0];
-      deltaY = target[1] - draggingPoint[1];
+      if (
+        getEngineeringData(element)?.kind === "dimension_angular" &&
+        element.points.length === 3 &&
+        (lastClickedPoint === 0 || lastClickedPoint === 2)
+      ) {
+        const [gridX, gridY] = getGridPoint(
+          scenePointerX,
+          scenePointerY,
+          event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        );
+        const localPointer = LinearElementEditor.pointFromAbsoluteCoords(
+          element,
+          pointFrom<GlobalPoint>(gridX, gridY),
+          elementsMap,
+        );
+        const vertex = element.points[1];
+        const otherRay = element.points[lastClickedPoint === 0 ? 2 : 0];
+        const snapped = snapPointToAngleIncrement(
+          vertex,
+          localPointer,
+          otherRay,
+        );
+        deltaX = snapped[0] - draggingPoint[0];
+        deltaY = snapped[1] - draggingPoint[1];
+      } else {
+        const [width, height] = LinearElementEditor._getShiftLockedDelta(
+          element,
+          elementsMap,
+          pivotPoint,
+          pointFrom(scenePointerX, scenePointerY),
+          event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+          customLineAngle,
+        );
+        const target = pointFrom<LocalPoint>(
+          width + pivotPoint[0],
+          height + pivotPoint[1],
+        );
+        deltaX = target[0] - draggingPoint[0];
+        deltaY = target[1] - draggingPoint[1];
+      }
     } else {
       const newDraggingPointPosition = LinearElementEditor.createPointAt(
         element,
@@ -866,6 +907,10 @@ export class LinearElementEditor {
     elementsMap: ElementsMap,
     appState: Pick<ElementsState, "selectedLinearElement" | "zoom">,
   ): (GlobalPoint | null)[] => {
+    if (isEngineeringDimensionElement(element)) {
+      return [];
+    }
+
     const boundText = getBoundTextElement(element, elementsMap);
 
     // Since its not needed outside editor unless 2 pointer lines or bound text
@@ -920,7 +965,7 @@ export class LinearElementEditor {
   ): GlobalPoint | null => {
     const { elementId } = linearElementEditor;
     const element = LinearElementEditor.getElement(elementId, elementsMap);
-    if (!element) {
+    if (!element || isEngineeringDimensionElement(element)) {
       return null;
     }
     const clickedPointIndex = LinearElementEditor.getPointIndexUnderCursor(
@@ -1342,7 +1387,7 @@ export class LinearElementEditor {
     const { elementId, lastUncommittedPoint } = appState.selectedLinearElement;
     const elementsMap = app.scene.getNonDeletedElementsMap();
     const element = LinearElementEditor.getElement(elementId, elementsMap);
-    if (!element) {
+    if (!element || isEngineeringDimensionElement(element)) {
       return appState.selectedLinearElement;
     }
 
@@ -1587,6 +1632,9 @@ export class LinearElementEditor {
       element,
       "The linear element does not exist in the provided Scene",
     );
+    if (isEngineeringDimensionElement(element)) {
+      return appState;
+    }
     invariant(
       selectedPointsIndices != null,
       "There are no selected points to duplicate",
@@ -1654,6 +1702,9 @@ export class LinearElementEditor {
     app: LinearElementEditorHost,
     pointIndices: readonly number[],
   ) {
+    if (isEngineeringDimensionElement(element)) {
+      return;
+    }
     const isUncommittedPoint =
       app.state.selectedLinearElement?.isEditing &&
       app.state.selectedLinearElement?.lastUncommittedPoint ===
@@ -1824,8 +1875,11 @@ export class LinearElementEditor {
       elementsMap,
     );
 
-    // Elbow arrows don't allow midpoints
-    if (element && isElbowArrow(element)) {
+    // Elbow arrows and engineering dimensions don't allow midpoints
+    if (
+      element &&
+      (isElbowArrow(element) || isEngineeringDimensionElement(element))
+    ) {
       return false;
     }
 

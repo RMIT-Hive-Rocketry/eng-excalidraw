@@ -1,16 +1,13 @@
 import { Excalidraw } from "@excalidraw/excalidraw";
-import { render } from "@excalidraw/excalidraw/tests/test-utils";
+import { render, screen } from "@excalidraw/excalidraw/tests/test-utils";
 
 import { AppWelcomeScreen } from "../components/AppWelcomeScreen";
 
 describe("AppWelcomeScreen", () => {
-  it("renders the Excalidraw-styled rocket-hex icon and eng-excalidraw splash text", async () => {
+  it("renders the Excalidraw-styled rocket-hex icon and eng-excalidraw splash text without cloud/collab links", async () => {
     const { container } = await render(
       <Excalidraw>
-        <AppWelcomeScreen
-          onCollabDialogOpen={() => {}}
-          isCollabEnabled={false}
-        />
+        <AppWelcomeScreen />
       </Excalidraw>,
     );
 
@@ -27,5 +24,9 @@ describe("AppWelcomeScreen", () => {
     paths.forEach((pathEl) => {
       expect(pathEl.getAttribute("d")?.trim().length).toBeGreaterThan(0);
     });
+
+    expect(screen.queryByText(/Live collaboration/i)).toBeNull();
+    expect(screen.queryByText(/Sign up/i)).toBeNull();
+    expect(screen.queryByText(/Excalidraw\+/i)).toBeNull();
   });
 });

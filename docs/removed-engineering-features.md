@@ -76,3 +76,67 @@ git show 938ab734:packages/excalidraw/tests/engineeringLayers.test.tsx
 # Inspect the full diff of the removal commit:
 git show HEAD --stat
 ```
+
+---
+
+# Removed Hosted / Backend-Dependent Features (Static-Site Cleanup)
+
+All real-time collaboration, cloud backend storage, Excalidraw+ SaaS integrations, hosted AI endpoints, and upstream telemetry were removed on `master` after commit **`96e6bae7`** (`2026-12-12`) so `eng-excalidraw` can be deployed as a pure static site. Every removed file and symbol is preserved in git history at **`96e6bae7`**.
+
+## 1. Live Collaboration (`collab` / `share`)
+
+- **Last commit present**: `96e6bae7`
+- **What it did**: Connected to an upstream Socket.IO collaboration server (`VITE_APP_WS_SERVER_URL`) and Firebase Realtime Database / Storage for multi-user real-time editing, cursor broadcasting, user following, and room sharing links.
+- **Removed files / wiring**:
+  - `excalidraw-app/collab/` (`Collab.tsx`, `CollabError.tsx`, `CollabError.scss`, `Portal.tsx`, `joinAnswers.ts`, `reconnectPacing.ts`)
+  - `excalidraw-app/share/` (`ShareDialog.tsx`, `ShareDialog.scss`, `QRCode.tsx`, `qrcode.chunk.ts`)
+  - `excalidraw-app/debugCollaborators.ts`
+  - `excalidraw-app/tests/collab*.test.tsx`, `joinAnswers.test.ts`, `reconnectPacing.test.ts`
+  - Top-right `LiveCollaborationTrigger`, `CollabError`, main menu/welcome screen/command palette collaboration triggers, offline collaboration alert, and `?id=` / `#room=` startup handling in `excalidraw-app/App.tsx`, `AppMainMenu.tsx`, and `AppWelcomeScreen.tsx`
+
+## 2. Cloud Shareable Links & Backend Scene Storage
+
+- **Last commit present**: `96e6bae7`
+- **What it did**: Uploaded encrypted scenes & binary files to Firebase / Excalidraw JSON backend (`VITE_APP_BACKEND_V2_POST_URL`, `VITE_APP_BACKEND_V2_GET_URL`) to generate read-only `#json=...` shareable links.
+- **Removed files / wiring**:
+  - `excalidraw-app/data/index.ts`, `excalidraw-app/data/firebase.ts`, `excalidraw-app/data/firebaseSDK.ts`, `excalidraw-app/data/syncable.ts`
+  - `excalidraw-app/tests/firebase.test.ts`
+  - `onExportToBackend`, `ShareableLinkDialog`, `#json=` import handling, and `encodeFilesForUpload` in `excalidraw-app/App.tsx` and `excalidraw-app/data/FileManager.ts`
+
+## 3. Excalidraw+ Export, Auth, Promos & Redirects
+
+- **Last commit present**: `96e6bae7`
+- **What it did**: Migrated scenes/files to `plus.excalidraw.com` / `app.excalidraw.com`, promoted Excalidraw+ Comments & Presentation tabs, displayed `EncryptedIcon`, and auto-redirected cookied users.
+- **Removed files / wiring**:
+  - `excalidraw-app/components/ExportToExcalidrawPlus.tsx`, `excalidraw-app/ExcalidrawPlusIframeExport.tsx`, `excalidraw-app/components/ExcalidrawPlusPromoBanner.tsx`, `excalidraw-app/components/AppSidebar.tsx`, `excalidraw-app/components/AppSidebar.scss`, `excalidraw-app/components/EncryptedIcon.tsx`
+  - Promo & collab assets: `public/sidebar-comments-promo-*.jpg`, `public/sidebar-presentation-promo-*.jpg`, `public/screenshots/collaboration.png`
+  - `AppMainMenu` `Excalidraw+` / `Socials` / `Sign up` links, `AppWelcomeScreen` `Sign up` / signed-in Excalidraw+ heading, `OverwriteConfirmDialog` Excalidraw+ action, `CommandPalette` Excalidraw+ items, `/excalidraw-plus-export` route in `app_routes.ts` & `vercel.json`, `excplus-autoredirect` script in `excalidraw-app/index.html`, and `Excalidraw+` nav links in `public/404.html`
+
+## 4. Hosted AI Endpoints (Text-to-Diagram & Diagram-to-Code)
+
+- **Last commit present**: `96e6bae7`
+- **What it did**: Streamed prompts and frame snapshots to `VITE_APP_AI_BACKEND`.
+- **Removed / disabled**:
+  - `excalidraw-app/components/AI.tsx` (`AIComponents`) and `excalidraw-app/data/TTDStorage.ts`
+  - `<Excalidraw aiEnabled={false} />` in `excalidraw-app/App.tsx` (hides AI toolbar/menu/palette entries while keeping client-side Mermaid-to-Excalidraw enabled)
+
+## 5. Upstream Sentry & SimpleAnalytics
+
+- **Last commit present**: `96e6bae7`
+- **Removed files / wiring**: `excalidraw-app/sentry.ts`, `excalidraw-app/bug-issue-template.js`, Sentry reporting and upstream GitHub issue button in `excalidraw-app/components/TopErrorBoundary.tsx`, and SimpleAnalytics snippets in `excalidraw-app/index.html` and `public/404.html`.
+
+---
+
+## Remaining 100% Client-Side Capabilities (Static Hosting)
+
+- **Local file save & open**: `.excalidraw` JSON export (**Save to disk**) and import (**Open** / drag-and-drop / `#url=...` static URL fetch)
+- **Local image export**: **PNG**, **SVG**, and **Copy to clipboard** rendered in-browser
+- **Local persistence**: `localStorage`, IndexedDB file/library storage, multi-tab storage sync, and PWA offline support
+- **In-browser tools**: Mermaid-to-Excalidraw, LaTeX math equations, grids, dimensioning, datums, callouts, balloons, tolerances, and electrical symbols
+
+```bash
+# Inspect or restore any removed hosted feature from commit 96e6bae7:
+git show 96e6bae7:excalidraw-app/App.tsx
+git show 96e6bae7:excalidraw-app/collab/Collab.tsx
+git show 96e6bae7:excalidraw-app/share/ShareDialog.tsx
+```

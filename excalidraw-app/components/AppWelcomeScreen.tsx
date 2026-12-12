@@ -20,6 +20,9 @@ export const AppWelcomeScreen: React.FC = React.memo(() => {
         </WelcomeScreen.Center.Logo>
         <WelcomeScreen.Center.Heading>
           <>
+            Made by RMIT Hive for student rocketry
+            <br />
+            <br />
             {t("welcomeScreen.app.center_heading")}
             <br />
             {t("welcomeScreen.app.center_heading_line2")}

@@ -25,6 +25,19 @@ describe("AppWelcomeScreen", () => {
       expect(pathEl.getAttribute("d")?.trim().length).toBeGreaterThan(0);
     });
 
+    const heading = container.querySelector(".welcome-screen-center__heading");
+    expect(heading).not.toBeNull();
+    const headingText = heading?.textContent ?? "";
+    expect(headingText).toContain("Made by RMIT Hive for student rocketry");
+    expect(headingText).toContain(
+      "Your drawings are saved in your browser's storage.",
+    );
+    expect(
+      headingText.indexOf("Made by RMIT Hive for student rocketry"),
+    ).toBeLessThan(
+      headingText.indexOf("Your drawings are saved in your browser's storage."),
+    );
+
     expect(screen.queryByText(/Live collaboration/i)).toBeNull();
     expect(screen.queryByText(/Sign up/i)).toBeNull();
     expect(screen.queryByText(/Excalidraw\+/i)).toBeNull();

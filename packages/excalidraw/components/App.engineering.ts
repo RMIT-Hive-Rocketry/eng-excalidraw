@@ -46,7 +46,8 @@ export type EngineeringToolType =
   | "dimension_radial"
   | "leader"
   | "balloon"
-  | "latex";
+  | "latex"
+  | "electrical_symbol";
 
 const ENGINEERING_TOOL_SET = new Set<string>([
   "calibrate_scale",
@@ -56,6 +57,7 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "leader",
   "balloon",
   "latex",
+  "electrical_symbol",
 ]);
 
 export const isEngineeringTool = (
@@ -98,7 +100,8 @@ export class AppEngineering {
       | "dimension_linear"
       | "dimension_radial"
       | "balloon"
-      | "latex";
+      | "latex"
+      | "electrical_symbol";
     start: [number, number];
     current: [number, number];
     altKey: boolean;
@@ -118,8 +121,18 @@ export class AppEngineering {
 
   private listeners = new Set<() => void>();
   private symbolInsertCount = 0;
+  private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
 
   constructor(private app: App) {}
+
+  public getSelectedElectricalSymbol = (): ElectricalSymbolId | null =>
+    this.pendingElectricalSymbolId;
+
+  public selectElectricalSymbol = (symbolId: ElectricalSymbolId): void => {
+    this.pendingElectricalSymbolId = symbolId;
+    this.app.setActiveTool({ type: "electrical_symbol" });
+    this.notify();
+  };
 
   public subscribe = (cb: () => void): (() => void) => {
     this.listeners.add(cb);
@@ -512,6 +525,15 @@ export class AppEngineering {
       return true;
     }
 
+    if (drag.tool === "electrical_symbol") {
+      const symbolId = this.pendingElectricalSymbolId;
+      if (symbolId) {
+        this.insertElectricalSymbol(symbolId, drag.start);
+      }
+      this.notify();
+      return true;
+    }
+
     const span = Math.hypot(
       drag.current[0] - drag.start[0],
       drag.current[1] - drag.start[1],
@@ -683,24 +705,33 @@ export class AppEngineering {
     return null;
   };
 
-  public insertElectricalSymbol = (symbolId: ElectricalSymbolId): void => {
+  public insertElectricalSymbol = (
+    symbolId: ElectricalSymbolId,
+    centerPoint?: [number, number],
+  ): void => {
     const symbol = getElectricalSymbolById(symbolId);
     if (!symbol) {
       return;
     }
 
-    const center = viewportCoordsToSceneCoords(
-      {
-        clientX: this.app.state.offsetLeft + this.app.state.width / 2,
-        clientY: this.app.state.offsetTop + this.app.state.height / 2,
-      },
-      this.app.state,
-    );
-    const stagger = (this.symbolInsertCount % 5) * 18;
-    this.symbolInsertCount += 1;
-
-    const originX = center.x - symbol.width / 2 + stagger;
-    const originY = center.y - symbol.height / 2 + stagger;
+    let originX: number;
+    let originY: number;
+    if (centerPoint) {
+      originX = centerPoint[0] - symbol.width / 2;
+      originY = centerPoint[1] - symbol.height / 2;
+    } else {
+      const center = viewportCoordsToSceneCoords(
+        {
+          clientX: this.app.state.offsetLeft + this.app.state.width / 2,
+          clientY: this.app.state.offsetTop + this.app.state.height / 2,
+        },
+        this.app.state,
+      );
+      const stagger = (this.symbolInsertCount % 5) * 18;
+      this.symbolInsertCount += 1;
+      originX = center.x - symbol.width / 2 + stagger;
+      originY = center.y - symbol.height / 2 + stagger;
+    }
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
     const strokeWidth = this.app.getCurrentItemStrokeWidth("line");
@@ -815,7 +846,9 @@ export class AppEngineering {
     );
 
     this.app.insertNewElements(created);
-    this.app.setActiveTool({ type: "selection" });
+    if (!centerPoint) {
+      this.app.setActiveTool({ type: "selection" });
+    }
     this.app.setState({
       selectedElementIds,
       selectedGroupIds: { [groupId]: true },

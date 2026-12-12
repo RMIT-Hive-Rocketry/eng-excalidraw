@@ -7,7 +7,7 @@ import {
   ENGINEERING_SIDEBAR_TAB,
   KEYS,
 } from "@excalidraw/common";
-import { getBoundTextElement } from "@excalidraw/element";
+import { getBoundTextElement, getCommonBounds } from "@excalidraw/element";
 
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { Excalidraw } from "../index";
@@ -154,31 +154,85 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(textEl.y).toBeLessThan(70);
   });
 
-  it("inserts electrical symbols as grouped schematic elements", async () => {
+  it("activates electrical_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
+    // Open Engineering tools -> Electrical symbols submenu and pick Resistor
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const subTrigger = await screen.findByTestId(
+      "toolbar-electrical-symbols-trigger",
+    );
+    fireEvent.click(subTrigger);
+    const resistorItem = await screen.findByTestId(
+      "toolbar-electrical-resistor",
+    );
+    fireEvent.click(resistorItem);
+
+    // Tool is armed, nothing placed on canvas until user clicks
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.engineering.getSelectedElectricalSymbol()).toBe("resistor");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (320, 240) -> resistor placed centered there & tool reverts to selection
+    mouse.clickAt(320, 240);
+    const elementsAfterResistor = h.app.scene.getNonDeletedElements();
+    expect(elementsAfterResistor).toHaveLength(1);
+    expect(elementsAfterResistor[0].type).toBe("line");
+    expect(elementsAfterResistor[0].groupIds).toHaveLength(1);
+    const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(elementsAfterResistor);
+    expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
+    expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // Selecting Battery then pressing Escape cancels without adding anything
     act(() => {
-      h.app.engineering.insertElectricalSymbol("resistor");
+      h.app.engineering.selectElectricalSymbol("battery");
     });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(1);
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(1);
 
-    const elements = h.app.scene.getNonDeletedElements();
-    expect(elements).toHaveLength(1);
-    expect(elements[0].type).toBe("line");
-    expect(elements[0].groupIds).toHaveLength(1);
-
+    // With tool lock enabled, Capacitor stays active for consecutive placements
     act(() => {
-      h.app.engineering.insertElectricalSymbol("battery");
+      h.app.toggleLock();
     });
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("capacitor");
+    });
+    expect(h.state.activeTool.locked).toBe(true);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
 
-    const updated = h.app.scene.getNonDeletedElements();
-    expect(updated.length).toBeGreaterThan(2);
-    const batteryElements = updated.slice(1);
-    const batteryGroupId = batteryElements[0].groupIds[0];
-    expect(batteryGroupId).toBeTruthy();
-    expect(
-      batteryElements.every((el) => el.groupIds.includes(batteryGroupId)),
-    ).toBe(true);
+    mouse.clickAt(200, 300);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    const afterCap1 = h.app.scene.getNonDeletedElements();
+    expect(afterCap1.length).toBeGreaterThan(2);
+    const cap1Elements = afterCap1.slice(1);
+    const cap1GroupId = cap1Elements[0].groupIds[0];
+    expect(cap1GroupId).toBeTruthy();
+    expect(cap1Elements.every((el) => el.groupIds.includes(cap1GroupId))).toBe(
+      true,
+    );
+    const [c1MinX, c1MinY, c1MaxX, c1MaxY] = getCommonBounds(cap1Elements);
+    expect((c1MinX + c1MaxX) / 2).toBeCloseTo(200, 1);
+    expect((c1MinY + c1MaxY) / 2).toBeCloseTo(300, 1);
+
+    mouse.clickAt(450, 300);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    const afterCap2 = h.app.scene.getNonDeletedElements();
+    const cap2Elements = afterCap2.slice(afterCap1.length);
+    const cap2GroupId = cap2Elements[0].groupIds[0];
+    expect(cap2GroupId).toBeTruthy();
+    expect(cap2GroupId).not.toBe(cap1GroupId);
+    const [c2MinX, c2MinY, c2MaxX, c2MaxY] = getCommonBounds(cap2Elements);
+    expect((c2MinX + c2MaxX) / 2).toBeCloseTo(450, 1);
+    expect((c2MinY + c2MaxY) / 2).toBeCloseTo(300, 1);
   });
 
   it("renders engineering sidebar without layers/stamps, provides Blank grid option, and displays linear-dimension scale note", async () => {

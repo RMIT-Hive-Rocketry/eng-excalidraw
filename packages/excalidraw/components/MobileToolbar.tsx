@@ -136,11 +136,13 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
     }
     return true;
   });
+  const selectedElectricalSymbol =
+    app.engineering.getSelectedElectricalSymbol();
   const extraToolSelected =
     extraTools.includes(activeTool.type) ||
-    Boolean(getEngineeringToolIcon(activeTool.type));
+    Boolean(getEngineeringToolIcon(activeTool.type, selectedElectricalSymbol));
   const extraIcon =
-    getEngineeringToolIcon(activeTool.type) ??
+    getEngineeringToolIcon(activeTool.type, selectedElectricalSymbol) ??
     (extraToolSelected
       ? activeTool.type === "text"
         ? TextIcon

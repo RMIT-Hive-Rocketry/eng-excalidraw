@@ -371,7 +371,8 @@
     "dimension_angular": "Angular dimension",
     "dimension_radial": "Radius / Diameter",
     "calibrate_scale": "Calibrate scale",
-    "latex": "LaTeX math"
+    "latex": "LaTeX math",
+    "electrical_symbol": "Electrical symbol"
   },
   "bucketfill": {
     "noRegion": "Couldn't find an enclosed region to fill here.",

@@ -88,6 +88,7 @@ const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   dimension_radial: DimensionRadialIcon,
   calibrate_scale: CalibrateScaleIcon,
   latex: LatexMathIcon,
+  electrical_symbol: ElectricalSymbolIcon,
 };
 
 const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
@@ -105,8 +106,15 @@ const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
 
 export const getEngineeringToolIcon = (
   type: UIAppState["activeTool"]["type"],
-): JSX.Element | null =>
-  isEngineeringTool(type) ? ENGINEERING_ICON_MAP[type] : null;
+  selectedElectricalSymbol?: ElectricalSymbolId | null,
+): JSX.Element | null => {
+  if (type === "electrical_symbol") {
+    return selectedElectricalSymbol
+      ? ELECTRICAL_SYMBOL_ICONS[selectedElectricalSymbol]
+      : ElectricalSymbolIcon;
+  }
+  return isEngineeringTool(type) ? ENGINEERING_ICON_MAP[type] : null;
+};
 
 const readHasSeenEngineeringTools = (app: AppClassProperties): boolean => {
   try {
@@ -182,9 +190,14 @@ export const EngineeringToolMenuItems = ({
             key={sym.id}
             icon={ELECTRICAL_SYMBOL_ICONS[sym.id]}
             data-testid={`toolbar-electrical-${sym.id}`}
+            selected={
+              activeTool.type === "electrical_symbol" &&
+              app.engineering.getSelectedElectricalSymbol() === sym.id
+            }
+            disabled={isToolButtonDisabled(app, "electrical_symbol")}
             onSelect={() => {
               trackEvent("toolbar", `electrical_${sym.id}`, "ui");
-              app.engineering.insertElectricalSymbol(sym.id);
+              app.engineering.selectElectricalSymbol(sym.id);
               app.focusContainer();
             }}
           >
@@ -209,7 +222,10 @@ export const EngineeringToolsDropdown = ({
   const [hasSeen, setHasSeen] = useState(() =>
     readHasSeenEngineeringTools(app),
   );
-  const activeIcon = getEngineeringToolIcon(activeTool.type);
+  const activeIcon = getEngineeringToolIcon(
+    activeTool.type,
+    app.engineering.getSelectedElectricalSymbol(),
+  );
 
   return (
     <DropdownMenu open={isOpen}>

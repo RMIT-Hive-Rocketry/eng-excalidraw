@@ -29,6 +29,7 @@
   "dependencies": {
     "@excalidraw/common": "workspace:*",
     "@excalidraw/element": "workspace:*",
+    "@excalidraw/engineering": "workspace:*",
     "@excalidraw/excalidraw": "workspace:*",
     "@excalidraw/history": "workspace:*",
     "@excalidraw/math": "workspace:*",

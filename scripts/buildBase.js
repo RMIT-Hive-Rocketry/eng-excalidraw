@@ -14,6 +14,7 @@ const getConfig = (outdir) => ({
   external: [
     "@excalidraw/common",
     "@excalidraw/element",
+    "@excalidraw/engineering",
     "@excalidraw/history",
     "@excalidraw/math",
     "@excalidraw/sloppy",

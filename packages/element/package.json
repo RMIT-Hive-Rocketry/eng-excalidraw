@@ -88,6 +88,7 @@
   },
   "dependencies": {
     "@excalidraw/common": "workspace:*",
+    "@excalidraw/engineering": "workspace:*",
     "@excalidraw/fractional-indexing": "workspace:*",
     "@excalidraw/math": "workspace:*",
     "@excalidraw/sloppy": "workspace:*",

@@ -1422,6 +1422,19 @@ export const restoreAppState = (
     gridStep: getNormalizedGridStep(
       isFiniteNumber(appState.gridStep) ? appState.gridStep : DEFAULT_GRID_STEP,
     ),
+    engineeringGridMode:
+      nextAppState.engineeringGridMode === "isometric" ||
+      nextAppState.engineeringGridMode === "polar"
+        ? nextAppState.engineeringGridMode
+        : "cartesian",
+    engineeringCadPresetActive: Boolean(
+      nextAppState.engineeringCadPresetActive,
+    ),
+    engineeringSavedSketchyPrefs:
+      nextAppState.engineeringSavedSketchyPrefs &&
+      typeof nextAppState.engineeringSavedSketchyPrefs === "object"
+        ? nextAppState.engineeringSavedSketchyPrefs
+        : null,
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

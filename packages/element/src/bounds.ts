@@ -794,6 +794,7 @@ export const getArrowheadSize = (arrowhead: Arrowhead): number => {
       return 25;
     case "diamond":
     case "diamond_outline":
+    case "arch_tick":
       return 12;
     case "cardinality_many":
     case "cardinality_one_or_many":
@@ -823,6 +824,8 @@ export const getArrowheadAngle = (
   switch (arrowhead) {
     case "bar":
       return 90 as Degrees;
+    case "arch_tick":
+      return 45 as Degrees;
     case "arrow": {
       const fullSize = getArrowheadSize(arrowhead);
       const shrinkage = clamp(
@@ -1181,6 +1184,20 @@ export const getArrowheadPoints = (
       degreesToRadians(angle),
     );
     return [xs, ys, x3, y3, x4, y4];
+  }
+
+  if (arrowhead === "arch_tick") {
+    const [x3, y3] = pointRotateRads(
+      pointFrom(xs, ys),
+      pointFrom(tx, ty),
+      degreesToRadians(-135 as Degrees),
+    );
+    const [x4, y4] = pointRotateRads(
+      pointFrom(xs, ys),
+      pointFrom(tx, ty),
+      degreesToRadians(45 as Degrees),
+    );
+    return [tx, ty, x3, y3, x4, y4];
   }
 
   // Return points

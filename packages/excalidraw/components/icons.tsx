@@ -1231,6 +1231,27 @@ export const StrokeStyleDottedIcon = createIcon(
   tablerIconProps,
 );
 
+export const StrokeStyleCenterIcon = createIcon(
+  <g strokeWidth="2">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M3 12h6" />
+    <path d="M11.5 12h1" />
+    <path d="M15 12h6" />
+  </g>,
+  tablerIconProps,
+);
+
+export const StrokeStylePhantomIcon = createIcon(
+  <g strokeWidth="2">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M2 12h5" />
+    <path d="M9.5 12h1" />
+    <path d="M13 12h1" />
+    <path d="M16.5 12h5" />
+  </g>,
+  tablerIconProps,
+);
+
 export const SloppinessArchitectIcon = createIcon(
   <path
     d="M2.5 12.038c1.655-.885 5.9-3.292 8.568-4.354 2.668-1.063.101 2.821 1.32 3.104 1.218.283 5.112-1.814 5.112-1.814"
@@ -1511,6 +1532,22 @@ export const ArrowheadBarIcon = React.memo(
         strokeLinecap="round"
       >
         <path d="M11,11 H31 M31,5 V17" />
+      </g>,
+      arrowheadPreviewIconProps,
+    ),
+);
+
+export const ArrowheadArchTickIcon = React.memo(
+  ({ flip = false }: { flip?: boolean }) =>
+    createIcon(
+      <g
+        transform={flip ? "translate(40, 0) scale(-1, 1)" : ""}
+        stroke="currentColor"
+        strokeWidth={2}
+        fill="none"
+        strokeLinecap="round"
+      >
+        <path d="M11,11 H31 M26,16 L36,6" />
       </g>,
       arrowheadPreviewIconProps,
     ),

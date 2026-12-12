@@ -137,7 +137,11 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
     typeof points !== "undefined" ||
-    typeof arc !== "undefined"
+    typeof arc !== "undefined" ||
+    "customData" in updates ||
+    "strokeStyle" in updates ||
+    "startArrowhead" in updates ||
+    "endArrowhead" in updates
   ) {
     ShapeCache.delete(element);
   }

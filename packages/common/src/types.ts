@@ -11,7 +11,7 @@ export type FontString = string & { _brand: "fontString" };
 export type UnitlessLineHeight = number & { _brand: "unitlessLineHeight" };
 
 export type FillStyle = "hachure" | "cross-hatch" | "solid" | "zigzag";
-export type StrokeStyle = "solid" | "dashed" | "dotted";
+export type StrokeStyle = "solid" | "dashed" | "dotted" | "center" | "phantom";
 export type RoundnessType = ValueOf<typeof ROUNDNESS>;
 export type ArrowType = "sharp" | "round" | "elbow";
 

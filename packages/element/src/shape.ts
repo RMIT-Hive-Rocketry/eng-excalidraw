@@ -138,6 +138,17 @@ const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
       return false;
     }
   }
+  // `customData` is skipped above so arbitrary host metadata never busts cache,
+  // but `customData.engineering` directly drives engineering shape rendering
+  if (
+    !isDeepEqual(
+      a.customData?.engineering,
+      b.customData?.engineering,
+      SAME_DATA,
+    )
+  ) {
+    return false;
+  }
   return true;
 };
 
@@ -257,6 +268,22 @@ const getDashArrayDashed = (strokeWidth: number) => [8, 8 + strokeWidth];
 
 const getDashArrayDotted = (strokeWidth: number) => [1.5, 6 + strokeWidth];
 
+const getDashArrayCenter = (strokeWidth: number) => [
+  18,
+  4 + strokeWidth,
+  3,
+  4 + strokeWidth,
+];
+
+const getDashArrayPhantom = (strokeWidth: number) => [
+  18,
+  4 + strokeWidth,
+  3,
+  4 + strokeWidth,
+  3,
+  4 + strokeWidth,
+];
+
 function adjustRoughness(element: ExcalidrawElement): number {
   const roughness = element.roughness;
 
@@ -292,6 +319,10 @@ export const generateRoughOptions = (
         ? getDashArrayDashed(element.strokeWidth)
         : element.strokeStyle === "dotted"
         ? getDashArrayDotted(element.strokeWidth)
+        : element.strokeStyle === "center"
+        ? getDashArrayCenter(element.strokeWidth)
+        : element.strokeStyle === "phantom"
+        ? getDashArrayPhantom(element.strokeWidth)
         : undefined,
     // for non-solid strokes, disable multiStroke because it tends to make
     // dashes/dots overlay each other
@@ -593,6 +624,12 @@ const getArrowheadShapes = (
         ),
       ];
     }
+    case "arch_tick":
+      return generateArrowheadCardinalityOne(
+        generator,
+        getArrowheadPoints(element, shape, position, arrowhead),
+        getArrowheadLineOptions(element, options),
+      );
     case "cardinality_one":
       return generateArrowheadCardinalityOne(
         generator,

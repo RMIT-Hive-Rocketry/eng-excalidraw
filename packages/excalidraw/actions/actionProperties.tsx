@@ -118,11 +118,14 @@ import { Range } from "../components/Range";
 import {
   ArrowheadArrowIcon,
   ArrowheadBarIcon,
+  ArrowheadArchTickIcon,
   ArrowheadCircleIcon,
   ArrowheadTriangleIcon,
   ArrowheadNoneIcon,
   StrokeStyleDashedIcon,
   StrokeStyleDottedIcon,
+  StrokeStyleCenterIcon,
+  StrokeStylePhantomIcon,
   TextAlignTopIcon,
   TextAlignBottomIcon,
   TextAlignMiddleIcon,
@@ -950,6 +953,16 @@ export const actionChangeStrokeStyle = register<
               value: "dotted",
               text: t("labels.strokeStyle_dotted"),
               icon: StrokeStyleDottedIcon,
+            },
+            {
+              value: "center",
+              text: t("labels.strokeStyle_center"),
+              icon: StrokeStyleCenterIcon,
+            },
+            {
+              value: "phantom",
+              text: t("labels.strokeStyle_phantom"),
+              icon: StrokeStylePhantomIcon,
             },
           ]}
           value={getFormValue(
@@ -2247,6 +2260,12 @@ const getArrowheadOptions = (flip: boolean) => {
             text: t("labels.arrowhead_bar"),
             keyBinding: "z",
             icon: <ArrowheadBarIcon flip={flip} />,
+          },
+          {
+            value: "arch_tick",
+            text: t("labels.arrowhead_arch_tick"),
+            keyBinding: null,
+            icon: <ArrowheadArchTickIcon flip={flip} />,
           },
         ],
       },

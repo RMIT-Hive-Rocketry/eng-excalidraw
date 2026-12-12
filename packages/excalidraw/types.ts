@@ -1,4 +1,9 @@
 import type {
+  EngineeringGridMode,
+  SketchyPrefsSnapshot,
+} from "@excalidraw/engineering";
+
+import type {
   UserIdleState,
   throttleRAF,
   EditorInterface,
@@ -222,6 +227,7 @@ export type StaticCanvasAppState = Readonly<
     selectedElementsAreBeingDragged: AppState["selectedElementsAreBeingDragged"];
     gridSize: AppState["gridSize"];
     gridStep: AppState["gridStep"];
+    engineeringGridMode: AppState["engineeringGridMode"];
     frameRendering: AppState["frameRendering"];
     currentHoveredFontFamily: AppState["currentHoveredFontFamily"];
     hoveredElementIds: AppState["hoveredElementIds"];
@@ -496,6 +502,12 @@ export interface AppState extends ElementsState {
   /** user-customized font-picker top picks (pinned via drag & drop from the
    * font picker popup). `null` means no customization (defaults are used) */
   fontTopPicks: readonly FontFamily[] | null;
+  /** Engineering grid style */
+  engineeringGridMode: EngineeringGridMode;
+  /** Opt-in Clean CAD preset toggle (sketchy remains default) */
+  engineeringCadPresetActive: boolean;
+  /** Saved user sketchy defaults prior to enabling Clean CAD */
+  engineeringSavedSketchyPrefs: SketchyPrefsSnapshot | null;
 }
 
 export type SearchMatch = {

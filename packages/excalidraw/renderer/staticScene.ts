@@ -90,11 +90,9 @@ const GridLineColor = {
   },
 } as const;
 
-const strokeGrid = (
+const strokeCartesianGrid = (
   context: CanvasRenderingContext2D,
-  /** grid cell pixel size */
   gridSize: number,
-  /** setting to 1 will disble bold lines */
   gridStep: number,
   scrollX: number,
   scrollY: number,
@@ -185,6 +183,227 @@ const strokeGrid = (
     context.stroke();
   }
   context.restore();
+};
+
+const strokeIsometricGrid = (
+  context: CanvasRenderingContext2D,
+  gridSize: number,
+  gridStep: number,
+  scrollX: number,
+  scrollY: number,
+  zoom: Zoom,
+  theme: StaticCanvasRenderConfig["theme"],
+  width: number,
+  height: number,
+  scale: number,
+) => {
+  const actualGridSize = gridSize * zoom.value;
+  if (actualGridSize < 4) {
+    return;
+  }
+
+  const left = -scrollX;
+  const top = -scrollY;
+  const right = left + width;
+  const bottom = top + height;
+
+  const devicePixels = zoom.value * scale;
+  const thinWidth = Math.min(scale, devicePixels) / devicePixels;
+  const boldWidth = Math.min(scale, 2 * devicePixels) / devicePixels;
+
+  // Isometric basis: vertical lines + ±30° lines (tan 30° = 1 / sqrt(3))
+  const cos30 = Math.sqrt(3) / 2;
+  const sin30 = 0.5;
+  const spacing = gridSize;
+
+  context.save();
+  context.translate(scrollX, scrollY);
+
+  // Vertical lines spaced by spacing * cos30
+  const xStep = spacing * cos30;
+  const startK = Math.floor(left / xStep) - 1;
+  const endK = Math.ceil(right / xStep) + 1;
+  for (let k = startK; k <= endK; k++) {
+    const isBold = gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
+    if (!isBold && actualGridSize < 10) {
+      continue;
+    }
+    const x = k * xStep;
+    context.beginPath();
+    context.lineWidth = isBold ? boldWidth : thinWidth;
+    context.strokeStyle = isBold
+      ? GridLineColor[theme].bold
+      : GridLineColor[theme].regular;
+    context.moveTo(x, top);
+    context.lineTo(x, bottom);
+    context.stroke();
+  }
+
+  // Diagonal lines along ±30°: normal vectors (sin30, ±cos30) or (-sin30, cos30)
+  // Line equation: y = ±tan(30°)*x + c, perpendicular distance between adjacent lines = spacing => Δc = spacing / cos(30°)
+  const cStep = spacing / cos30;
+  const slope = sin30 / cos30;
+  for (const dir of [-1, 1] as const) {
+    const cValues = [
+      top - dir * slope * left,
+      top - dir * slope * right,
+      bottom - dir * slope * left,
+      bottom - dir * slope * right,
+    ];
+    const minC = Math.floor(Math.min(...cValues) / cStep) - 1;
+    const maxC = Math.ceil(Math.max(...cValues) / cStep) + 1;
+    for (let k = minC; k <= maxC; k++) {
+      const isBold =
+        gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
+      if (!isBold && actualGridSize < 10) {
+        continue;
+      }
+      const c = k * cStep;
+      context.beginPath();
+      context.lineWidth = isBold ? boldWidth : thinWidth;
+      context.strokeStyle = isBold
+        ? GridLineColor[theme].bold
+        : GridLineColor[theme].regular;
+      context.moveTo(left, dir * slope * left + c);
+      context.lineTo(right, dir * slope * right + c);
+      context.stroke();
+    }
+  }
+
+  context.restore();
+};
+
+const strokePolarGrid = (
+  context: CanvasRenderingContext2D,
+  gridSize: number,
+  gridStep: number,
+  scrollX: number,
+  scrollY: number,
+  zoom: Zoom,
+  theme: StaticCanvasRenderConfig["theme"],
+  width: number,
+  height: number,
+  scale: number,
+) => {
+  const actualGridSize = gridSize * zoom.value;
+  if (actualGridSize < 4) {
+    return;
+  }
+
+  const left = -scrollX;
+  const top = -scrollY;
+  const right = left + width;
+  const bottom = top + height;
+
+  const devicePixels = zoom.value * scale;
+  const thinWidth = Math.min(scale, devicePixels) / devicePixels;
+  const boldWidth = Math.min(scale, 2 * devicePixels) / devicePixels;
+
+  const maxRadius = Math.hypot(
+    Math.max(Math.abs(left), Math.abs(right)),
+    Math.max(Math.abs(top), Math.abs(bottom)),
+  );
+  const minRadius =
+    left <= 0 && right >= 0 && top <= 0 && bottom >= 0
+      ? 0
+      : Math.hypot(
+          left > 0 ? left : right < 0 ? right : 0,
+          top > 0 ? top : bottom < 0 ? bottom : 0,
+        );
+
+  context.save();
+  context.translate(scrollX, scrollY);
+
+  const startRing = Math.max(1, Math.floor(minRadius / gridSize));
+  const endRing = Math.ceil(maxRadius / gridSize) + 1;
+  for (let k = startRing; k <= endRing; k++) {
+    const isBold = gridStep > 1 && k % gridStep === 0;
+    if (!isBold && actualGridSize < 10) {
+      continue;
+    }
+    const r = k * gridSize;
+    context.beginPath();
+    context.lineWidth = isBold ? boldWidth : thinWidth;
+    context.strokeStyle = isBold
+      ? GridLineColor[theme].bold
+      : GridLineColor[theme].regular;
+    context.arc(0, 0, r, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  // Radial rays every 15° (bold every 45°)
+  const rayLength = maxRadius + gridSize;
+  for (let deg = 0; deg < 360; deg += 15) {
+    const isBold = deg % 45 === 0;
+    const rad = (deg * Math.PI) / 180;
+    context.beginPath();
+    context.lineWidth = isBold ? boldWidth : thinWidth;
+    context.strokeStyle = isBold
+      ? GridLineColor[theme].bold
+      : GridLineColor[theme].regular;
+    context.moveTo(0, 0);
+    context.lineTo(Math.cos(rad) * rayLength, Math.sin(rad) * rayLength);
+    context.stroke();
+  }
+
+  context.restore();
+};
+
+const strokeGrid = (
+  context: CanvasRenderingContext2D,
+  gridSize: number,
+  gridStep: number,
+  scrollX: number,
+  scrollY: number,
+  zoom: Zoom,
+  theme: StaticCanvasRenderConfig["theme"],
+  width: number,
+  height: number,
+  scale: number,
+  gridMode: StaticSceneRenderConfig["appState"]["engineeringGridMode"] = "cartesian",
+) => {
+  if (gridMode === "isometric") {
+    strokeIsometricGrid(
+      context,
+      gridSize,
+      gridStep,
+      scrollX,
+      scrollY,
+      zoom,
+      theme,
+      width,
+      height,
+      scale,
+    );
+    return;
+  }
+  if (gridMode === "polar") {
+    strokePolarGrid(
+      context,
+      gridSize,
+      gridStep,
+      scrollX,
+      scrollY,
+      zoom,
+      theme,
+      width,
+      height,
+      scale,
+    );
+    return;
+  }
+  strokeCartesianGrid(
+    context,
+    gridSize,
+    gridStep,
+    scrollX,
+    scrollY,
+    zoom,
+    theme,
+    width,
+    height,
+    scale,
+  );
 };
 
 export const frameClip = (
@@ -382,6 +601,7 @@ const _renderStaticScene = ({
       normalizedWidth / appState.zoom.value,
       normalizedHeight / appState.zoom.value,
       scale,
+      appState.engineeringGridMode,
     );
   }
 

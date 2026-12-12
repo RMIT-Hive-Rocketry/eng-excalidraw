@@ -134,6 +134,7 @@
     "@codemirror/view": "^6.0.0",
     "@excalidraw/common": "workspace:*",
     "@excalidraw/element": "workspace:*",
+    "@excalidraw/engineering": "workspace:*",
     "@excalidraw/fractional-indexing": "workspace:*",
     "@excalidraw/history": "workspace:*",
     "@excalidraw/laser-pointer": "workspace:*",

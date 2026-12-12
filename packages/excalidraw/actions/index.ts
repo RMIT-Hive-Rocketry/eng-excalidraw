@@ -97,3 +97,7 @@ export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 export { actionToggleCropEditor } from "./actionCropEditor";
 
 export { actionConvertToPieSlice } from "./actionPieSlice";
+export {
+  actionToggleCleanCadPreset,
+  actionSetEngineeringGridMode,
+} from "./actionEngineering";

@@ -223,6 +223,9 @@ importers:
       '@excalidraw/element':
         specifier: workspace:*
         version: link:../packages/element
+      '@excalidraw/engineering':
+        specifier: workspace:*
+        version: link:../packages/engineering
       '@excalidraw/excalidraw':
         specifier: workspace:*
         version: link:../packages/excalidraw
@@ -318,6 +321,9 @@ importers:
       '@excalidraw/common':
         specifier: workspace:*
         version: link:../common
+      '@excalidraw/engineering':
+        specifier: workspace:*
+        version: link:../engineering
       '@excalidraw/fractional-indexing':
         specifier: workspace:*
         version: link:../fractional-indexing
@@ -350,6 +356,15 @@ importers:
         specifier: 19.0.0
         version: 19.0.0(react@19.0.0)
 
+  packages/engineering:
+    dependencies:
+      '@excalidraw/common':
+        specifier: workspace:*
+        version: link:../common
+      '@excalidraw/math':
+        specifier: workspace:*
+        version: link:../math
+
   packages/excalidraw:
     dependencies:
       '@braintree/sanitize-url':
@@ -373,6 +388,9 @@ importers:
       '@excalidraw/element':
         specifier: workspace:*
         version: link:../element
+      '@excalidraw/engineering':
+        specifier: workspace:*
+        version: link:../engineering
       '@excalidraw/fractional-indexing':
         specifier: workspace:*
         version: link:../fractional-indexing

@@ -398,6 +398,7 @@ export type ArrowheadLegacy =
 export type Arrowhead =
   | "arrow"
   | "bar"
+  | "arch_tick"
   | "circle"
   | "circle_outline"
   | "triangle"

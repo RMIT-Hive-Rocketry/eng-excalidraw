@@ -8,6 +8,10 @@ import { t } from "../i18n";
 import { useTunnels } from "../context/tunnels";
 
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
+import {
+  EngineeringToolMenuItems,
+  getEngineeringToolIcon,
+} from "./Engineering/EngineeringToolsDropdown";
 import { ToolPopover } from "./ToolPopover";
 import {
   EraserToolButton,
@@ -132,26 +136,30 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
     }
     return true;
   });
-  const extraToolSelected = extraTools.includes(activeTool.type);
-  const extraIcon = extraToolSelected
-    ? activeTool.type === "text"
-      ? TextIcon
-      : activeTool.type === "image"
-      ? ImageIcon
-      : activeTool.type === "frame"
-      ? frameToolIcon
-      : activeTool.type === "stickynote"
-      ? stickyNoteToolIcon
-      : activeTool.type === "embeddable"
-      ? EmbedIcon
-      : activeTool.type === "laser"
-      ? laserPointerToolIcon
-      : activeTool.type === "bucketfill"
-      ? bucketFillIcon
-      : activeTool.type === "magicframe"
-      ? MagicIcon
-      : DotsIcon
-    : DotsIcon;
+  const extraToolSelected =
+    extraTools.includes(activeTool.type) ||
+    Boolean(getEngineeringToolIcon(activeTool.type));
+  const extraIcon =
+    getEngineeringToolIcon(activeTool.type) ??
+    (extraToolSelected
+      ? activeTool.type === "text"
+        ? TextIcon
+        : activeTool.type === "image"
+        ? ImageIcon
+        : activeTool.type === "frame"
+        ? frameToolIcon
+        : activeTool.type === "stickynote"
+        ? stickyNoteToolIcon
+        : activeTool.type === "embeddable"
+        ? EmbedIcon
+        : activeTool.type === "laser"
+        ? laserPointerToolIcon
+        : activeTool.type === "bucketfill"
+        ? bucketFillIcon
+        : activeTool.type === "magicframe"
+        ? MagicIcon
+        : DotsIcon
+      : DotsIcon);
 
   const toolProps = { app, activeTool };
 
@@ -345,6 +353,8 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
           >
             {t("toolBar.bucketfill")}
           </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <EngineeringToolMenuItems app={app} activeTool={activeTool} />
           <div style={{ margin: "6px 0", fontSize: 14, fontWeight: 600 }}>
             Generate
           </div>

@@ -256,6 +256,11 @@ export const AllowedExcalidrawActiveTools: Record<
   dimension_linear: true,
   dimension_angular: true,
   dimension_radial: true,
+  leader: true,
+  balloon: true,
+  revision_cloud: true,
+  stamp: true,
+  latex: false,
 };
 
 export type RestoredDataState = {
@@ -1460,6 +1465,23 @@ export const restoreAppState = (
         : DEFAULT_LAYER_ID;
     })(),
     engineeringScale: sanitizeDrawingScale(nextAppState.engineeringScale),
+    engineeringBalloonCounter:
+      typeof nextAppState.engineeringBalloonCounter === "number" &&
+      Number.isFinite(nextAppState.engineeringBalloonCounter) &&
+      nextAppState.engineeringBalloonCounter >= 1
+        ? Math.floor(nextAppState.engineeringBalloonCounter)
+        : 1,
+    engineeringBalloonPrefix:
+      typeof nextAppState.engineeringBalloonPrefix === "string"
+        ? nextAppState.engineeringBalloonPrefix.slice(0, 12)
+        : "",
+    engineeringBalloonStyle:
+      nextAppState.engineeringBalloonStyle === "alpha" ? "alpha" : "numeric",
+    engineeringStampPreset:
+      typeof nextAppState.engineeringStampPreset === "string" &&
+      nextAppState.engineeringStampPreset.length > 0
+        ? nextAppState.engineeringStampPreset
+        : "REDLINE",
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

@@ -702,6 +702,11 @@ export const TOOL_TYPE = {
   dimension_linear: "dimension_linear",
   dimension_angular: "dimension_angular",
   dimension_radial: "dimension_radial",
+  leader: "leader",
+  balloon: "balloon",
+  revision_cloud: "revision_cloud",
+  stamp: "stamp",
+  latex: "latex",
 } as const;
 
 export const EDITOR_LS_KEYS = {

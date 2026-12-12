@@ -2231,6 +2231,26 @@ const _renderInteractiveScene = ({
       context.fillRect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH);
       context.fillStyle = strokeColor;
       context.fillText(engOverlay.label, labelX, labelY);
+    } else if (engOverlay.kind === "leader" && engOverlay.points.length >= 2) {
+      context.beginPath();
+      context.moveTo(
+        engOverlay.points[0][0] + appState.scrollX,
+        engOverlay.points[0][1] + appState.scrollY,
+      );
+      for (let i = 1; i < engOverlay.points.length; i++) {
+        context.lineTo(
+          engOverlay.points[i][0] + appState.scrollX,
+          engOverlay.points[i][1] + appState.scrollY,
+        );
+      }
+      context.stroke();
+    } else if (engOverlay.kind === "rect") {
+      context.strokeRect(
+        engOverlay.x + appState.scrollX,
+        engOverlay.y + appState.scrollY,
+        engOverlay.width,
+        engOverlay.height,
+      );
     }
     context.restore();
   }

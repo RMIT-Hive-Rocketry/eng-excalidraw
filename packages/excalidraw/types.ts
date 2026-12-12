@@ -437,7 +437,13 @@ export interface AppState extends ElementsState {
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
     | { name: "charts"; data: Spreadsheet; rawText: string }
-    | { name: "engineeringScaleCalibration"; measuredPx: number };
+    | { name: "engineeringScaleCalibration"; measuredPx: number }
+    | {
+        name: "engineeringLatex";
+        elementId?: string;
+        x?: number;
+        y?: number;
+      };
   /**
    * Reflects user preference for whether the default sidebar should be docked.
    *
@@ -520,6 +526,14 @@ export interface AppState extends ElementsState {
   activeEngineeringLayerId: string;
   /** Calibrated drawing scale and units */
   engineeringScale: DrawingScaleConfig;
+  /** Next auto-incrementing balloon callout number */
+  engineeringBalloonCounter: number;
+  /** Prefix prepended to newly created balloon callouts */
+  engineeringBalloonPrefix: string;
+  /** Numbering style for newly created balloon callouts */
+  engineeringBalloonStyle: "numeric" | "alpha";
+  /** Active preset ID for new engineering stamps */
+  engineeringStampPreset: string;
 }
 
 export type SearchMatch = {

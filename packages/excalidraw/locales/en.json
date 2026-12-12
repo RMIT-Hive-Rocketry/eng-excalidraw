@@ -363,7 +363,17 @@
     "hand": "Hand (panning tool)",
     "extraTools": "More tools",
     "mermaidToExcalidraw": "Mermaid to Excalidraw",
-    "convertElementType": "Toggle shape type"
+    "convertElementType": "Toggle shape type",
+    "engineeringTools": "Engineering tools",
+    "leader": "Leader callout",
+    "balloon": "Numbered balloon",
+    "revision_cloud": "Revision cloud",
+    "stamp": "Engineering stamp",
+    "dimension_linear": "Linear dimension",
+    "dimension_angular": "Angular dimension",
+    "dimension_radial": "Radius / Diameter",
+    "calibrate_scale": "Calibrate scale",
+    "latex": "LaTeX math"
   },
   "bucketfill": {
     "noRegion": "Couldn't find an enclosed region to fill here.",
@@ -853,6 +863,13 @@
     "labelOverride": "Override",
     "dimOffsetLabel": "Offset",
     "arcRadiusLabel": "Arc Radius",
-    "radialModeLabel": "Mode"
+    "radialModeLabel": "Mode",
+    "groupAnnotations": "Annotations",
+    "groupDimensions": "Dimensions & Scale",
+    "groupMath": "Math",
+    "balloonsAndStamps": "Balloons & Stamps",
+    "balloonPrefixLabel": "Prefix",
+    "balloonNumberLabel": "Number",
+    "balloonStyleLabel": "Style"
   }
 }

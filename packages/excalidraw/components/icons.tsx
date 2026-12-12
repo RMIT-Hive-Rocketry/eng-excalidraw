@@ -2772,3 +2772,96 @@ export const duplicateSelectionIcon = createIcon(
   </g>,
   tablerIconProps,
 );
+
+export const EngineeringToolsIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 17l10 -10l4 4l-10 10h-4v-4" />
+    <path d="M14.5 5.5l4 4" />
+    <path d="M4 7l3 -3l10 10l-3 3" />
+    <path d="M9 12l-2 2" />
+  </g>,
+  tablerIconProps,
+);
+
+export const LeaderIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M4 17l6 -9h10" />
+    <path d="M4 17l4.5 -1.5l-2.5 -4z" />
+  </g>,
+  tablerIconProps,
+);
+
+export const BalloonIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="11" r="7" />
+    <path d="M12 8v6" />
+    <path d="M10.5 9.5l1.5 -1.5" />
+    <path d="M12 18v3" />
+  </g>,
+  tablerIconProps,
+);
+
+export const RevisionCloudIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M7 18a3.5 3.5 0 0 1 -1.5 -6.65a4 4 0 0 1 7.2 -2.6a3.5 3.5 0 0 1 5.3 3.25a3 3 0 0 1 -1 5.8h-10z" />
+  </g>,
+  tablerIconProps,
+);
+
+export const StampIcon = createIcon(
+  <g strokeWidth="1.5">
+    <rect x="4" y="6" width="16" height="12" rx="1.5" />
+    <rect x="6.5" y="8.5" width="11" height="7" rx="0.5" />
+    <path d="M9 12h6" />
+  </g>,
+  tablerIconProps,
+);
+
+export const DimensionLinearIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M4 6v12" />
+    <path d="M20 6v12" />
+    <path d="M4 12h16" />
+    <path d="M6 10l-4 4" />
+    <path d="M22 10l-4 4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const DimensionAngularIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M4 19h16" />
+    <path d="M4 19l11 -13" />
+    <path d="M10 19a7 7 0 0 0 -2.2 -5.1" />
+  </g>,
+  tablerIconProps,
+);
+
+export const DimensionRadialIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="10" cy="14" r="6" />
+    <path d="M10 14l9 -9" />
+    <path d="M15 5h4v4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const CalibrateScaleIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 14h18v4h-18z" />
+    <path d="M7 14v-2" />
+    <path d="M12 14v-3" />
+    <path d="M17 14v-2" />
+    <path d="M4 8h16" />
+    <path d="M6 6l-2 2l2 2" />
+    <path d="M18 6l2 2l-2 2" />
+  </g>,
+  tablerIconProps,
+);
+
+export const LatexMathIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M18 6h-10l5 6l-5 6h10" />
+  </g>,
+  tablerIconProps,
+);

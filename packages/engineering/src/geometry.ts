@@ -281,3 +281,173 @@ export const computeDimensionExtraBounds = (element: {
 
   return null;
 };
+
+/**
+ * Generates a closed scalloped SVG path around `[0, 0, width, height]` for revision clouds.
+ */
+export const generateRevisionCloudPath = (
+  width: number,
+  height: number,
+  arcRadius = 12,
+): string => {
+  const w = Math.max(8, Math.abs(width));
+  const h = Math.max(8, Math.abs(height));
+  const safeRadius = Math.max(4, Math.min(arcRadius, Math.min(w, h) * 0.45));
+  const targetChord = safeRadius * 1.8;
+  const bulge = safeRadius * 0.65;
+
+  const corners: readonly [number, number][] = [
+    [0, 0],
+    [w, 0],
+    [w, h],
+    [0, h],
+  ];
+
+  const segments: string[] = ["M 0 0"];
+
+  for (let i = 0; i < 4; i++) {
+    const start = corners[i];
+    const end = corners[(i + 1) % 4];
+    const dx = end[0] - start[0];
+    const dy = end[1] - start[1];
+    const edgeLen = Math.hypot(dx, dy);
+    const tx = dx / edgeLen;
+    const ty = dy / edgeLen;
+    // Outward normal for clockwise traversal in screen coordinates (+Y down)
+    const nx = ty;
+    const ny = -tx;
+
+    const count = Math.max(1, Math.round(edgeLen / targetChord));
+    const step = edgeLen / count;
+
+    for (let j = 0; j < count; j++) {
+      const d0 = j * step;
+      const d1 = (j + 1) * step;
+      const x0 = start[0] + tx * d0;
+      const y0 = start[1] + ty * d0;
+      const x1 = start[0] + tx * d1;
+      const y1 = start[1] + ty * d1;
+
+      const cp1x = x0 + tx * (step * 0.2) + nx * bulge;
+      const cp1y = y0 + ty * (step * 0.2) + ny * bulge;
+      const cp2x = x1 - tx * (step * 0.2) + nx * bulge;
+      const cp2y = y1 - ty * (step * 0.2) + ny * bulge;
+
+      segments.push(
+        `C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(
+          2,
+        )} ${cp2y.toFixed(2)}, ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+      );
+    }
+  }
+
+  segments.push("Z");
+  return segments.join(" ");
+};
+
+const roundedRectClockwisePath = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): string => {
+  const cr = Math.max(0, Math.min(r, w / 2, h / 2));
+  return [
+    `M ${x + cr} ${y}`,
+    `L ${x + w - cr} ${y}`,
+    `Q ${x + w} ${y}, ${x + w} ${y + cr}`,
+    `L ${x + w} ${y + h - cr}`,
+    `Q ${x + w} ${y + h}, ${x + w - cr} ${y + h}`,
+    `L ${x + cr} ${y + h}`,
+    `Q ${x} ${y + h}, ${x} ${y + h - cr}`,
+    `L ${x} ${y + cr}`,
+    `Q ${x} ${y}, ${x + cr} ${y}`,
+    "Z",
+  ].join(" ");
+};
+
+/**
+ * Generates an outer + inset inner clockwise compound path for double-bordered stamps.
+ */
+export const generateStampDoubleBorderPath = (
+  width: number,
+  height: number,
+  inset = 4,
+  radius = 4,
+): string => {
+  const w = Math.max(8, Math.abs(width));
+  const h = Math.max(8, Math.abs(height));
+  const outer = roundedRectClockwisePath(0, 0, w, h, radius);
+  if (w <= inset * 4 || h <= inset * 4) {
+    return outer;
+  }
+  const inner = roundedRectClockwisePath(
+    inset,
+    inset,
+    w - inset * 2,
+    h - inset * 2,
+    Math.max(1, radius - 1),
+  );
+  return `${outer} ${inner}`;
+};
+
+/**
+ * Computes 3-point local coordinates `[target, elbow, landingEnd]` relative to `target`.
+ */
+export const computeLeaderPoints = (
+  target: Point2D,
+  elbow: Point2D,
+  landingLength = 48,
+): [[number, number], [number, number], [number, number]] => {
+  const dx = elbow[0] - target[0];
+  const dy = elbow[1] - target[1];
+  const dir = dx >= 0 ? 1 : -1;
+  return [
+    [0, 0],
+    [dx, dy],
+    [dx + dir * Math.abs(landingLength), dy],
+  ];
+};
+
+export const getNextBalloonNumber = (
+  elements: readonly {
+    isDeleted?: boolean;
+    customData?: Record<string, any>;
+  }[],
+  prefix = "",
+): number => {
+  let maxNum = 0;
+  for (const el of elements) {
+    if (el.isDeleted) {
+      continue;
+    }
+    const eng = getEngineeringData(el);
+    if (eng?.kind === "balloon" && (eng.prefix ?? "") === prefix) {
+      if (eng.number > maxNum) {
+        maxNum = eng.number;
+      }
+    }
+  }
+  return maxNum + 1;
+};
+
+const toAlphaSequence = (n: number): string => {
+  let num = Math.max(1, Math.floor(n));
+  let res = "";
+  while (num > 0) {
+    const rem = (num - 1) % 26;
+    res = String.fromCharCode(65 + rem) + res;
+    num = Math.floor((num - 1) / 26);
+  }
+  return res;
+};
+
+export const formatBalloonLabel = (
+  num: number,
+  prefix = "",
+  style: "numeric" | "alpha" = "numeric",
+): string => {
+  const core = style === "alpha" ? toAlphaSequence(num) : String(num);
+  return `${prefix}${core}`;
+};

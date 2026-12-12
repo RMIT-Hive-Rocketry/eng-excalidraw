@@ -238,6 +238,9 @@ const getCanvasPadding = (element: ExcalidrawElement) => {
   if (eng?.kind === "dimension_radial") {
     return 60;
   }
+  if (eng?.kind === "revision_cloud") {
+    return Math.max(20, Math.ceil(eng.arcRadius) + 24);
+  }
   switch (element.type) {
     case "freedraw":
       return element.strokeWidth * 12;

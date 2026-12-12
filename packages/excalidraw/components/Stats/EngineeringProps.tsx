@@ -2,6 +2,7 @@ import { pointFrom, type LocalPoint } from "@excalidraw/math";
 import { round } from "@excalidraw/math";
 import { CaptureUpdateAction } from "@excalidraw/history";
 import {
+  formatBalloonLabel,
   getEngineeringData,
   pxToWorld,
   worldToPx,
@@ -9,7 +10,12 @@ import {
 } from "@excalidraw/engineering";
 import { useEffect, useState } from "react";
 
-import { isArrowElement, type Scene } from "@excalidraw/element";
+import {
+  getBoundTextElement,
+  isArrowElement,
+  redrawTextBoundingBox,
+  type Scene,
+} from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
@@ -62,6 +68,12 @@ const EngineeringProps = ({
       ? String(round(eng.arcRadius, 1))
       : "",
   );
+  const [balloonNumInput, setBalloonNumInput] = useState(
+    eng?.kind === "balloon" ? String(eng.number) : "",
+  );
+  const [balloonPrefixInput, setBalloonPrefixInput] = useState(
+    eng?.kind === "balloon" ? eng.prefix : "",
+  );
 
   useEffect(() => {
     setLengthInput(String(displayLength));
@@ -81,6 +93,8 @@ const EngineeringProps = ({
         ? String(round(eng.arcRadius, 1))
         : "",
     );
+    setBalloonNumInput(eng?.kind === "balloon" ? String(eng.number) : "");
+    setBalloonPrefixInput(eng?.kind === "balloon" ? eng.prefix : "");
   }, [element.id, eng]);
 
   const updateEngineeringData = (nextEng: EngineeringElementData) => {
@@ -361,6 +375,115 @@ const EngineeringProps = ({
             )}
           </>
         )}
+
+      {eng?.kind === "revision_cloud" && (
+        <div className="exc-stats__eng-row">
+          <label className="exc-stats__eng-label">
+            {t("engineering.arcRadiusLabel")}
+          </label>
+          <input
+            className="exc-stats__eng-input"
+            aria-label={t("engineering.arcRadiusLabel")}
+            value={arcRadiusInput}
+            onChange={(e) => setArcRadiusInput(e.target.value)}
+            onBlur={() => {
+              const v = Number(arcRadiusInput.trim());
+              if (Number.isFinite(v) && v >= 4) {
+                updateEngineeringData({ ...eng, arcRadius: v });
+              } else {
+                setArcRadiusInput(String(round(eng.arcRadius, 1)));
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const v = Number(arcRadiusInput.trim());
+                if (Number.isFinite(v) && v >= 4) {
+                  updateEngineeringData({ ...eng, arcRadius: v });
+                }
+                app.focusContainer();
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {eng?.kind === "balloon" && (
+        <>
+          <div className="exc-stats__eng-row">
+            <label className="exc-stats__eng-label">
+              {t("engineering.balloonNumberLabel")}
+            </label>
+            <input
+              className="exc-stats__eng-input"
+              aria-label={t("engineering.balloonNumberLabel")}
+              value={balloonNumInput}
+              onChange={(e) => setBalloonNumInput(e.target.value)}
+              onBlur={() => {
+                const v = Number(balloonNumInput.trim());
+                if (Number.isFinite(v) && v >= 1) {
+                  const nextNum = Math.floor(v);
+                  updateEngineeringData({ ...eng, number: nextNum });
+                  const boundText = getBoundTextElement(
+                    element,
+                    scene.getNonDeletedElementsMap(),
+                  );
+                  if (boundText) {
+                    const nextLabel = formatBalloonLabel(
+                      nextNum,
+                      eng.prefix,
+                      eng.style,
+                    );
+                    scene.mutateElement(boundText, {
+                      text: nextLabel,
+                      originalText: nextLabel,
+                    });
+                    redrawTextBoundingBox(boundText, element, scene);
+                    app.syncActionResult({
+                      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+                    });
+                  }
+                } else {
+                  setBalloonNumInput(String(eng.number));
+                }
+              }}
+            />
+          </div>
+          <div className="exc-stats__eng-row">
+            <label className="exc-stats__eng-label">
+              {t("engineering.balloonPrefixLabel")}
+            </label>
+            <input
+              className="exc-stats__eng-input"
+              aria-label={t("engineering.balloonPrefixLabel")}
+              value={balloonPrefixInput}
+              onChange={(e) => setBalloonPrefixInput(e.target.value)}
+              onBlur={() => {
+                const nextPrefix = balloonPrefixInput;
+                updateEngineeringData({ ...eng, prefix: nextPrefix });
+                const boundText = getBoundTextElement(
+                  element,
+                  scene.getNonDeletedElementsMap(),
+                );
+                if (boundText) {
+                  const nextLabel = formatBalloonLabel(
+                    eng.number,
+                    nextPrefix,
+                    eng.style,
+                  );
+                  scene.mutateElement(boundText, {
+                    text: nextLabel,
+                    originalText: nextLabel,
+                  });
+                  redrawTextBoundingBox(boundText, element, scene);
+                  app.syncActionResult({
+                    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+                  });
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 };

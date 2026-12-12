@@ -147,6 +147,10 @@ export const getDefaultAppState = (
     })),
     activeEngineeringLayerId: DEFAULT_LAYER_ID,
     engineeringScale: { ...DEFAULT_DRAWING_SCALE },
+    engineeringBalloonCounter: 1,
+    engineeringBalloonPrefix: "",
+    engineeringBalloonStyle: "numeric",
+    engineeringStampPreset: "REDLINE",
     isBindingEnabled: true,
     bindingPreference: "enabled",
     isMidpointSnappingEnabled: true,
@@ -371,6 +375,10 @@ const APP_STATE_STORAGE_CONF = (<
   bindMode: { browser: true, export: false, server: false },
   colorTopPicks: { browser: true, export: false, server: false },
   fontTopPicks: { browser: true, export: false, server: false },
+  engineeringBalloonCounter: { browser: true, export: true, server: true },
+  engineeringBalloonPrefix: { browser: true, export: true, server: true },
+  engineeringBalloonStyle: { browser: true, export: true, server: true },
+  engineeringStampPreset: { browser: true, export: false, server: false },
 });
 
 const _clearAppStateForStorage = <

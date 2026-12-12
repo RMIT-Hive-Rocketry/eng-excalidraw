@@ -602,7 +602,12 @@ export type ToolType =
   | "calibrate_scale"
   | "dimension_linear"
   | "dimension_angular"
-  | "dimension_radial";
+  | "dimension_radial"
+  | "leader"
+  | "balloon"
+  | "revision_cloud"
+  | "stamp"
+  | "latex";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
 

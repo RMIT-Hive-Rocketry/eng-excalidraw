@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import {
   DEFAULT_LAYER_ID,
+  ENGINEERING_STAMP_PRESETS,
   ENGINEERING_UNITS,
   type EngineeringGridMode,
   type EngineeringLayer,
@@ -397,6 +398,85 @@ export const EngineeringSidebar = () => {
           />
           <span>{t("engineering.showScaleBar")}</span>
         </label>
+      </div>
+
+      <div className="engineering-sidebar__section">
+        <div className="engineering-sidebar__section-header">
+          <span>{t("engineering.balloonsAndStamps")}</span>
+        </div>
+        <div className="engineering-sidebar__scale-grid">
+          <label>
+            <span>{t("engineering.balloonPrefixLabel")}</span>
+            <input
+              type="text"
+              value={appState.engineeringBalloonPrefix}
+              maxLength={8}
+              placeholder="B-"
+              onChange={(e) =>
+                setAppState({ engineeringBalloonPrefix: e.target.value })
+              }
+            />
+          </label>
+          <label>
+            <span>{t("engineering.balloonNumberLabel")}</span>
+            <input
+              type="number"
+              min={1}
+              value={appState.engineeringBalloonCounter}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v) && v >= 1) {
+                  setAppState({ engineeringBalloonCounter: Math.floor(v) });
+                }
+              }}
+            />
+          </label>
+          <label>
+            <span>{t("engineering.balloonStyleLabel")}</span>
+            <select
+              value={appState.engineeringBalloonStyle}
+              onChange={(e) =>
+                setAppState({
+                  engineeringBalloonStyle: e.target.value as
+                    | "numeric"
+                    | "alpha",
+                })
+              }
+            >
+              <option value="numeric">1, 2, 3</option>
+              <option value="alpha">A, B, C</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="engineering-sidebar__btn-row">
+          {ENGINEERING_STAMP_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={clsx("engineering-sidebar__pill-btn", {
+                "is-active": appState.engineeringStampPreset === preset.id,
+              })}
+              onClick={() => {
+                setAppState({ engineeringStampPreset: preset.id });
+                app.setActiveTool({ type: "stamp" });
+              }}
+              style={{
+                borderColor: preset.strokeColor,
+                color:
+                  appState.engineeringStampPreset === preset.id
+                    ? "#fff"
+                    : preset.strokeColor,
+                backgroundColor:
+                  appState.engineeringStampPreset === preset.id
+                    ? preset.strokeColor
+                    : undefined,
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

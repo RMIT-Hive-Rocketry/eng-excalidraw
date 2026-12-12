@@ -9,6 +9,7 @@ import { getFoldedTools } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
 import { useEditorInterface, useStylesPanelMode } from "./App.context";
+import { EngineeringToolsDropdown } from "./Engineering/EngineeringToolsDropdown";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
@@ -361,6 +362,12 @@ export const Toolbar = ({
           setAppState={setAppState}
           UIOptions={UIOptions}
           foldedTools={foldedTools}
+        />
+
+        <EngineeringToolsDropdown
+          app={app}
+          activeTool={activeTool}
+          setAppState={setAppState}
         />
       </Stack.Row>
     </Island>

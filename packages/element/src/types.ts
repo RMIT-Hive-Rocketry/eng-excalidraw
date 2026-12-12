@@ -1,4 +1,5 @@
 import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
+import type { EngineeringLayer } from "@excalidraw/engineering";
 
 import type {
   FillStyle,
@@ -852,4 +853,5 @@ export type StaticCanvasRenderConfig = {
    * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`
    */
   isFontBlocked?: (fontFamily: FontFamily) => boolean;
+  engineeringLayers?: readonly EngineeringLayer[];
 };

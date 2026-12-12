@@ -15,6 +15,11 @@ import {
   DEFAULT_STICKY_NOTE_BG,
 } from "@excalidraw/common";
 
+import {
+  DEFAULT_ENGINEERING_LAYERS,
+  DEFAULT_LAYER_ID,
+} from "@excalidraw/engineering";
+
 import type {
   ActiveTool,
   AppProps,
@@ -136,6 +141,10 @@ export const getDefaultAppState = (
     engineeringGridMode: "cartesian",
     engineeringCadPresetActive: false,
     engineeringSavedSketchyPrefs: null,
+    engineeringLayers: DEFAULT_ENGINEERING_LAYERS.map((layer) => ({
+      ...layer,
+    })),
+    activeEngineeringLayerId: DEFAULT_LAYER_ID,
     isBindingEnabled: true,
     bindingPreference: "enabled",
     isMidpointSnappingEnabled: true,
@@ -288,6 +297,8 @@ const APP_STATE_STORAGE_CONF = (<
   engineeringGridMode: { browser: true, export: true, server: true },
   engineeringCadPresetActive: { browser: true, export: false, server: false },
   engineeringSavedSketchyPrefs: { browser: true, export: false, server: false },
+  engineeringLayers: { browser: true, export: true, server: true },
+  activeEngineeringLayerId: { browser: true, export: true, server: false },
   height: { browser: false, export: false, server: false },
   isBindingEnabled: { browser: true, export: false, server: false },
   boxSelectionMode: { browser: true, export: false, server: false },

@@ -3,6 +3,11 @@ import { LinearElementEditor } from "@excalidraw/element";
 import { isLinearElement, isTextElement } from "@excalidraw/element";
 
 import { arrayToMap, KEYS } from "@excalidraw/common";
+import {
+  getLayerMap,
+  isEffectivelyLocked,
+  isElementVisibleInLayers,
+} from "@excalidraw/engineering";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -29,12 +34,15 @@ export const actionSelectAll = register({
       return false;
     }
 
+    const elementsMap = app.scene.getNonDeletedElementsMap();
+    const layerMap = getLayerMap(appState.engineeringLayers);
     const selectedElementIds = elements
       .filter(
         (element) =>
           !element.isDeleted &&
           !(isTextElement(element) && element.containerId) &&
-          !element.locked,
+          isElementVisibleInLayers(element, layerMap, elementsMap) &&
+          !isEffectivelyLocked(element, layerMap, elementsMap),
       )
       .reduce((map: Record<ExcalidrawElement["id"], true>, element) => {
         map[element.id] = true;

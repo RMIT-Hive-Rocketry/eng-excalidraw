@@ -10,6 +10,11 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
+  getLayerMap,
+  isEffectivelyLocked,
+  isElementVisibleInLayers,
+} from "@excalidraw/engineering";
+import {
   addElementsToFrame,
   cropElement,
   dragSelectedElements,
@@ -234,7 +239,11 @@ export class AppSelectionTool {
             includeLockedElements: true,
           },
         );
-        const unlockedHitElements = allHitElements.filter((e) => !e.locked);
+        const layerMap = getLayerMap(this.app.state.engineeringLayers);
+        const elementsMap = this.app.scene.getNonDeletedElementsMap();
+        const unlockedHitElements = allHitElements.filter(
+          (e) => !isEffectivelyLocked(e, layerMap, elementsMap),
+        );
 
         // Cannot set preferSelected in getElementAtPosition as we do in pointer move; consider:
         // A & B: both unlocked, A selected, B on top, A & B overlaps in some way
@@ -258,7 +267,7 @@ export class AppSelectionTool {
 
         if (
           hitElementMightBeLocked &&
-          hitElementMightBeLocked.locked &&
+          isEffectivelyLocked(hitElementMightBeLocked, layerMap, elementsMap) &&
           !unlockedHitElements.some(
             (el) => this.app.state.selectedElementIds[el.id],
           )
@@ -1067,13 +1076,19 @@ export class AppSelectionTool {
             shouldReuseSelection = false;
           }
         }
+        const boxLayerMap = getLayerMap(this.app.state.engineeringLayers);
+        const boxElementsMap = this.app.scene.getNonDeletedElementsMap();
         const elementsWithinSelection = this.app.state.selectionElement
           ? getElementsWithinSelection(
               elements,
               this.app.state.selectionElement,
-              this.app.scene.getNonDeletedElementsMap(),
+              boxElementsMap,
               false,
               this.app.state.boxSelectionMode,
+            ).filter(
+              (el) =>
+                isElementVisibleInLayers(el, boxLayerMap, boxElementsMap) &&
+                !isEffectivelyLocked(el, boxLayerMap, boxElementsMap),
             )
           : [];
 

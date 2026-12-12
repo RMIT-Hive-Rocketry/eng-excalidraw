@@ -148,7 +148,9 @@ export type ActionName =
   | "togglePolygon"
   | "convertToPieSlice"
   | "toggleCleanCadPreset"
-  | "setEngineeringGridMode";
+  | "setEngineeringGridMode"
+  | "assignEngineeringLayer"
+  | "deleteEngineeringLayer";
 
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];

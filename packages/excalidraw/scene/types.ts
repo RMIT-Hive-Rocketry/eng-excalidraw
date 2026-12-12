@@ -1,4 +1,5 @@
 import type { EditorInterface } from "@excalidraw/common";
+import type { EngineeringLayer } from "@excalidraw/engineering";
 import type {
   ExcalidrawElement,
   NonDeletedExcalidrawElement,
@@ -56,6 +57,7 @@ export type SVGRenderConfig = {
    */
   reuseImages: boolean;
   theme: AppState["theme"];
+  engineeringLayers?: readonly EngineeringLayer[];
 };
 
 export type InteractiveCanvasRenderConfig = {

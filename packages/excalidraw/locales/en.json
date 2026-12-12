@@ -814,5 +814,29 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Scroll wheel"
+  },
+  "engineering": {
+    "draftingMode": "Drafting & Grid",
+    "cleanCadEnable": "Enable Clean CAD",
+    "cleanCadActive": "Clean CAD Active",
+    "cleanCadBadge": "Clean CAD",
+    "sketchyBadge": "Sketchy",
+    "toggleCadPreset": "Toggle Clean CAD / Sketchy style preset",
+    "gridCartesian": "Cartesian",
+    "gridIsometric": "Isometric",
+    "gridPolar": "Polar",
+    "layers": "Discipline Layers",
+    "assignSelection": "Move Selection",
+    "hideLayer": "Hide layer",
+    "showLayer": "Show layer",
+    "lockLayer": "Lock layer",
+    "unlockLayer": "Unlock layer",
+    "dimLayer": "Dim / desaturate layer",
+    "deleteLayer": "Delete layer",
+    "newLayerPlaceholder": "New layer name...",
+    "addLayer": "Add",
+    "scaleTitle": "Scale & Units",
+    "scaleDefaultReadout": "1:1 px (Calibrate in Milestone 3)",
+    "openEngineeringPanel": "Open Engineering Layers & Drafting Panel"
   }
 }

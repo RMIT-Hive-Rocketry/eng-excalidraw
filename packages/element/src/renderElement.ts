@@ -33,6 +33,11 @@ import {
   DEFAULT_ZOOM,
 } from "@excalidraw/common";
 
+import {
+  getElementLayerRenderModifier,
+  getLayerMap,
+} from "@excalidraw/engineering";
+
 import type { Zoom } from "@excalidraw/common";
 
 import type { RoughCanvas } from "@excalidraw/sloppy";
@@ -164,6 +169,7 @@ export type ElementRenderState = Readonly<{
   /** Alpha including frame opacity and pending erasure; selection dimming is separate. */
   opacity: number;
   offset: RenderPositionOffset;
+  dimmed: boolean;
 }>;
 
 /** Resolve visual state at the drawing boundary, preserving document cache keys. */
@@ -175,6 +181,7 @@ export const resolveElementRenderState = (
     | "elementRenderOverrides"
     | "elementsPendingErasure"
     | "pendingFlowchartNodes"
+    | "engineeringLayers"
   >,
   allElementsMap: ElementsMap = elementsMap,
 ): ElementRenderState => {
@@ -182,6 +189,7 @@ export const resolveElementRenderState = (
     elementRenderOverrides,
     elementsPendingErasure,
     pendingFlowchartNodes,
+    engineeringLayers,
   } = renderConfig;
   const override = elementRenderOverrides?.get(element.id);
   const containingFrame = getContainingFrame(element, elementsMap);
@@ -204,13 +212,23 @@ export const resolveElementRenderState = (
   ) {
     opacity *= ELEMENT_READY_TO_ERASE_OPACITY / 100;
   }
+  let dimmed = false;
+  if (engineeringLayers && engineeringLayers.length > 0) {
+    const layerMod = getElementLayerRenderModifier(
+      element,
+      getLayerMap(engineeringLayers),
+      allElementsMap,
+    );
+    opacity *= layerMod.opacity;
+    dimmed = layerMod.dimmed;
+  }
   const offset = getElementRenderOffset(
     element,
     allElementsMap,
     elementRenderOverrides,
   );
 
-  return { opacity, offset: offset ?? ZERO_RENDER_OFFSET };
+  return { opacity, offset: offset ?? ZERO_RENDER_OFFSET, dimmed };
 };
 
 const cappedElementCanvasSize = (
@@ -1064,6 +1082,9 @@ export const renderElement = (
   context.globalAlpha =
     renderState.opacity *
     (reduceAlphaForSelection ? DEFAULT_REDUCED_GLOBAL_ALPHA : 1);
+  if (renderState.dimmed && "filter" in context) {
+    context.filter = "grayscale(75%)";
+  }
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
   if (

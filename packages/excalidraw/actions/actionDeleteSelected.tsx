@@ -1,4 +1,5 @@
 import { KEYS, MOBILE_ACTION_BUTTON_BG } from "@excalidraw/common";
+import { getLayerMap, isElementLockedByLayer } from "@excalidraw/engineering";
 
 import { getNonDeletedElements } from "@excalidraw/element";
 import { fixBindingsAfterDeletion } from "@excalidraw/element";
@@ -52,6 +53,7 @@ const deleteSelectedElements = (
   const selectedElementIds: Record<ExcalidrawElement["id"], true> = {};
 
   const elementsMap = app.scene.getNonDeletedElementsMap();
+  const layerMap = getLayerMap(appState.engineeringLayers);
 
   const processedElements = new Set<ExcalidrawElement["id"]>();
 
@@ -78,8 +80,9 @@ const deleteSelectedElements = (
 
   const nextElements = elements.map((el) => {
     if (
-      appState.selectedElementIds[el.id] ||
-      (withFrameChildren && isChildOfDeletedFrame(el))
+      (appState.selectedElementIds[el.id] ||
+        (withFrameChildren && isChildOfDeletedFrame(el))) &&
+      !isElementLockedByLayer(el, layerMap, elementsMap)
     ) {
       const boundElement = isBoundToContainer(el)
         ? getContainerElement(el, elementsMap)
@@ -222,11 +225,15 @@ export const actionDeleteSelected = register<{
       const { elementId, selectedPointsIndices } =
         appState.selectedLinearElement;
       const elementsMap = app.scene.getNonDeletedElementsMap();
+      const layerMap = getLayerMap(appState.engineeringLayers);
       const linearElement = LinearElementEditor.getElement(
         elementId,
         elementsMap,
       );
-      if (!linearElement) {
+      if (
+        !linearElement ||
+        isElementLockedByLayer(linearElement, layerMap, elementsMap)
+      ) {
         return false;
       }
       // case: no point selected → do nothing, as deleting the whole element

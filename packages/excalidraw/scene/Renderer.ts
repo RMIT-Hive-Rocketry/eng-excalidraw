@@ -7,6 +7,13 @@ import {
 } from "@excalidraw/element";
 
 import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
+import {
+  getLayerMap,
+  getLayersRenderSignature,
+  isElementVisibleInLayers,
+} from "@excalidraw/engineering";
+
+import type { EngineeringLayer } from "@excalidraw/engineering";
 
 import type {
   ExcalidrawElement,
@@ -37,6 +44,7 @@ type GetRenderableElementsOpts = {
   selectedElements: readonly NonDeletedExcalidrawElement[];
   selectedElementsAreBeingDragged: AppState["selectedElementsAreBeingDragged"];
   frameToHighlight: AppState["frameToHighlight"];
+  engineeringLayers?: readonly EngineeringLayer[];
 };
 
 export class Renderer {
@@ -243,16 +251,31 @@ export class Renderer {
     elements,
     editingTextElement,
     newElement,
+    engineeringLayers,
   }: {
     elements: readonly NonDeletedExcalidrawElement[];
     editingTextElement: AppState["editingTextElement"];
     newElement: AppState["newElement"];
+    engineeringLayers?: readonly EngineeringLayer[];
   }) {
     const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
     const newElementCanvasElement = newElement?.frameId ? null : newElement;
+    const layerMap =
+      engineeringLayers && engineeringLayers.length > 0
+        ? getLayerMap(engineeringLayers)
+        : null;
+    const rawElementsMap = layerMap ? arrayToMap(elements) : null;
 
     for (const element of elements) {
       if (newElementCanvasElement?.id === element.id) {
+        continue;
+      }
+
+      if (
+        layerMap &&
+        rawElementsMap &&
+        !isElementVisibleInLayers(element, layerMap, rawElementsMap)
+      ) {
         continue;
       }
 
@@ -321,6 +344,7 @@ export class Renderer {
       width,
       editingTextElement,
       newElement,
+      engineeringLayers,
     }: Omit<
       GetRenderableElementsOpts,
       | "selectedElements"
@@ -336,6 +360,7 @@ export class Renderer {
           elements,
           editingTextElement,
           newElement,
+          engineeringLayers,
         });
 
       const visibleElements = this.getVisibleCanvasElements({
@@ -366,11 +391,14 @@ export class Renderer {
     // nonce: a framed new element stays in the static canvas' element map
     // (see getRenderableElementsMap), and a new text gets its dashed text box
     // drawn by the interactive canvas (it doubles as `editingTextElement`).
+    const layerSig = opts.engineeringLayers
+      ? `|L:${getLayersRenderSignature(opts.engineeringLayers)}`
+      : "";
     const canvasNonce = `${this.scene.getSceneNonce()}${
       newElement?.frameId || isTextElement(newElement)
         ? `:${newElement.versionNonce}`
         : ""
-    }`;
+    }${layerSig}`;
 
     const ret = this._getRenderableElements({
       canvasNonce,
@@ -386,6 +414,7 @@ export class Renderer {
       width: opts.width,
       editingTextElement: opts.editingTextElement,
       newElement: opts.newElement,
+      engineeringLayers: opts.engineeringLayers,
     });
 
     // if we're dragging elements over a frame, reorder the selected elements

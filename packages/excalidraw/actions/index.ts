@@ -100,4 +100,6 @@ export { actionConvertToPieSlice } from "./actionPieSlice";
 export {
   actionToggleCleanCadPreset,
   actionSetEngineeringGridMode,
+  actionAssignEngineeringLayer,
+  actionDeleteEngineeringLayer,
 } from "./actionEngineering";

@@ -63,6 +63,7 @@ import {
 import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
+import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
@@ -665,6 +666,9 @@ const LayerUI = ({
           </div>
           <div className="exc-region-bottom-center">
             <tunnels.FooterCenterTunnel.Out />
+            {defaultUIEnabled &&
+              !appState.zenModeEnabled &&
+              !appState.viewModeEnabled && <EngineeringStatusBar />}
           </div>
           <div
             className={clsx(

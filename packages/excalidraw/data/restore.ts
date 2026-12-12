@@ -6,6 +6,11 @@ import {
 } from "@excalidraw/math";
 
 import {
+  DEFAULT_LAYER_ID,
+  sanitizeEngineeringLayers,
+} from "@excalidraw/engineering";
+
+import {
   colorToHex,
   COLOR_TOP_PICKS_SLOTS,
   type CombineBrandsIfNeeded,
@@ -1435,6 +1440,20 @@ export const restoreAppState = (
       typeof nextAppState.engineeringSavedSketchyPrefs === "object"
         ? nextAppState.engineeringSavedSketchyPrefs
         : null,
+    engineeringLayers: sanitizeEngineeringLayers(
+      nextAppState.engineeringLayers,
+    ),
+    activeEngineeringLayerId: (() => {
+      const sanitizedLayers = sanitizeEngineeringLayers(
+        nextAppState.engineeringLayers,
+      );
+      return typeof nextAppState.activeEngineeringLayerId === "string" &&
+        sanitizedLayers.some(
+          (l) => l.id === nextAppState.activeEngineeringLayerId,
+        )
+        ? nextAppState.activeEngineeringLayerId
+        : DEFAULT_LAYER_ID;
+    })(),
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

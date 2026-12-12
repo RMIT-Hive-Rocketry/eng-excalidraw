@@ -28,6 +28,8 @@ import {
   getFeatureFlag,
 } from "@excalidraw/common";
 
+import { computeDimensionExtraBounds } from "@excalidraw/engineering";
+
 import type { Radians } from "@excalidraw/math";
 
 import type { Bounds } from "@excalidraw/common";
@@ -2346,7 +2348,13 @@ export class LinearElementEditor {
     // first element is always the curve
     const ops = getCurvePathOps(shape[0]);
 
-    const [minX, minY, maxX, maxY] = getMinMaxXYFromCurvePathOps(ops);
+    const [minXRaw, minYRaw, maxXRaw, maxYRaw] =
+      getMinMaxXYFromCurvePathOps(ops);
+    const extraBounds = computeDimensionExtraBounds(element);
+    const minX = extraBounds ? Math.min(minXRaw, extraBounds[0]) : minXRaw;
+    const minY = extraBounds ? Math.min(minYRaw, extraBounds[1]) : minYRaw;
+    const maxX = extraBounds ? Math.max(maxXRaw, extraBounds[2]) : maxXRaw;
+    const maxY = extraBounds ? Math.max(maxYRaw, extraBounds[3]) : maxYRaw;
     const x1 = minX + element.x;
     const y1 = minY + element.y;
     const x2 = maxX + element.x;

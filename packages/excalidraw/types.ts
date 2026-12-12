@@ -1,4 +1,5 @@
 import type {
+  DrawingScaleConfig,
   EngineeringGridMode,
   EngineeringLayer,
   SketchyPrefsSnapshot,
@@ -230,6 +231,7 @@ export type StaticCanvasAppState = Readonly<
     gridStep: AppState["gridStep"];
     engineeringGridMode: AppState["engineeringGridMode"];
     engineeringLayers: AppState["engineeringLayers"];
+    engineeringScale: AppState["engineeringScale"];
     frameRendering: AppState["frameRendering"];
     currentHoveredFontFamily: AppState["currentHoveredFontFamily"];
     hoveredElementIds: AppState["hoveredElementIds"];
@@ -274,6 +276,7 @@ export type InteractiveCanvasAppState = Readonly<
     shouldCacheIgnoreZoom: AppState["shouldCacheIgnoreZoom"];
     exportScale: AppState["exportScale"];
     currentItemArrowType: AppState["currentItemArrowType"];
+    engineeringScale: AppState["engineeringScale"];
   }
 >;
 
@@ -433,7 +436,8 @@ export interface AppState extends ElementsState {
     | { name: "commandPalette" }
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
-    | { name: "charts"; data: Spreadsheet; rawText: string };
+    | { name: "charts"; data: Spreadsheet; rawText: string }
+    | { name: "engineeringScaleCalibration"; measuredPx: number };
   /**
    * Reflects user preference for whether the default sidebar should be docked.
    *
@@ -514,6 +518,8 @@ export interface AppState extends ElementsState {
   engineeringLayers: readonly EngineeringLayer[];
   /** Active discipline layer ID assigned to newly drawn elements */
   activeEngineeringLayerId: string;
+  /** Calibrated drawing scale and units */
+  engineeringScale: DrawingScaleConfig;
 }
 
 export type SearchMatch = {
@@ -1356,6 +1362,7 @@ export type AppClassProperties = {
   flowchart: App["flowchart"];
   drawShape: App["drawShape"];
   arrowText: App["arrowText"];
+  engineering: App["engineering"];
   text: App["text"];
   textTool: App["textTool"];
   cursor: App["cursor"];

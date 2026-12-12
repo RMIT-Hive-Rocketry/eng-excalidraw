@@ -16,6 +16,7 @@ import {
 } from "@excalidraw/common";
 
 import {
+  DEFAULT_DRAWING_SCALE,
   DEFAULT_ENGINEERING_LAYERS,
   DEFAULT_LAYER_ID,
 } from "@excalidraw/engineering";
@@ -145,6 +146,7 @@ export const getDefaultAppState = (
       ...layer,
     })),
     activeEngineeringLayerId: DEFAULT_LAYER_ID,
+    engineeringScale: { ...DEFAULT_DRAWING_SCALE },
     isBindingEnabled: true,
     bindingPreference: "enabled",
     isMidpointSnappingEnabled: true,
@@ -299,6 +301,7 @@ const APP_STATE_STORAGE_CONF = (<
   engineeringSavedSketchyPrefs: { browser: true, export: false, server: false },
   engineeringLayers: { browser: true, export: true, server: true },
   activeEngineeringLayerId: { browser: true, export: true, server: false },
+  engineeringScale: { browser: true, export: true, server: true },
   height: { browser: false, export: false, server: false },
   isBindingEnabled: { browser: true, export: false, server: false },
   boxSelectionMode: { browser: true, export: false, server: false },

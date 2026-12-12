@@ -24,6 +24,8 @@ import { getBoundTextElement, handleBindTextResize } from "@excalidraw/element";
 import { isTextElement } from "@excalidraw/element";
 
 import { getCommonBounds } from "@excalidraw/element";
+import { pxToWorld, worldToPx } from "@excalidraw/engineering";
+import { round } from "@excalidraw/math";
 
 import type {
   ElementsMap,
@@ -204,6 +206,11 @@ const handleDimensionChange: DragInputCallbackType<
   const elementsMap = scene.getNonDeletedElementsMap();
   const atomicUnits = getAtomicUnits(originalElements, originalAppState);
   if (nextValue !== undefined) {
+    const engScale = originalAppState.engineeringScale;
+    const isCalibrated = engScale.unit !== "px" || engScale.pixelsPerUnit !== 1;
+    const pxNextValue = isCalibrated
+      ? worldToPx(nextValue, engScale)
+      : nextValue;
     for (const atomicUnit of atomicUnits) {
       const elementsInUnit = getElementsInAtomicUnit(
         atomicUnit,
@@ -220,11 +227,11 @@ const handleDimensionChange: DragInputCallbackType<
         const aspectRatio = initialWidth / initialHeight;
         const nextWidth = Math.max(
           MIN_WIDTH_OR_HEIGHT,
-          property === "width" ? Math.max(0, nextValue) : initialWidth,
+          property === "width" ? Math.max(0, pxNextValue) : initialWidth,
         );
         const nextHeight = Math.max(
           MIN_WIDTH_OR_HEIGHT,
-          property === "height" ? Math.max(0, nextValue) : initialHeight,
+          property === "height" ? Math.max(0, pxNextValue) : initialHeight,
         );
 
         resizeGroup(
@@ -251,7 +258,9 @@ const handleDimensionChange: DragInputCallbackType<
           isPropertyEditable(latestElement, property)
         ) {
           let nextWidth =
-            property === "width" ? Math.max(0, nextValue) : latestElement.width;
+            property === "width"
+              ? Math.max(0, pxNextValue)
+              : latestElement.width;
           if (property === "width") {
             if (shouldChangeByStepSize) {
               nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
@@ -262,7 +271,7 @@ const handleDimensionChange: DragInputCallbackType<
 
           let nextHeight =
             property === "height"
-              ? Math.max(0, nextValue)
+              ? Math.max(0, pxNextValue)
               : latestElement.height;
           if (property === "height") {
             if (shouldChangeByStepSize) {
@@ -476,6 +485,9 @@ const MultiDimension = ({
   scene,
   appState,
 }: MultiDimensionProps) => {
+  const engScale = appState.engineeringScale;
+  const isCalibrated = engScale.unit !== "px" || engScale.pixelsPerUnit !== 1;
+
   const sizes = useMemo(
     () =>
       atomicUnits.map((atomicUnit) => {
@@ -485,19 +497,18 @@ const MultiDimension = ({
           const [x1, y1, x2, y2] = getCommonBounds(
             elementsInUnit.map((el) => el.latest),
           );
-          return (
-            Math.round((property === "width" ? x2 - x1 : y2 - y1) * 100) / 100
-          );
+          const raw = property === "width" ? x2 - x1 : y2 - y1;
+          return isCalibrated
+            ? round(pxToWorld(raw, engScale), 2)
+            : Math.round(raw * 100) / 100;
         }
         const [el] = elementsInUnit;
-
-        return (
-          Math.round(
-            (property === "width" ? el.latest.width : el.latest.height) * 100,
-          ) / 100
-        );
+        const raw = property === "width" ? el.latest.width : el.latest.height;
+        return isCalibrated
+          ? round(pxToWorld(raw, engScale), 2)
+          : Math.round(raw * 100) / 100;
       }),
-    [elementsMap, atomicUnits, property],
+    [elementsMap, atomicUnits, property, isCalibrated, engScale],
   );
 
   const value =
@@ -511,6 +522,7 @@ const MultiDimension = ({
       elements={elements}
       dragInputCallback={handleDimensionChange}
       value={value}
+      unit={isCalibrated ? engScale.unit : undefined}
       editable={editable}
       appState={appState}
       property={property}

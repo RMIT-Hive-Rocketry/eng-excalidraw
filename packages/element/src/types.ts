@@ -1,5 +1,8 @@
 import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
-import type { EngineeringLayer } from "@excalidraw/engineering";
+import type {
+  DrawingScaleConfig,
+  EngineeringLayer,
+} from "@excalidraw/engineering";
 
 import type {
   FillStyle,
@@ -595,7 +598,11 @@ export type ToolType =
   | "embeddable"
   | "laser"
   | "autoshape"
-  | "bucketfill";
+  | "bucketfill"
+  | "calibrate_scale"
+  | "dimension_linear"
+  | "dimension_angular"
+  | "dimension_radial";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
 
@@ -854,4 +861,5 @@ export type StaticCanvasRenderConfig = {
    */
   isFontBlocked?: (fontFamily: FontFamily) => boolean;
   engineeringLayers?: readonly EngineeringLayer[];
+  engineeringScale?: DrawingScaleConfig;
 };

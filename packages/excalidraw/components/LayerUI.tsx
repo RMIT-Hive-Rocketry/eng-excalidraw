@@ -64,6 +64,7 @@ import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
+import { ScaleCalibrationModal } from "./Engineering/ScaleCalibrationModal";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
@@ -928,6 +929,17 @@ const LayerUI = ({
           }
         />
       )}
+      {defaultUIEnabled &&
+        appState.openDialog?.name === "engineeringScaleCalibration" && (
+          <ScaleCalibrationModal
+            measuredPx={appState.openDialog.measuredPx}
+            onClose={() =>
+              setAppState({
+                openDialog: null,
+              })
+            }
+          />
+        )}
       {editorInterface.formFactor === "phone" && (
         <MobileMenu
           app={app}

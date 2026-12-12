@@ -19,10 +19,14 @@ import {
 import { normalizeLink, toValidURL } from "@excalidraw/common";
 import {
   getElementLayerRenderModifier,
+  getEngineeringData,
   getLayerMap,
 } from "@excalidraw/engineering";
-import { hashString } from "@excalidraw/element";
-import { getUncroppedWidthAndHeight } from "@excalidraw/element";
+import {
+  getDimensionLabelInfo,
+  getUncroppedWidthAndHeight,
+  hashString,
+} from "@excalidraw/element";
 import {
   createPlaceholderEmbeddableLabel,
   getEmbedLink,
@@ -432,6 +436,7 @@ const renderElementToSvg = (
       const boundText = getBoundTextElement(element, elementsMap);
       const maskPath = svgRoot.ownerDocument.createElementNS(SVG_NS, "mask");
       if (boundText) {
+        const engData = getEngineeringData(element);
         maskPath.setAttribute("id", `mask-${element.id}`);
         const maskRectVisible = svgRoot.ownerDocument.createElementNS(
           SVG_NS,
@@ -443,21 +448,46 @@ const renderElementToSvg = (
         // collapses to zero area for axis-aligned arrows (zero-size bbox),
         // hiding the whole line from SVG exports (#11439).
         maskPath.setAttribute("maskUnits", "userSpaceOnUse");
-        maskPath.setAttribute("x", "0");
-        maskPath.setAttribute("y", "0");
-        maskPath.setAttribute("width", `${element.width + 100 + offsetX}`);
-        maskPath.setAttribute("height", `${element.height + 100 + offsetY}`);
-        maskRectVisible.setAttribute("x", "0");
-        maskRectVisible.setAttribute("y", "0");
-        maskRectVisible.setAttribute("fill", "#fff");
-        maskRectVisible.setAttribute(
-          "width",
-          `${element.width + 100 + offsetX}`,
-        );
-        maskRectVisible.setAttribute(
-          "height",
-          `${element.height + 100 + offsetY}`,
-        );
+        if (engData) {
+          const maskPad = 240;
+          maskPath.setAttribute("x", `${-maskPad}`);
+          maskPath.setAttribute("y", `${-maskPad}`);
+          maskPath.setAttribute(
+            "width",
+            `${element.width + maskPad * 2 + Math.abs(offsetX)}`,
+          );
+          maskPath.setAttribute(
+            "height",
+            `${element.height + maskPad * 2 + Math.abs(offsetY)}`,
+          );
+          maskRectVisible.setAttribute("x", `${-maskPad}`);
+          maskRectVisible.setAttribute("y", `${-maskPad}`);
+          maskRectVisible.setAttribute("fill", "#fff");
+          maskRectVisible.setAttribute(
+            "width",
+            `${element.width + maskPad * 2 + Math.abs(offsetX)}`,
+          );
+          maskRectVisible.setAttribute(
+            "height",
+            `${element.height + maskPad * 2 + Math.abs(offsetY)}`,
+          );
+        } else {
+          maskPath.setAttribute("x", "0");
+          maskPath.setAttribute("y", "0");
+          maskPath.setAttribute("width", `${element.width + 100 + offsetX}`);
+          maskPath.setAttribute("height", `${element.height + 100 + offsetY}`);
+          maskRectVisible.setAttribute("x", "0");
+          maskRectVisible.setAttribute("y", "0");
+          maskRectVisible.setAttribute("fill", "#fff");
+          maskRectVisible.setAttribute(
+            "width",
+            `${element.width + 100 + offsetX}`,
+          );
+          maskRectVisible.setAttribute(
+            "height",
+            `${element.height + 100 + offsetY}`,
+          );
+        }
 
         maskPath.appendChild(maskRectVisible);
         const maskRectInvisible = svgRoot.ownerDocument.createElementNS(
@@ -522,6 +552,60 @@ const renderElementToSvg = (
         }
         group.appendChild(node);
       });
+
+      const dimLabel = getDimensionLabelInfo(
+        element,
+        renderConfig.engineeringScale,
+      );
+      if (dimLabel) {
+        const labelGroup = svgRoot.ownerDocument.createElementNS(SVG_NS, "g");
+        const labelAngleDeg = (dimLabel.angleRad * 180) / Math.PI;
+        labelGroup.setAttribute(
+          "transform",
+          `translate(${offsetX || 0} ${
+            offsetY || 0
+          }) rotate(${degree} ${cx} ${cy}) translate(${dimLabel.x} ${
+            dimLabel.y
+          }) rotate(${labelAngleDeg})`,
+        );
+        const pillWidth = Math.max(24, dimLabel.text.length * 7.8 + 10);
+        const pillHeight = 18;
+        const pill = svgRoot.ownerDocument.createElementNS(SVG_NS, "rect");
+        pill.setAttribute("x", `${-pillWidth / 2}`);
+        pill.setAttribute("y", `${-pillHeight / 2}`);
+        pill.setAttribute("width", `${pillWidth}`);
+        pill.setAttribute("height", `${pillHeight}`);
+        pill.setAttribute("rx", "3");
+        pill.setAttribute(
+          "fill",
+          applyDarkModeFilter(
+            renderConfig.canvasBackgroundColor,
+            renderConfig.theme === THEME.DARK,
+          ),
+        );
+        const textNode = svgRoot.ownerDocument.createElementNS(SVG_NS, "text");
+        textNode.textContent = dimLabel.text;
+        textNode.setAttribute("x", "0");
+        textNode.setAttribute("y", "0");
+        textNode.setAttribute("text-anchor", "middle");
+        textNode.setAttribute("dominant-baseline", "central");
+        textNode.setAttribute("font-family", "monospace");
+        textNode.setAttribute("font-size", "13px");
+        textNode.setAttribute("font-weight", "600");
+        textNode.setAttribute(
+          "fill",
+          applyDarkModeFilter(
+            element.strokeColor,
+            renderConfig.theme === THEME.DARK,
+          ),
+        );
+        if (opacity !== 1) {
+          labelGroup.setAttribute("opacity", `${opacity}`);
+        }
+        labelGroup.appendChild(pill);
+        labelGroup.appendChild(textNode);
+        group.appendChild(labelGroup);
+      }
 
       const g = maybeWrapNodesInFrameClipPath(
         element,

@@ -26,4 +26,6 @@ export interface ExcalidrawElementWithCanvas {
   containingFrameOpacity: number;
   /** the image drawn, `null` for a placeholder or an element that isn't an image */
   image: HTMLImageElement | null;
+  /** present for engineering dimension elements so scale changes bust cache */
+  scaleSignature?: string;
 }

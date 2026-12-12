@@ -1,0 +1,283 @@
+import { getEngineeringData } from "./types";
+
+export type Point2D = readonly [number, number];
+
+export interface LinearDimensionGeometry {
+  dimStart: [number, number];
+  dimEnd: [number, number];
+  ext1: [[number, number], [number, number]];
+  ext2: [[number, number], [number, number]];
+  labelPos: [number, number];
+  angleRad: number;
+  lengthPx: number;
+}
+
+export const computeLinearDimensionGeometry = (
+  p1: Point2D,
+  p2: Point2D,
+  offset: number,
+  extGap = 6,
+  extOvershoot = 6,
+): LinearDimensionGeometry => {
+  const dx = p2[0] - p1[0];
+  const dy = p2[1] - p1[1];
+  const lengthPx = Math.hypot(dx, dy);
+
+  const tx = lengthPx > 1e-6 ? dx / lengthPx : 1;
+  const ty = lengthPx > 1e-6 ? dy / lengthPx : 0;
+  const nx = -ty;
+  const ny = tx;
+
+  const dimStart: [number, number] = [p1[0] + nx * offset, p1[1] + ny * offset];
+  const dimEnd: [number, number] = [p2[0] + nx * offset, p2[1] + ny * offset];
+
+  const sign = offset >= 0 ? 1 : -1;
+  const gap = Math.min(Math.max(0, extGap), Math.abs(offset)) * sign;
+  const endOffset = offset + Math.max(0, extOvershoot) * sign;
+
+  const ext1: [[number, number], [number, number]] = [
+    [p1[0] + nx * gap, p1[1] + ny * gap],
+    [p1[0] + nx * endOffset, p1[1] + ny * endOffset],
+  ];
+  const ext2: [[number, number], [number, number]] = [
+    [p2[0] + nx * gap, p2[1] + ny * gap],
+    [p2[0] + nx * endOffset, p2[1] + ny * endOffset],
+  ];
+
+  const labelPos: [number, number] = [
+    (dimStart[0] + dimEnd[0]) / 2,
+    (dimStart[1] + dimEnd[1]) / 2,
+  ];
+
+  return {
+    dimStart,
+    dimEnd,
+    ext1,
+    ext2,
+    labelPos,
+    angleRad: Math.atan2(dy, dx),
+    lengthPx,
+  };
+};
+
+export interface AngularDimensionGeometry {
+  center: [number, number];
+  startAngle: number;
+  sweepAngle: number;
+  ray1: [[number, number], [number, number]];
+  ray2: [[number, number], [number, number]];
+  labelPos: [number, number];
+  angleRad: number;
+}
+
+const normalizeAngle2Pi = (angle: number): number => {
+  const twoPi = Math.PI * 2;
+  return ((angle % twoPi) + twoPi) % twoPi;
+};
+
+/**
+ * Computes angular dimension geometry for 3 points `[rayA, vertex, rayB]`.
+ * Measures the minimal interior angle in `[0, PI]`.
+ */
+export const computeAngularDimensionGeometry = (
+  rayA: Point2D,
+  vertex: Point2D,
+  rayB: Point2D,
+  arcRadius: number,
+): AngularDimensionGeometry => {
+  const r = Math.max(12, arcRadius);
+  const dxA = rayA[0] - vertex[0];
+  const dyA = rayA[1] - vertex[1];
+  const dxB = rayB[0] - vertex[0];
+  const dyB = rayB[1] - vertex[1];
+
+  const lenA = Math.hypot(dxA, dyA);
+  const lenB = Math.hypot(dxB, dyB);
+
+  const angleA = lenA > 1e-6 ? Math.atan2(dyA, dxA) : 0;
+  const angleB = lenB > 1e-6 ? Math.atan2(dyB, dxB) : Math.PI / 4;
+
+  const ccwDelta = normalizeAngle2Pi(angleB - angleA);
+  let startAngle = angleA;
+  let sweepAngle = ccwDelta;
+
+  if (ccwDelta > Math.PI) {
+    startAngle = angleB;
+    sweepAngle = Math.PI * 2 - ccwDelta;
+  }
+
+  const midAngle = startAngle + sweepAngle / 2;
+  const labelRadius = r + 14;
+  const labelPos: [number, number] = [
+    vertex[0] + Math.cos(midAngle) * labelRadius,
+    vertex[1] + Math.sin(midAngle) * labelRadius,
+  ];
+
+  const rayLenA = Math.max(lenA, r + 8);
+  const rayLenB = Math.max(lenB, r + 8);
+
+  return {
+    center: [vertex[0], vertex[1]],
+    startAngle,
+    sweepAngle,
+    ray1: [
+      [vertex[0], vertex[1]],
+      [
+        vertex[0] + Math.cos(angleA) * rayLenA,
+        vertex[1] + Math.sin(angleA) * rayLenA,
+      ],
+    ],
+    ray2: [
+      [vertex[0], vertex[1]],
+      [
+        vertex[0] + Math.cos(angleB) * rayLenB,
+        vertex[1] + Math.sin(angleB) * rayLenB,
+      ],
+    ],
+    labelPos,
+    angleRad: sweepAngle,
+  };
+};
+
+export interface RadialDimensionGeometry {
+  lineStart: [number, number];
+  lineEnd: [number, number];
+  crossH: [[number, number], [number, number]];
+  crossV: [[number, number], [number, number]];
+  labelPos: [number, number];
+  angleRad: number;
+  radiusPx: number;
+}
+
+export const computeRadialDimensionGeometry = (
+  center: Point2D,
+  rim: Point2D,
+  mode: "radius" | "diameter",
+): RadialDimensionGeometry => {
+  const dx = rim[0] - center[0];
+  const dy = rim[1] - center[1];
+  const radiusPx = Math.hypot(dx, dy);
+
+  const ux = radiusPx > 1e-6 ? dx / radiusPx : 1;
+  const uy = radiusPx > 1e-6 ? dy / radiusPx : 0;
+
+  const lineStart: [number, number] =
+    mode === "diameter"
+      ? [center[0] - ux * radiusPx, center[1] - uy * radiusPx]
+      : [center[0], center[1]];
+  const lineEnd: [number, number] = [rim[0], rim[1]];
+
+  const crossHalf = 6;
+  const crossH: [[number, number], [number, number]] = [
+    [center[0] - crossHalf, center[1]],
+    [center[0] + crossHalf, center[1]],
+  ];
+  const crossV: [[number, number], [number, number]] = [
+    [center[0], center[1] - crossHalf],
+    [center[0], center[1] + crossHalf],
+  ];
+
+  const labelPos: [number, number] =
+    mode === "diameter"
+      ? [center[0] + ux * (radiusPx * 0.45), center[1] + uy * (radiusPx * 0.45)]
+      : [(center[0] + rim[0]) / 2, (center[1] + rim[1]) / 2];
+
+  return {
+    lineStart,
+    lineEnd,
+    crossH,
+    crossV,
+    labelPos,
+    angleRad: Math.atan2(dy, dx),
+    radiusPx,
+  };
+};
+
+/**
+ * Computes additional local bounding-box `[minX, minY, maxX, maxY]` for
+ * engineering dimension elements (relative to element.points[0] = [0, 0]).
+ * Returns `null` for non-dimension elements so upstream geometry is untouched.
+ */
+export const computeDimensionExtraBounds = (element: {
+  points?: readonly Point2D[];
+  customData?: Record<string, any>;
+}): [number, number, number, number] | null => {
+  const eng = getEngineeringData(element);
+  const points = element.points;
+  if (!eng || !points || points.length < 2) {
+    return null;
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const includePt = (p: Point2D, pad = 0) => {
+    if (p[0] - pad < minX) {
+      minX = p[0] - pad;
+    }
+    if (p[1] - pad < minY) {
+      minY = p[1] - pad;
+    }
+    if (p[0] + pad > maxX) {
+      maxX = p[0] + pad;
+    }
+    if (p[1] + pad > maxY) {
+      maxY = p[1] + pad;
+    }
+  };
+
+  if (eng.kind === "dimension_linear") {
+    const geom = computeLinearDimensionGeometry(
+      points[0],
+      points[points.length - 1],
+      eng.offset,
+      eng.extGap,
+      eng.extOvershoot,
+    );
+    includePt(points[0]);
+    includePt(points[points.length - 1]);
+    includePt(geom.dimStart);
+    includePt(geom.dimEnd);
+    includePt(geom.ext1[0]);
+    includePt(geom.ext1[1]);
+    includePt(geom.ext2[0]);
+    includePt(geom.ext2[1]);
+    includePt(geom.labelPos, 24);
+    return [minX, minY, maxX, maxY];
+  }
+
+  if (eng.kind === "dimension_angular" && points.length >= 3) {
+    const geom = computeAngularDimensionGeometry(
+      points[0],
+      points[1],
+      points[2],
+      eng.arcRadius,
+    );
+    const r = Math.max(12, eng.arcRadius);
+    includePt(geom.center, r + 16);
+    includePt(geom.ray1[1]);
+    includePt(geom.ray2[1]);
+    includePt(geom.labelPos, 24);
+    return [minX, minY, maxX, maxY];
+  }
+
+  if (eng.kind === "dimension_radial") {
+    const geom = computeRadialDimensionGeometry(
+      points[0],
+      points[points.length - 1],
+      eng.mode,
+    );
+    includePt(geom.lineStart);
+    includePt(geom.lineEnd);
+    includePt(geom.crossH[0]);
+    includePt(geom.crossH[1]);
+    includePt(geom.crossV[0]);
+    includePt(geom.crossV[1]);
+    includePt(geom.labelPos, 24);
+    return [minX, minY, maxX, maxY];
+  }
+
+  return null;
+};

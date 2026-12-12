@@ -20,6 +20,8 @@ import {
   pointsOnBezierCurves,
 } from "@excalidraw/math";
 
+import { computeDimensionExtraBounds } from "@excalidraw/engineering";
+
 import type {
   Curve,
   Degrees,
@@ -1313,6 +1315,23 @@ const getLinearElementRotatedBounds = (
     );
   const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
   let coords: Bounds = [res[0], res[1], res[2], res[3]];
+  const extraBounds = computeDimensionExtraBounds(element);
+  if (extraBounds) {
+    const corners: GlobalPoint[] = [
+      transformXY(pointFrom(extraBounds[0], extraBounds[1])),
+      transformXY(pointFrom(extraBounds[2], extraBounds[1])),
+      transformXY(pointFrom(extraBounds[2], extraBounds[3])),
+      transformXY(pointFrom(extraBounds[0], extraBounds[3])),
+    ];
+    for (const c of corners) {
+      coords = [
+        Math.min(coords[0], c[0]),
+        Math.min(coords[1], c[1]),
+        Math.max(coords[2], c[0]),
+        Math.max(coords[3], c[1]),
+      ];
+    }
+  }
   if (boundTextElement) {
     const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
       element,

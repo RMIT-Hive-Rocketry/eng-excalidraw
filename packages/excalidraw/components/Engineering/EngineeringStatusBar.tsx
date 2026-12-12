@@ -53,6 +53,27 @@ export const EngineeringStatusBar = () => {
       <span className="engineering-status-bar__divider" />
       <button
         type="button"
+        className="engineering-status-bar__chip"
+        title={t("engineering.scaleTitle")}
+        onClick={() =>
+          setAppState({
+            openSidebar: {
+              name: DEFAULT_SIDEBAR.name,
+              tab: ENGINEERING_SIDEBAR_TAB,
+            },
+          })
+        }
+        data-testid="engineering-status-scale-btn"
+      >
+        {appState.engineeringScale.pixelsPerUnit === 1
+          ? `1:1 ${appState.engineeringScale.unit}`
+          : `${appState.engineeringScale.pixelsPerUnit.toFixed(1)} px/${
+              appState.engineeringScale.unit
+            }`}
+      </button>
+      <span className="engineering-status-bar__divider" />
+      <button
+        type="button"
         className={clsx("engineering-status-bar__chip", {
           "is-active": appState.engineeringCadPresetActive,
         })}

@@ -361,6 +361,7 @@ import { AppBucketFill } from "./App.bucketFill";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor } from "./App.cursor";
 import { AppEllipseArc } from "./App.ellipseArc";
+import { AppEngineering, isEngineeringTool } from "./App.engineering";
 import { AppDrawShape } from "./App.drawshape";
 import { AppContextMenu } from "./App.contextMenu";
 import { AppDuplicate } from "./App.duplicate";
@@ -594,6 +595,7 @@ class App extends React.Component<AppProps, AppState> {
   public cursor: AppCursor = new AppCursor(this);
   public ellipseArc: AppEllipseArc = new AppEllipseArc(this);
   public arrowText: AppArrowText = new AppArrowText(this);
+  public engineering: AppEngineering = new AppEngineering(this);
   public pan: AppPan = new AppPan(this, {
     getPointerCount: () => gesture.pointers.size,
     isDraggingScrollBar: () => isDraggingScrollBar,
@@ -2592,6 +2594,7 @@ class App extends React.Component<AppProps, AppState> {
                               theme: this.state.theme,
                               isFontBlocked: this.fonts.isFontBlocked,
                               engineeringLayers: this.state.engineeringLayers,
+                              engineeringScale: this.state.engineeringScale,
                               ...this.getRenderOverrideConfig(),
                             }}
                           />
@@ -3902,6 +3905,7 @@ class App extends React.Component<AppProps, AppState> {
 
     this.renderer.destroy(this.canvas);
     this.scene.destroy();
+    this.engineering.cancelGesture();
     this.scene = new Scene();
     this.fonts.destroy();
     this.renderer = new Renderer(this.scene);
@@ -5769,6 +5773,8 @@ class App extends React.Component<AppProps, AppState> {
       this.actionManager.executeAction(actionFinalize);
     }
 
+    this.engineering.cancelGesture();
+
     const isToggleTool = TOGGLE_TOOLS.includes(tool.type);
     const toggle = opts.toggle === true && isToggleTool;
 
@@ -6914,6 +6920,10 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    if (this.engineering.hasPendingGesture()) {
+      this.engineering.handlePointerMove(scenePointerX, scenePointerY, event);
+    }
+
     const isPointerOverScrollBars = isOverScrollBars(
       currentScrollBars,
       event.clientX - this.state.offsetLeft,
@@ -7958,6 +7968,8 @@ class App extends React.Component<AppProps, AppState> {
       // mode this branch is unreachable:
       // `pan.start` swallows the pointer-down.
       this.bucketFill.handlePointerDown(scenePointer);
+    } else if (isEngineeringTool(this.state.activeTool.type)) {
+      this.engineering.handlePointerDown(event, pointerDownState);
     } else if (
       this.state.activeTool.type !== "eraser" &&
       this.state.activeTool.type !== "hand" &&
@@ -9042,6 +9054,16 @@ class App extends React.Component<AppProps, AppState> {
       }
       const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
 
+      if (
+        this.engineering.handlePointerMove(
+          pointerCoords.x,
+          pointerCoords.y,
+          event,
+        )
+      ) {
+        return;
+      }
+
       if (this.state.activeLockedId) {
         this.setState({
           activeLockedId: null,
@@ -9540,6 +9562,14 @@ class App extends React.Component<AppProps, AppState> {
         this.bucketFill.handlePointerUp();
       } else {
         this.bucketFill.cancel();
+      }
+      const handledEngineering = this.engineering.handlePointerUp(childEvent);
+      if (
+        handledEngineering &&
+        this.state.activeTool.type === "calibrate_scale" &&
+        this.isToolLocked()
+      ) {
+        this.setActiveTool({ type: "selection" });
       }
       const {
         newElement,
@@ -10328,6 +10358,7 @@ class App extends React.Component<AppProps, AppState> {
         // bucket fill stays active for back-to-back fills regardless of the
         // tool lock (paint-bucket UX)
         activeTool.type !== TOOL_TYPE.bucketfill &&
+        !this.engineering.hasPendingGesture() &&
         (activeTool.type !== "lasso" ||
           // if lasso is turned on but from selection => reset to selection
           (activeTool.type === "lasso" && activeTool.fromSelection))

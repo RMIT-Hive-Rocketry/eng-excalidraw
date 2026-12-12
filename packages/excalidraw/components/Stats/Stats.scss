@@ -77,4 +77,47 @@
       height: 100%;
     }
   }
+
+  &__engineering {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--default-border-color);
+  }
+
+  &__eng-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  &__eng-label {
+    font-size: 11px;
+    color: var(--text-primary-color);
+    opacity: 0.85;
+    white-space: nowrap;
+  }
+
+  &__eng-input,
+  &__eng-toggle {
+    width: 92px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 11px;
+    border-radius: var(--border-radius-sm);
+    border: 1px solid var(--default-border-color);
+    background: var(--input-bg-color);
+    color: var(--text-primary-color);
+    box-sizing: border-box;
+    text-align: right;
+  }
+
+  &__eng-toggle {
+    cursor: pointer;
+    text-align: center;
+    font-weight: 500;
+  }
 }

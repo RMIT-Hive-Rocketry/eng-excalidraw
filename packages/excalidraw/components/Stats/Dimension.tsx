@@ -11,6 +11,7 @@ import { isImageElement } from "@excalidraw/element";
 import { isFrameLikeElement } from "@excalidraw/element";
 import { getElementsInResizingFrame } from "@excalidraw/element";
 import { replaceAllElementsInFrame } from "@excalidraw/element";
+import { pxToWorld, worldToPx } from "@excalidraw/engineering";
 
 import type {
   ExcalidrawElement,
@@ -167,19 +168,24 @@ const handleDimensionChange: DragInputCallbackType<
 
     // User types in a value to stats then presses Enter
     if (nextValue !== undefined) {
+      const scale = originalAppState.engineeringScale;
+      const isCalibrated = scale.unit !== "px" || scale.pixelsPerUnit !== 1;
+      const pxNextValue = isCalibrated
+        ? worldToPx(nextValue, scale)
+        : nextValue;
       const nextWidth = Math.max(
         property === "width"
-          ? nextValue
+          ? pxNextValue
           : keepAspectRatio
-          ? nextValue * aspectRatio
+          ? pxNextValue * aspectRatio
           : origElement.width,
         MIN_WIDTH_OR_HEIGHT,
       );
       const nextHeight = Math.max(
         property === "height"
-          ? nextValue
+          ? pxNextValue
           : keepAspectRatio
-          ? nextValue / aspectRatio
+          ? pxNextValue / aspectRatio
           : origElement.height,
         MIN_WIDTH_OR_HEIGHT,
       );
@@ -323,14 +329,19 @@ const DimensionDragInput = ({
   scene,
   appState,
 }: DimensionDragInputProps) => {
-  let value = round(property === "width" ? element.width : element.height, 2);
-
-  if (
+  const isCropping = Boolean(
     appState.croppingElementId &&
-    appState.croppingElementId === element.id &&
-    isImageElement(element) &&
-    element.crop
-  ) {
+      appState.croppingElementId === element.id &&
+      isImageElement(element) &&
+      element.crop,
+  );
+  const scale = appState.engineeringScale;
+  const isCalibrated =
+    !isCropping && (scale.unit !== "px" || scale.pixelsPerUnit !== 1);
+  const rawPx = property === "width" ? element.width : element.height;
+  let value = round(isCalibrated ? pxToWorld(rawPx, scale) : rawPx, 2);
+
+  if (isCropping && isImageElement(element) && element.crop) {
     const { width: uncroppedWidth, height: uncroppedHeight } =
       getUncroppedWidthAndHeight(element);
     if (property === "width") {
@@ -349,6 +360,7 @@ const DimensionDragInput = ({
       elements={[element]}
       dragInputCallback={handleDimensionChange}
       value={value}
+      unit={isCalibrated ? scale.unit : undefined}
       editable={isPropertyEditable(element, property)}
       scene={scene}
       appState={appState}

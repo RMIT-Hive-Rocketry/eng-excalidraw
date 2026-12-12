@@ -985,6 +985,7 @@ const exportToCanvas = async ({
       pendingFlowchartNodes: null,
       theme,
       engineeringLayers: appState.engineeringLayers,
+      engineeringScale: appState.engineeringScale,
     },
   });
 
@@ -1244,6 +1245,7 @@ const exportToSvg = async ({
       reuseImages: config?.reuseImages ?? true,
       theme,
       engineeringLayers: appState.engineeringLayers,
+      engineeringScale: appState.engineeringScale,
     },
   );
 

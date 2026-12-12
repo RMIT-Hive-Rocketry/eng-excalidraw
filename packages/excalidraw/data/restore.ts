@@ -7,6 +7,7 @@ import {
 
 import {
   DEFAULT_LAYER_ID,
+  sanitizeDrawingScale,
   sanitizeEngineeringLayers,
 } from "@excalidraw/engineering";
 
@@ -251,6 +252,10 @@ export const AllowedExcalidrawActiveTools: Record<
   autoshape: false,
   magicframe: false,
   bucketfill: true,
+  calibrate_scale: false,
+  dimension_linear: true,
+  dimension_angular: true,
+  dimension_radial: true,
 };
 
 export type RestoredDataState = {
@@ -1454,6 +1459,7 @@ export const restoreAppState = (
         ? nextAppState.activeEngineeringLayerId
         : DEFAULT_LAYER_ID;
     })(),
+    engineeringScale: sanitizeDrawingScale(nextAppState.engineeringScale),
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

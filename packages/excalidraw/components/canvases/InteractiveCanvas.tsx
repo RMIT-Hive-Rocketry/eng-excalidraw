@@ -141,6 +141,12 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
   }, [app, animationKey]);
 
   useEffect(() => {
+    return app.engineering.subscribe(() => {
+      startRenderLoop(animationKey, rendererParams, app.ownerWindow);
+    });
+  }, [app, animationKey]);
+
+  useEffect(() => {
     if (!isComponentMounted.current) {
       isComponentMounted.current = true;
       return;
@@ -265,6 +271,7 @@ const getRelevantAppStateProps = (
   shouldCacheIgnoreZoom: appState.shouldCacheIgnoreZoom,
   exportScale: appState.exportScale,
   currentItemArrowType: appState.currentItemArrowType,
+  engineeringScale: appState.engineeringScale,
 });
 
 const areEqual = (

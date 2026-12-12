@@ -1,0 +1,368 @@
+import { pointFrom, type LocalPoint } from "@excalidraw/math";
+import { round } from "@excalidraw/math";
+import { CaptureUpdateAction } from "@excalidraw/history";
+import {
+  getEngineeringData,
+  pxToWorld,
+  worldToPx,
+  type EngineeringElementData,
+} from "@excalidraw/engineering";
+import { useEffect, useState } from "react";
+
+import { isArrowElement, type Scene } from "@excalidraw/element";
+
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+
+import { t } from "../../i18n";
+
+import type { AppClassProperties, AppState } from "../../types";
+
+interface EngineeringPropsProps {
+  element: NonDeletedExcalidrawElement;
+  scene: Scene;
+  appState: AppState;
+  app: AppClassProperties;
+}
+
+const EngineeringProps = ({
+  element,
+  scene,
+  appState,
+  app,
+}: EngineeringPropsProps) => {
+  const eng = getEngineeringData(element);
+  const scale = appState.engineeringScale;
+
+  const isLinear = element.type === "line" || element.type === "arrow";
+  const points = isLinear ? element.points : null;
+  const p0 = points?.[0];
+  const pLast = points && points.length >= 2 ? points[points.length - 1] : null;
+  const dx = p0 && pLast ? pLast[0] - p0[0] : 0;
+  const dy = p0 && pLast ? pLast[1] - p0[1] : 0;
+  const lengthPx = Math.hypot(dx, dy);
+  const displayLength = round(pxToWorld(lengthPx, scale), scale.precision);
+  const bearingDeg = round(
+    ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360,
+    1,
+  );
+
+  const [lengthInput, setLengthInput] = useState(String(displayLength));
+  const [bearingInput, setBearingInput] = useState(String(bearingDeg));
+  const [toleranceInput, setToleranceInput] = useState(
+    eng && "tolerance" in eng ? eng.tolerance ?? "" : "",
+  );
+  const [overrideInput, setOverrideInput] = useState(
+    eng && "overrideText" in eng ? eng.overrideText ?? "" : "",
+  );
+  const [offsetInput, setOffsetInput] = useState(
+    eng?.kind === "dimension_linear" ? String(round(eng.offset, 1)) : "",
+  );
+  const [arcRadiusInput, setArcRadiusInput] = useState(
+    eng?.kind === "dimension_angular" || eng?.kind === "revision_cloud"
+      ? String(round(eng.arcRadius, 1))
+      : "",
+  );
+
+  useEffect(() => {
+    setLengthInput(String(displayLength));
+    setBearingInput(String(bearingDeg));
+  }, [displayLength, bearingDeg]);
+
+  useEffect(() => {
+    setToleranceInput(eng && "tolerance" in eng ? eng.tolerance ?? "" : "");
+    setOverrideInput(
+      eng && "overrideText" in eng ? eng.overrideText ?? "" : "",
+    );
+    setOffsetInput(
+      eng?.kind === "dimension_linear" ? String(round(eng.offset, 1)) : "",
+    );
+    setArcRadiusInput(
+      eng?.kind === "dimension_angular" || eng?.kind === "revision_cloud"
+        ? String(round(eng.arcRadius, 1))
+        : "",
+    );
+  }, [element.id, eng]);
+
+  const updateEngineeringData = (nextEng: EngineeringElementData) => {
+    scene.mutateElement(element, {
+      customData: {
+        ...element.customData,
+        engineering: nextEng,
+      },
+    });
+    app.syncActionResult({
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  const commitLength = () => {
+    if (!isLinear || !points || !p0 || lengthPx <= 1e-4) {
+      return;
+    }
+    const parsed = Number(lengthInput.trim());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setLengthInput(String(displayLength));
+      return;
+    }
+    const targetPx = worldToPx(parsed, scale);
+    const factor = targetPx / lengthPx;
+    if (!Number.isFinite(factor) || Math.abs(factor - 1) < 1e-5) {
+      return;
+    }
+    const nextPoints = points.map((pt, idx) =>
+      idx === 0
+        ? pt
+        : pointFrom<LocalPoint>(
+            p0[0] + (pt[0] - p0[0]) * factor,
+            p0[1] + (pt[1] - p0[1]) * factor,
+          ),
+    );
+    scene.mutateElement(element, { points: nextPoints });
+    app.syncActionResult({
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  const commitBearing = () => {
+    if (!isLinear || !points || !p0 || !pLast || lengthPx <= 1e-4) {
+      return;
+    }
+    const parsedDeg = Number(bearingInput.trim());
+    if (!Number.isFinite(parsedDeg)) {
+      setBearingInput(String(bearingDeg));
+      return;
+    }
+    const currentRad = Math.atan2(dy, dx);
+    const targetRad = (parsedDeg * Math.PI) / 180;
+    const delta = targetRad - currentRad;
+    if (Math.abs(delta) < 1e-5) {
+      return;
+    }
+    const cos = Math.cos(delta);
+    const sin = Math.sin(delta);
+    const nextPoints = points.map((pt, idx) => {
+      if (idx === 0) {
+        return pt;
+      }
+      const rx = pt[0] - p0[0];
+      const ry = pt[1] - p0[1];
+      return pointFrom<LocalPoint>(
+        p0[0] + rx * cos - ry * sin,
+        p0[1] + rx * sin + ry * cos,
+      );
+    });
+    scene.mutateElement(element, { points: nextPoints });
+    app.syncActionResult({
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
+
+  if (!isLinear && !eng) {
+    return null;
+  }
+
+  return (
+    <div className="exc-stats__engineering">
+      {isLinear && pLast && (
+        <>
+          <div className="exc-stats__eng-row">
+            <label className="exc-stats__eng-label">
+              {t("engineering.lengthLabel")} ({scale.unit})
+            </label>
+            <input
+              className="exc-stats__eng-input"
+              aria-label={t("engineering.lengthLabel")}
+              value={lengthInput}
+              onChange={(e) => setLengthInput(e.target.value)}
+              onBlur={commitLength}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  commitLength();
+                  app.focusContainer();
+                }
+              }}
+            />
+          </div>
+          <div className="exc-stats__eng-row">
+            <label className="exc-stats__eng-label">
+              {t("engineering.bearingLabel")} (°)
+            </label>
+            <input
+              className="exc-stats__eng-input"
+              aria-label={t("engineering.bearingLabel")}
+              value={bearingInput}
+              onChange={(e) => setBearingInput(e.target.value)}
+              onBlur={commitBearing}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  commitBearing();
+                  app.focusContainer();
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
+
+      {eng &&
+        (eng.kind === "dimension_linear" ||
+          eng.kind === "dimension_angular" ||
+          eng.kind === "dimension_radial") && (
+          <>
+            <div className="exc-stats__eng-row">
+              <label className="exc-stats__eng-label">
+                {t("engineering.toleranceLabel")}
+              </label>
+              <input
+                className="exc-stats__eng-input"
+                aria-label={t("engineering.toleranceLabel")}
+                placeholder="±0.05"
+                value={toleranceInput}
+                onChange={(e) => setToleranceInput(e.target.value)}
+                onBlur={() =>
+                  updateEngineeringData({
+                    ...eng,
+                    tolerance: toleranceInput,
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    updateEngineeringData({
+                      ...eng,
+                      tolerance: toleranceInput,
+                    });
+                    app.focusContainer();
+                  }
+                }}
+              />
+            </div>
+
+            <div className="exc-stats__eng-row">
+              <label className="exc-stats__eng-label">
+                {t("engineering.labelOverride")}
+              </label>
+              <input
+                className="exc-stats__eng-input"
+                aria-label={t("engineering.labelOverride")}
+                placeholder="Auto"
+                value={overrideInput}
+                onChange={(e) => setOverrideInput(e.target.value)}
+                onBlur={() =>
+                  updateEngineeringData({
+                    ...eng,
+                    overrideText: overrideInput,
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    updateEngineeringData({
+                      ...eng,
+                      overrideText: overrideInput,
+                    });
+                    app.focusContainer();
+                  }
+                }}
+              />
+            </div>
+
+            {eng.kind === "dimension_linear" && (
+              <div className="exc-stats__eng-row">
+                <label className="exc-stats__eng-label">
+                  {t("engineering.dimOffsetLabel")}
+                </label>
+                <input
+                  className="exc-stats__eng-input"
+                  aria-label={t("engineering.dimOffsetLabel")}
+                  value={offsetInput}
+                  onChange={(e) => setOffsetInput(e.target.value)}
+                  onBlur={() => {
+                    const v = Number(offsetInput.trim());
+                    if (Number.isFinite(v)) {
+                      updateEngineeringData({ ...eng, offset: v });
+                    } else {
+                      setOffsetInput(String(round(eng.offset, 1)));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const v = Number(offsetInput.trim());
+                      if (Number.isFinite(v)) {
+                        updateEngineeringData({ ...eng, offset: v });
+                      }
+                      app.focusContainer();
+                    }
+                  }}
+                />
+              </div>
+            )}
+
+            {eng.kind === "dimension_angular" && (
+              <div className="exc-stats__eng-row">
+                <label className="exc-stats__eng-label">
+                  {t("engineering.arcRadiusLabel")}
+                </label>
+                <input
+                  className="exc-stats__eng-input"
+                  aria-label={t("engineering.arcRadiusLabel")}
+                  value={arcRadiusInput}
+                  onChange={(e) => setArcRadiusInput(e.target.value)}
+                  onBlur={() => {
+                    const v = Number(arcRadiusInput.trim());
+                    if (Number.isFinite(v) && v >= 10) {
+                      updateEngineeringData({ ...eng, arcRadius: v });
+                    } else {
+                      setArcRadiusInput(String(round(eng.arcRadius, 1)));
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const v = Number(arcRadiusInput.trim());
+                      if (Number.isFinite(v) && v >= 10) {
+                        updateEngineeringData({ ...eng, arcRadius: v });
+                      }
+                      app.focusContainer();
+                    }
+                  }}
+                />
+              </div>
+            )}
+
+            {eng.kind === "dimension_radial" && (
+              <div className="exc-stats__eng-row">
+                <label className="exc-stats__eng-label">
+                  {t("engineering.radialModeLabel")}
+                </label>
+                <button
+                  type="button"
+                  className="exc-stats__eng-toggle"
+                  onClick={() => {
+                    const nextMode =
+                      eng.mode === "radius" ? "diameter" : "radius";
+                    if (isArrowElement(element)) {
+                      scene.mutateElement(element, {
+                        startArrowhead:
+                          nextMode === "diameter" ? "arrow" : null,
+                        customData: {
+                          ...element.customData,
+                          engineering: { ...eng, mode: nextMode },
+                        },
+                      });
+                      app.syncActionResult({
+                        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+                      });
+                    } else {
+                      updateEngineeringData({ ...eng, mode: nextMode });
+                    }
+                  }}
+                >
+                  {eng.mode === "diameter" ? "Ø Diameter" : "R Radius"}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+    </div>
+  );
+};
+
+export default EngineeringProps;

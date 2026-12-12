@@ -1,11 +1,12 @@
 import clsx from "clsx";
 import { useState } from "react";
 
-import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 import {
   DEFAULT_LAYER_ID,
+  ENGINEERING_UNITS,
   type EngineeringGridMode,
   type EngineeringLayer,
+  type EngineeringUnit,
 } from "@excalidraw/engineering";
 
 import {
@@ -17,6 +18,7 @@ import {
 import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import {
+  useApp,
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
@@ -40,6 +42,7 @@ const LAYER_COLORS = [
 ];
 
 export const EngineeringSidebar = () => {
+  const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
   const actionManager = useExcalidrawActionManager();
@@ -306,22 +309,94 @@ export const EngineeringSidebar = () => {
       <div className="engineering-sidebar__section">
         <div className="engineering-sidebar__section-header">
           <span>{t("engineering.scaleTitle")}</span>
+          <button
+            type="button"
+            className="engineering-sidebar__pill-btn"
+            onClick={() => app.setActiveTool({ type: "calibrate_scale" })}
+            data-testid="engineering-calibrate-scale-btn"
+          >
+            {t("engineering.calibrateFromCanvas")}
+          </button>
         </div>
-        <button
-          type="button"
-          className="engineering-sidebar__pill-btn"
-          onClick={() =>
-            setAppState({
-              openSidebar: {
-                name: DEFAULT_SIDEBAR.name,
-                tab: ENGINEERING_SIDEBAR_TAB,
-              },
-            })
-          }
-          disabled
-        >
-          {t("engineering.scaleDefaultReadout")}
-        </button>
+
+        <div className="engineering-sidebar__scale-grid">
+          <label>
+            <span>{t("engineering.unitLabel")}</span>
+            <select
+              value={appState.engineeringScale.unit}
+              onChange={(e) =>
+                setAppState((prev) => ({
+                  engineeringScale: {
+                    ...prev.engineeringScale,
+                    unit: e.target.value as EngineeringUnit,
+                  },
+                }))
+              }
+            >
+              {ENGINEERING_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t("engineering.pixelsPerUnit")}</span>
+            <input
+              type="number"
+              min="0.0001"
+              step="any"
+              value={appState.engineeringScale.pixelsPerUnit}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v) && v > 0) {
+                  setAppState((prev) => ({
+                    engineeringScale: {
+                      ...prev.engineeringScale,
+                      pixelsPerUnit: v,
+                    },
+                  }));
+                }
+              }}
+            />
+          </label>
+          <label>
+            <span>{t("engineering.precision")}</span>
+            <select
+              value={appState.engineeringScale.precision}
+              onChange={(e) =>
+                setAppState((prev) => ({
+                  engineeringScale: {
+                    ...prev.engineeringScale,
+                    precision: Number(e.target.value),
+                  },
+                }))
+              }
+            >
+              {[0, 1, 2, 3, 4].map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="engineering-modal-form__checkbox">
+          <input
+            type="checkbox"
+            checked={appState.engineeringScale.showScaleBar}
+            onChange={(e) =>
+              setAppState((prev) => ({
+                engineeringScale: {
+                  ...prev.engineeringScale,
+                  showScaleBar: e.target.checked,
+                },
+              }))
+            }
+          />
+          <span>{t("engineering.showScaleBar")}</span>
+        </label>
       </div>
     </div>
   );

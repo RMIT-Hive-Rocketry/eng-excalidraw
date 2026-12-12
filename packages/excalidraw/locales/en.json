@@ -837,6 +837,22 @@
     "addLayer": "Add",
     "scaleTitle": "Scale & Units",
     "scaleDefaultReadout": "1:1 px (Calibrate in Milestone 3)",
-    "openEngineeringPanel": "Open Engineering Layers & Drafting Panel"
+    "calibrateFromCanvas": "Calibrate",
+    "calibrateScaleTitle": "Calibrate Drawing Scale",
+    "measuredSpan": "Measured span",
+    "knownLength": "Known length",
+    "unitLabel": "Unit",
+    "pixelsPerUnit": "px / unit",
+    "precision": "Decimals",
+    "showScaleBar": "Show scale bar on canvas",
+    "applyCalibration": "Apply Scale",
+    "openEngineeringPanel": "Open Engineering Layers & Drafting Panel",
+    "lengthLabel": "Length",
+    "bearingLabel": "Bearing",
+    "toleranceLabel": "Tolerance",
+    "labelOverride": "Override",
+    "dimOffsetLabel": "Offset",
+    "arcRadiusLabel": "Arc Radius",
+    "radialModeLabel": "Mode"
   }
 }

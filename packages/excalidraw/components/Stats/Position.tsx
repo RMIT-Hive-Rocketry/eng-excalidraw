@@ -5,6 +5,7 @@ import {
   getUncroppedWidthAndHeight,
 } from "@excalidraw/element";
 import { isImageElement } from "@excalidraw/element";
+import { pxToWorld, worldToPx } from "@excalidraw/engineering";
 
 import type {
   ElementsMap,
@@ -128,8 +129,11 @@ const handlePositionChange: DragInputCallbackType<"x" | "y"> = ({
   }
 
   if (nextValue !== undefined) {
-    const newTopLeftX = property === "x" ? nextValue : topLeftX;
-    const newTopLeftY = property === "y" ? nextValue : topLeftY;
+    const scale = originalAppState.engineeringScale;
+    const isCalibrated = scale.unit !== "px" || scale.pixelsPerUnit !== 1;
+    const pxNextValue = isCalibrated ? worldToPx(nextValue, scale) : nextValue;
+    const newTopLeftX = property === "x" ? pxNextValue : topLeftX;
+    const newTopLeftY = property === "y" ? pxNextValue : topLeftY;
     moveElement(
       newTopLeftX,
       newTopLeftY,
@@ -182,13 +186,24 @@ const Position = ({ property, element, scene, appState }: PositionProps) => {
     pointFrom(element.x + element.width / 2, element.y + element.height / 2),
     element.angle,
   );
-  let value = round(property === "x" ? topLeftX : topLeftY, 2);
-
-  if (
+  const isCropping =
     appState.croppingElementId === element.id &&
     isImageElement(element) &&
-    element.crop
-  ) {
+    Boolean(element.crop);
+  const scale = appState.engineeringScale;
+  const isCalibrated =
+    !isCropping && (scale.unit !== "px" || scale.pixelsPerUnit !== 1);
+
+  let value = round(
+    isCalibrated
+      ? pxToWorld(property === "x" ? topLeftX : topLeftY, scale)
+      : property === "x"
+      ? topLeftX
+      : topLeftY,
+    2,
+  );
+
+  if (isCropping && isImageElement(element) && element.crop) {
     const flipAdjustedPosition = getFlipAdjustedCropPosition(element);
 
     if (flipAdjustedPosition) {
@@ -206,6 +221,7 @@ const Position = ({ property, element, scene, appState }: PositionProps) => {
       dragInputCallback={handlePositionChange}
       scene={scene}
       value={value}
+      unit={isCalibrated ? scale.unit : undefined}
       property={property}
       appState={appState}
     />

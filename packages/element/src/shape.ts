@@ -24,6 +24,13 @@ import {
 
 import { RoughGenerator } from "@excalidraw/sloppy";
 
+import {
+  computeAngularDimensionGeometry,
+  computeLinearDimensionGeometry,
+  computeRadialDimensionGeometry,
+  getEngineeringData,
+} from "@excalidraw/engineering";
+
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
@@ -1091,7 +1098,127 @@ const _generateElementShape = (
         ? element.points
         : [pointFrom<LocalPoint>(0, 0)];
 
-      if (isElbowArrow(element)) {
+      const eng = getEngineeringData(element);
+      const extraDrawables: Drawable[] = [];
+
+      if (eng?.kind === "dimension_linear" && points.length >= 2) {
+        const geom = computeLinearDimensionGeometry(
+          points[0],
+          points[points.length - 1],
+          eng.offset,
+          eng.extGap,
+          eng.extOvershoot,
+        );
+        shape = [
+          generator.line(
+            geom.dimStart[0],
+            geom.dimStart[1],
+            geom.dimEnd[0],
+            geom.dimEnd[1],
+            options,
+          ),
+        ];
+        const witnessOptions: Options = {
+          ...options,
+          roughness: Math.min(0.5, options.roughness || 0),
+          disableMultiStroke: true,
+        };
+        delete witnessOptions.strokeLineDash;
+        extraDrawables.push(
+          generator.line(
+            geom.ext1[0][0],
+            geom.ext1[0][1],
+            geom.ext1[1][0],
+            geom.ext1[1][1],
+            witnessOptions,
+          ),
+          generator.line(
+            geom.ext2[0][0],
+            geom.ext2[0][1],
+            geom.ext2[1][0],
+            geom.ext2[1][1],
+            witnessOptions,
+          ),
+        );
+      } else if (eng?.kind === "dimension_angular" && points.length >= 3) {
+        const geom = computeAngularDimensionGeometry(
+          points[0],
+          points[1],
+          points[2],
+          eng.arcRadius,
+        );
+        const r = Math.max(12, eng.arcRadius);
+        shape = [
+          generator.ellipseArc(
+            geom.center[0],
+            geom.center[1],
+            r * 2,
+            r * 2,
+            geom.startAngle,
+            geom.sweepAngle,
+            options,
+          ),
+        ];
+        const witnessOptions: Options = {
+          ...options,
+          roughness: Math.min(0.5, options.roughness || 0),
+          disableMultiStroke: true,
+        };
+        delete witnessOptions.strokeLineDash;
+        extraDrawables.push(
+          generator.line(
+            geom.ray1[0][0],
+            geom.ray1[0][1],
+            geom.ray1[1][0],
+            geom.ray1[1][1],
+            witnessOptions,
+          ),
+          generator.line(
+            geom.ray2[0][0],
+            geom.ray2[0][1],
+            geom.ray2[1][0],
+            geom.ray2[1][1],
+            witnessOptions,
+          ),
+        );
+      } else if (eng?.kind === "dimension_radial" && points.length >= 2) {
+        const geom = computeRadialDimensionGeometry(
+          points[0],
+          points[points.length - 1],
+          eng.mode,
+        );
+        shape = [
+          generator.line(
+            geom.lineStart[0],
+            geom.lineStart[1],
+            geom.lineEnd[0],
+            geom.lineEnd[1],
+            options,
+          ),
+        ];
+        const crossOptions: Options = {
+          ...options,
+          roughness: 0,
+          disableMultiStroke: true,
+        };
+        delete crossOptions.strokeLineDash;
+        extraDrawables.push(
+          generator.line(
+            geom.crossH[0][0],
+            geom.crossH[0][1],
+            geom.crossH[1][0],
+            geom.crossH[1][1],
+            crossOptions,
+          ),
+          generator.line(
+            geom.crossV[0][0],
+            geom.crossV[0][1],
+            geom.crossV[1][0],
+            geom.crossV[1][1],
+            crossOptions,
+          ),
+        );
+      } else if (isElbowArrow(element)) {
         // NOTE (mtolmacs): Temporary fix for extremely big arrow shapes
         if (
           !points.every(
@@ -1163,6 +1290,9 @@ const _generateElementShape = (
           );
           shape.push(...shapes);
         }
+      }
+      if (extraDrawables.length > 0) {
+        shape.push(...extraDrawables);
       }
       return shape;
     }

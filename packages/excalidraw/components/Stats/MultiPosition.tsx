@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { isTextElement } from "@excalidraw/element";
 
 import { getCommonBounds } from "@excalidraw/element";
+import { pxToWorld, worldToPx } from "@excalidraw/engineering";
+import { round } from "@excalidraw/math";
 
 import type {
   ElementsMap,
@@ -142,6 +144,9 @@ const handlePositionChange: DragInputCallbackType<
   const elementsMap = scene.getNonDeletedElementsMap();
 
   if (nextValue !== undefined) {
+    const scale = originalAppState.engineeringScale;
+    const isCalibrated = scale.unit !== "px" || scale.pixelsPerUnit !== 1;
+    const pxNextValue = isCalibrated ? worldToPx(nextValue, scale) : nextValue;
     for (const atomicUnit of getAtomicUnits(
       originalElements,
       originalAppState,
@@ -156,8 +161,8 @@ const handlePositionChange: DragInputCallbackType<
         const [x1, y1, ,] = getCommonBounds(
           elementsInUnit.map((el) => el.latest!),
         );
-        const newTopLeftX = property === "x" ? nextValue : x1;
-        const newTopLeftY = property === "y" ? nextValue : y1;
+        const newTopLeftX = property === "x" ? pxNextValue : x1;
+        const newTopLeftY = property === "y" ? pxNextValue : y1;
 
         moveGroupTo(
           newTopLeftX,
@@ -186,8 +191,8 @@ const handlePositionChange: DragInputCallbackType<
             origElement.angle,
           );
 
-          const newTopLeftX = property === "x" ? nextValue : topLeftX;
-          const newTopLeftY = property === "y" ? nextValue : topLeftY;
+          const newTopLeftX = property === "x" ? pxNextValue : topLeftX;
+          const newTopLeftY = property === "y" ? pxNextValue : topLeftY;
           moveElement(
             newTopLeftX,
             newTopLeftY,
@@ -235,6 +240,9 @@ const MultiPosition = ({
   scene,
   appState,
 }: MultiPositionProps) => {
+  const scale = appState.engineeringScale;
+  const isCalibrated = scale.unit !== "px" || scale.pixelsPerUnit !== 1;
+
   const positions = useMemo(
     () =>
       atomicUnits.map((atomicUnit) => {
@@ -245,7 +253,10 @@ const MultiPosition = ({
         // we're dealing with a group
         if (elementsInUnit.length > 1) {
           const [x1, y1] = getCommonBounds(elementsInUnit);
-          return Math.round((property === "x" ? x1 : y1) * 100) / 100;
+          const raw = property === "x" ? x1 : y1;
+          return isCalibrated
+            ? round(pxToWorld(raw, scale), 2)
+            : Math.round(raw * 100) / 100;
         }
 
         const [el] = elementsInUnit;
@@ -257,9 +268,12 @@ const MultiPosition = ({
           el.angle,
         );
 
-        return Math.round((property === "x" ? topLeftX : topLeftY) * 100) / 100;
+        const raw = property === "x" ? topLeftX : topLeftY;
+        return isCalibrated
+          ? round(pxToWorld(raw, scale), 2)
+          : Math.round(raw * 100) / 100;
       }),
-    [atomicUnits, elementsMap, property],
+    [atomicUnits, elementsMap, property, isCalibrated, scale],
   );
 
   const value = new Set(positions).size === 1 ? positions[0] : "Mixed";
@@ -270,6 +284,7 @@ const MultiPosition = ({
       elements={elements}
       dragInputCallback={handlePositionChange}
       value={value}
+      unit={isCalibrated ? scale.unit : undefined}
       property={property}
       scene={scene}
       appState={appState}

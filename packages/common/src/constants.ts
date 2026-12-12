@@ -698,6 +698,10 @@ export const TOOL_TYPE = {
   laser: "laser",
   autoshape: "autoshape",
   bucketfill: "bucketfill",
+  calibrate_scale: "calibrate_scale",
+  dimension_linear: "dimension_linear",
+  dimension_angular: "dimension_angular",
+  dimension_radial: "dimension_radial",
 } as const;
 
 export const EDITOR_LS_KEYS = {

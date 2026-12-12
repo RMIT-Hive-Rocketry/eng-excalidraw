@@ -215,6 +215,10 @@ export const actionFinalize = register<FormData>({
 
     focusContainer();
 
+    if (app.engineering.hasPendingGesture()) {
+      app.engineering.cancelGesture();
+    }
+
     // clean up pending gesture even if active tool is already not drawShape
     const hadPendingSketch = app.drawShape.hasPendingGesture();
     if (hadPendingSketch || isDrawShapeTool) {

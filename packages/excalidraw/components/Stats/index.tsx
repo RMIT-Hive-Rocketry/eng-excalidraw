@@ -34,6 +34,7 @@ import MultiDimension from "./MultiDimension";
 import MultiFontSize from "./MultiFontSize";
 import MultiPosition from "./MultiPosition";
 import Position from "./Position";
+import EngineeringProps from "./EngineeringProps";
 import { getAtomicUnits } from "./utils";
 
 import "./Stats.scss";
@@ -376,6 +377,12 @@ export const StatsInner = memo(
                           appState={appState}
                         />
                       </StatsRow>
+                      <EngineeringProps
+                        element={singleElement}
+                        scene={scene}
+                        appState={appState}
+                        app={app}
+                      />
                     </>
                   )}
 
@@ -464,7 +471,8 @@ export const StatsInner = memo(
       prev.appState.stats.panels === next.appState.stats.panels &&
       prev.gridModeEnabled === next.gridModeEnabled &&
       prev.appState.gridStep === next.appState.gridStep &&
-      prev.appState.croppingElementId === next.appState.croppingElementId
+      prev.appState.croppingElementId === next.appState.croppingElementId &&
+      prev.appState.engineeringScale === next.appState.engineeringScale
     );
   },
 );

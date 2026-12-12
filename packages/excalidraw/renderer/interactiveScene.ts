@@ -11,6 +11,7 @@ import {
 } from "@excalidraw/math";
 
 import {
+  applyDarkModeFilter,
   arrayToMap,
   BIND_MODE_TIMEOUT,
   DEFAULT_TRANSFORM_HANDLE_SPACING,
@@ -19,8 +20,8 @@ import {
   invariant,
   shouldRotateWithDiscreteAngle,
   THEME,
-  applyDarkModeFilter,
 } from "@excalidraw/common";
+import { computeScaleBarSpec } from "@excalidraw/engineering";
 
 import {
   deconstructDiamondElement,
@@ -2158,7 +2159,116 @@ const _renderInteractiveScene = ({
 
   renderSnaps(context, appState);
 
+  const engOverlay = app.engineering?.getLiveOverlay();
+  if (engOverlay) {
+    context.save();
+    const strokeColor = appState.theme === THEME.DARK ? "#60a5fa" : "#2563eb";
+    const bgColor =
+      appState.theme === THEME.DARK
+        ? "rgba(24, 24, 27, 0.9)"
+        : "rgba(255, 255, 255, 0.92)";
+    context.strokeStyle = strokeColor;
+    context.lineWidth = 1.5 / appState.zoom.value;
+    context.setLineDash([6 / appState.zoom.value, 4 / appState.zoom.value]);
+
+    if (engOverlay.kind === "line") {
+      context.beginPath();
+      context.moveTo(
+        engOverlay.start[0] + appState.scrollX,
+        engOverlay.start[1] + appState.scrollY,
+      );
+      context.lineTo(
+        engOverlay.end[0] + appState.scrollX,
+        engOverlay.end[1] + appState.scrollY,
+      );
+      context.stroke();
+
+      const midX =
+        (engOverlay.start[0] + engOverlay.end[0]) / 2 + appState.scrollX;
+      const midY =
+        (engOverlay.start[1] + engOverlay.end[1]) / 2 + appState.scrollY;
+      context.setLineDash([]);
+      context.font = `${12 / appState.zoom.value}px monospace`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const pillW = (engOverlay.label.length * 7.5 + 12) / appState.zoom.value;
+      const pillH = 20 / appState.zoom.value;
+      context.fillStyle = bgColor;
+      context.fillRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH);
+      context.fillStyle = strokeColor;
+      context.fillText(engOverlay.label, midX, midY);
+    } else if (engOverlay.kind === "angular") {
+      context.beginPath();
+      context.moveTo(
+        engOverlay.vertex[0] + appState.scrollX,
+        engOverlay.vertex[1] + appState.scrollY,
+      );
+      context.lineTo(
+        engOverlay.rayA[0] + appState.scrollX,
+        engOverlay.rayA[1] + appState.scrollY,
+      );
+      if (engOverlay.rayB) {
+        context.moveTo(
+          engOverlay.vertex[0] + appState.scrollX,
+          engOverlay.vertex[1] + appState.scrollY,
+        );
+        context.lineTo(
+          engOverlay.rayB[0] + appState.scrollX,
+          engOverlay.rayB[1] + appState.scrollY,
+        );
+      }
+      context.stroke();
+      context.setLineDash([]);
+      context.font = `${12 / appState.zoom.value}px monospace`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const labelX = engOverlay.vertex[0] + appState.scrollX;
+      const labelY =
+        engOverlay.vertex[1] + appState.scrollY - 22 / appState.zoom.value;
+      const pillW = (engOverlay.label.length * 7.5 + 12) / appState.zoom.value;
+      const pillH = 20 / appState.zoom.value;
+      context.fillStyle = bgColor;
+      context.fillRect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH);
+      context.fillStyle = strokeColor;
+      context.fillText(engOverlay.label, labelX, labelY);
+    }
+    context.restore();
+  }
+
   context.restore();
+
+  // Floating zoom-adaptive Scale Bar (bottom-left above footer)
+  if (appState.engineeringScale?.showScaleBar) {
+    const spec = computeScaleBarSpec(
+      appState.zoom.value,
+      appState.engineeringScale,
+    );
+    const barX = 18;
+    const barY = Math.max(40, normalizedHeight - 74);
+    const fgColor = appState.theme === THEME.DARK ? "#e4e4e7" : "#1e293b";
+    const bgColor =
+      appState.theme === THEME.DARK
+        ? "rgba(24, 24, 27, 0.85)"
+        : "rgba(255, 255, 255, 0.88)";
+
+    context.save();
+    context.fillStyle = bgColor;
+    context.fillRect(barX - 8, barY - 22, spec.barScreenPx + 16, 32);
+    context.strokeStyle = fgColor;
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(barX, barY - 5);
+    context.lineTo(barX, barY);
+    context.lineTo(barX + spec.barScreenPx, barY);
+    context.lineTo(barX + spec.barScreenPx, barY - 5);
+    context.stroke();
+    context.fillStyle = fgColor;
+    context.font = "600 11px monospace";
+    context.textAlign = "left";
+    context.textBaseline = "bottom";
+    context.fillText(spec.label, barX, barY - 5);
+    context.restore();
+  }
 
   const remoteCursorsMoving = renderRemoteCursors({
     context,

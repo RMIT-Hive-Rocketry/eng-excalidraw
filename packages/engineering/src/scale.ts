@@ -1,0 +1,185 @@
+import { clamp } from "@excalidraw/math";
+
+import type { DrawingScaleConfig, EngineeringUnit } from "./types";
+
+export const ENGINEERING_UNITS: readonly EngineeringUnit[] = [
+  "px",
+  "mm",
+  "cm",
+  "m",
+  "in",
+  "mil",
+  "ft",
+];
+
+export const DEFAULT_DRAWING_SCALE: DrawingScaleConfig = {
+  pixelsPerUnit: 1,
+  unit: "px",
+  precision: 2,
+  showScaleBar: false,
+};
+
+export const sanitizeDrawingScale = (raw: unknown): DrawingScaleConfig => {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_DRAWING_SCALE };
+  }
+  const obj = raw as Record<string, unknown>;
+  const unit = ENGINEERING_UNITS.includes(obj.unit as EngineeringUnit)
+    ? (obj.unit as EngineeringUnit)
+    : DEFAULT_DRAWING_SCALE.unit;
+  const pixelsPerUnit =
+    typeof obj.pixelsPerUnit === "number" &&
+    Number.isFinite(obj.pixelsPerUnit) &&
+    obj.pixelsPerUnit > 0
+      ? obj.pixelsPerUnit
+      : DEFAULT_DRAWING_SCALE.pixelsPerUnit;
+  const precision =
+    typeof obj.precision === "number" && Number.isFinite(obj.precision)
+      ? Math.round(clamp(obj.precision, 0, 4))
+      : DEFAULT_DRAWING_SCALE.precision;
+  const showScaleBar =
+    typeof obj.showScaleBar === "boolean"
+      ? obj.showScaleBar
+      : DEFAULT_DRAWING_SCALE.showScaleBar;
+
+  return {
+    pixelsPerUnit,
+    unit,
+    precision,
+    showScaleBar,
+  };
+};
+
+export const getDrawingScaleSignature = (
+  scale: DrawingScaleConfig | undefined,
+): string => {
+  const s = scale ?? DEFAULT_DRAWING_SCALE;
+  return `${s.pixelsPerUnit}:${s.unit}:${s.precision}`;
+};
+
+export const pxToWorld = (
+  px: number,
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+): number => px / (scale.pixelsPerUnit > 0 ? scale.pixelsPerUnit : 1);
+
+export const worldToPx = (
+  world: number,
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+): number => world * (scale.pixelsPerUnit > 0 ? scale.pixelsPerUnit : 1);
+
+const formatNumber = (val: number, precision: number): string => {
+  const factor = Math.pow(10, precision);
+  const rounded = Math.round(val * factor) / factor;
+  // Avoid "-0.00"
+  const safe = Object.is(rounded, -0) ? 0 : rounded;
+  return safe.toFixed(precision);
+};
+
+export const formatLinearValue = (
+  px: number,
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+  tolerance?: string,
+  overrideText?: string,
+): string => {
+  if (overrideText && overrideText.trim().length > 0) {
+    return overrideText.trim();
+  }
+  const world = pxToWorld(px, scale);
+  const effectivePrecision =
+    scale.unit === "px" && scale.pixelsPerUnit === 1
+      ? Math.min(scale.precision, 1)
+      : scale.precision;
+  const numStr = formatNumber(world, effectivePrecision);
+  const tol = tolerance?.trim();
+  return tol ? `${numStr} ${tol} ${scale.unit}` : `${numStr} ${scale.unit}`;
+};
+
+export const formatAngleValue = (
+  radians: number,
+  precision = 1,
+  tolerance?: string,
+  overrideText?: string,
+): string => {
+  if (overrideText && overrideText.trim().length > 0) {
+    return overrideText.trim();
+  }
+  const deg = (Math.abs(radians) * 180) / Math.PI;
+  const numStr = formatNumber(deg, clamp(precision, 0, 2));
+  const tol = tolerance?.trim();
+  return tol ? `${numStr}° ${tol}` : `${numStr}°`;
+};
+
+export const formatRadialValue = (
+  radiusPx: number,
+  mode: "radius" | "diameter",
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+  tolerance?: string,
+  overrideText?: string,
+): string => {
+  if (overrideText && overrideText.trim().length > 0) {
+    return overrideText.trim();
+  }
+  const prefix = mode === "diameter" ? "Ø" : "R";
+  const spanPx = mode === "diameter" ? radiusPx * 2 : radiusPx;
+  return `${prefix} ${formatLinearValue(spanPx, scale, tolerance)}`;
+};
+
+export interface ScaleBarSpec {
+  barScreenPx: number;
+  worldLength: number;
+  label: string;
+}
+
+/**
+ * Computes a zoom-adaptive engineering scale bar using the 1-2-5 sequence.
+ */
+export const computeScaleBarSpec = (
+  zoomValue: number,
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+  maxBarScreenPx = 140,
+  minBarScreenPx = 45,
+): ScaleBarSpec => {
+  const safeZoom = zoomValue > 0 ? zoomValue : 1;
+  const screenPxPerUnit = scale.pixelsPerUnit * safeZoom;
+  const maxWorld = maxBarScreenPx / screenPxPerUnit;
+
+  if (!Number.isFinite(maxWorld) || maxWorld <= 0) {
+    return { barScreenPx: 100, worldLength: 100, label: `100 ${scale.unit}` };
+  }
+
+  const exponent = Math.floor(Math.log10(maxWorld));
+  const multipliers = [5, 2, 1];
+
+  let chosenWorld = Math.pow(10, exponent);
+  for (let exp = exponent + 1; exp >= exponent - 2; exp--) {
+    const pow = Math.pow(10, exp);
+    let found = false;
+    for (const m of multipliers) {
+      const candidate = m * pow;
+      const candidatePx = candidate * screenPxPerUnit;
+      if (candidatePx <= maxBarScreenPx && candidatePx >= minBarScreenPx) {
+        chosenWorld = candidate;
+        found = true;
+        break;
+      }
+    }
+    if (found) {
+      break;
+    }
+  }
+
+  const barScreenPx = Math.max(
+    12,
+    Math.min(maxBarScreenPx, chosenWorld * screenPxPerUnit),
+  );
+  const label =
+    chosenWorld >= 1
+      ? `${Number(chosenWorld.toPrecision(4))} ${scale.unit}`
+      : `${Number(chosenWorld.toFixed(4))} ${scale.unit}`;
+
+  return {
+    barScreenPx,
+    worldLength: chosenWorld,
+    label,
+  };
+};

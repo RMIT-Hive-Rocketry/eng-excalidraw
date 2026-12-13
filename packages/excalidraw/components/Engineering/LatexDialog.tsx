@@ -15,6 +15,8 @@ import { useUIAppState } from "../../context/ui-appState";
 import { useApp, useExcalidrawSetAppState } from "../App.context";
 import { Dialog } from "../Dialog";
 
+import { updateElementByIdImmutably } from "./immutableUpdate";
+
 import "./Engineering.scss";
 
 import type { DataURL } from "../../types";
@@ -109,16 +111,6 @@ export const LatexDialog = ({
       };
 
       if (existingElement && existingElement.type === "image") {
-        app.scene.mutateElement(existingElement as ExcalidrawImageElement, {
-          fileId,
-          width: rendered.width,
-          height: rendered.height,
-          status: "saved",
-          customData: {
-            ...existingElement.customData,
-            engineering: engData,
-          },
-        });
         app.addFiles([
           {
             id: fileId,
@@ -127,9 +119,21 @@ export const LatexDialog = ({
             created: Date.now(),
           },
         ]);
-        app.syncActionResult({
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
+        updateElementByIdImmutably<ExcalidrawImageElement>(
+          app,
+          existingElement.id,
+          {
+            fileId,
+            width: rendered.width,
+            height: rendered.height,
+            status: "saved",
+            customData: {
+              ...existingElement.customData,
+              engineering: engData,
+            },
+          },
+          CaptureUpdateAction.IMMEDIATELY,
+        );
       } else {
         const centerX =
           -app.state.scrollX + app.state.width / (2 * app.state.zoom.value);

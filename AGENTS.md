@@ -5,6 +5,7 @@
 
 # eng-excalidraw
 
+- Whenever a change relies on a non-obvious workaround, browser quirk, or hacky fix (for example, rendering a UI readout on a standalone `<canvas>` to avoid Blink layout invalidation), include an inline code comment explaining **why** it is implemented that way so future agents understand the trade-off and do not accidentally revert or break it.
 - Keep the in-app `eng-excalidraw` Help guide in `packages/excalidraw/components/Engineering/EngineeringHelpSection.tsx` (rendered at the bottom of `packages/excalidraw/components/HelpDialog.tsx`) up to date whenever adding, modifying, or removing any `eng-excalidraw` tool, interaction, sidebar control, symbol library feature, or `.excalidraw` file-compatibility behavior.
 - Remove entries for deleted features so the Help tab only documents live functionality, and update the corresponding Help dialog tests in `packages/excalidraw/tests/engineeringToolbar.test.tsx`.
 

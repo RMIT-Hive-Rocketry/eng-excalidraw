@@ -212,8 +212,12 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     ) as HTMLInputElement;
     expect(lenInput.value).toBe("15");
     UI.updateInput(lenInput, "20");
+    const updatedDim = h.app.scene.getNonDeletedElements()[0];
     expect(
-      Math.hypot((dim as any).points[1][0], (dim as any).points[1][1]),
+      Math.hypot(
+        (updatedDim as any).points[1][0],
+        (updatedDim as any).points[1][1],
+      ),
     ).toBeCloseTo(200, 3);
   });
 

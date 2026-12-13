@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import {
   getBoundTextElement,
   isArrowElement,
+  isTextElement,
   newElementWith,
   redrawTextBoundingBox,
   type Scene,
@@ -24,6 +25,10 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import { t } from "../../i18n";
 import { useExcalidrawSetAppState } from "../App.context";
 import { isLinearDimensionBoundToObject } from "../App.engineering";
+import {
+  updateElementByIdImmutably,
+  updateElementsImmutably,
+} from "../Engineering/immutableUpdate";
 
 import type { AppClassProperties, AppState } from "../../types";
 
@@ -103,20 +108,63 @@ const EngineeringProps = ({
   }, [element.id, eng]);
 
   const updateEngineeringData = (nextEng: EngineeringElementData) => {
-    const nextElements = scene.getElementsIncludingDeleted().map((el) =>
-      el.id === element.id
-        ? newElementWith(el, {
+    updateElementByIdImmutably(
+      app,
+      element.id,
+      {
+        customData: {
+          ...element.customData,
+          engineering: nextEng,
+        },
+      },
+      CaptureUpdateAction.IMMEDIATELY,
+      scene,
+    );
+  };
+
+  const commitBalloonEdit = (
+    nextEng: Extract<EngineeringElementData, { kind: "balloon" }>,
+    nextLabel: string,
+  ) => {
+    const boundText = getBoundTextElement(
+      element,
+      scene.getNonDeletedElementsMap(),
+    );
+    updateElementsImmutably(
+      app,
+      (el) => {
+        if (el.id === element.id) {
+          return newElementWith(el, {
             customData: {
               ...el.customData,
               engineering: nextEng,
             },
-          })
-        : el,
+          });
+        }
+        if (boundText && el.id === boundText.id) {
+          return newElementWith(el, {
+            text: nextLabel,
+            originalText: nextLabel,
+          });
+        }
+        return el;
+      },
+      CaptureUpdateAction.IMMEDIATELY,
+      scene,
     );
-    app.syncActionResult({
-      elements: nextElements,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+    if (boundText) {
+      const elementsMap = scene.getNonDeletedElementsMap();
+      const latestText = elementsMap.get(boundText.id);
+      const latestContainer = elementsMap.get(element.id);
+      if (latestText && isTextElement(latestText) && latestContainer) {
+        redrawTextBoundingBox(
+          latestText,
+          latestContainer,
+          scene,
+          app.renderEnvironment,
+        );
+      }
+    }
   };
 
   const warnBoundDimensionLengthUnsupported = () => {
@@ -155,10 +203,13 @@ const EngineeringProps = ({
             p0[1] + (pt[1] - p0[1]) * factor,
           ),
     );
-    scene.mutateElement(element, { points: nextPoints });
-    app.syncActionResult({
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+    updateElementByIdImmutably(
+      app,
+      element.id,
+      { points: nextPoints },
+      CaptureUpdateAction.IMMEDIATELY,
+      scene,
+    );
   };
 
   const commitBearing = () => {
@@ -189,10 +240,13 @@ const EngineeringProps = ({
         p0[1] + rx * sin + ry * cos,
       );
     });
-    scene.mutateElement(element, { points: nextPoints });
-    app.syncActionResult({
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
+    updateElementByIdImmutably(
+      app,
+      element.id,
+      { points: nextPoints },
+      CaptureUpdateAction.IMMEDIATELY,
+      scene,
+    );
   };
 
   if (!isLinear && !eng) {
@@ -434,17 +488,20 @@ const EngineeringProps = ({
                     const nextMode =
                       eng.mode === "radius" ? "diameter" : "radius";
                     if (isArrowElement(element)) {
-                      scene.mutateElement(element, {
-                        startArrowhead:
-                          nextMode === "diameter" ? "arrow" : null,
-                        customData: {
-                          ...element.customData,
-                          engineering: { ...eng, mode: nextMode },
+                      updateElementByIdImmutably(
+                        app,
+                        element.id,
+                        {
+                          startArrowhead:
+                            nextMode === "diameter" ? "arrow" : null,
+                          customData: {
+                            ...element.customData,
+                            engineering: { ...eng, mode: nextMode },
+                          },
                         },
-                      });
-                      app.syncActionResult({
-                        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-                      });
+                        CaptureUpdateAction.IMMEDIATELY,
+                        scene,
+                      );
                     } else {
                       updateEngineeringData({ ...eng, mode: nextMode });
                     }
@@ -472,26 +529,12 @@ const EngineeringProps = ({
                 const v = Number(balloonNumInput.trim());
                 if (Number.isFinite(v) && v >= 1) {
                   const nextNum = Math.floor(v);
-                  updateEngineeringData({ ...eng, number: nextNum });
-                  const boundText = getBoundTextElement(
-                    element,
-                    scene.getNonDeletedElementsMap(),
+                  const nextLabel = formatBalloonLabel(
+                    nextNum,
+                    eng.prefix,
+                    eng.style,
                   );
-                  if (boundText) {
-                    const nextLabel = formatBalloonLabel(
-                      nextNum,
-                      eng.prefix,
-                      eng.style,
-                    );
-                    scene.mutateElement(boundText, {
-                      text: nextLabel,
-                      originalText: nextLabel,
-                    });
-                    redrawTextBoundingBox(boundText, element, scene);
-                    app.syncActionResult({
-                      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-                    });
-                  }
+                  commitBalloonEdit({ ...eng, number: nextNum }, nextLabel);
                 } else {
                   setBalloonNumInput(String(eng.number));
                 }
@@ -509,26 +552,12 @@ const EngineeringProps = ({
               onChange={(e) => setBalloonPrefixInput(e.target.value)}
               onBlur={() => {
                 const nextPrefix = balloonPrefixInput;
-                updateEngineeringData({ ...eng, prefix: nextPrefix });
-                const boundText = getBoundTextElement(
-                  element,
-                  scene.getNonDeletedElementsMap(),
+                const nextLabel = formatBalloonLabel(
+                  eng.number,
+                  nextPrefix,
+                  eng.style,
                 );
-                if (boundText) {
-                  const nextLabel = formatBalloonLabel(
-                    eng.number,
-                    nextPrefix,
-                    eng.style,
-                  );
-                  scene.mutateElement(boundText, {
-                    text: nextLabel,
-                    originalText: nextLabel,
-                  });
-                  redrawTextBoundingBox(boundText, element, scene);
-                  app.syncActionResult({
-                    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-                  });
-                }
+                commitBalloonEdit({ ...eng, prefix: nextPrefix }, nextLabel);
               }}
             />
           </div>

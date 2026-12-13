@@ -1,3 +1,4 @@
+import { CaptureUpdateAction } from "@excalidraw/history";
 import { getSizeFromPoints } from "@excalidraw/common";
 import {
   getContainerCenter,
@@ -27,6 +28,8 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
 import { selectGroupsForSelectedElements } from "../App.selection";
+
+import { updateElementByIdImmutably } from "./immutableUpdate";
 
 import type App from "../App";
 
@@ -414,21 +417,29 @@ export class EngineeringDimensionEditor {
       };
     }
 
-    this.app.store.scheduleCapture();
     if (unbindEnd && isArrowElement(element) && element.endBinding) {
       unbindBindingElement(element, "end", this.app.scene);
     }
-    const updated = this.app.scene.mutateElement(element, {
-      x: nextX,
-      y: nextY,
-      points: newPoints,
-      ...getSizeFromPoints(newPoints),
-      ...(engChanged || hasOverrideText ? { customData: nextCustomData } : {}),
-    });
+    const updated = updateElementByIdImmutably(
+      this.app,
+      element.id,
+      {
+        x: nextX,
+        y: nextY,
+        points: newPoints,
+        ...getSizeFromPoints(newPoints),
+        ...(engChanged || hasOverrideText
+          ? { customData: nextCustomData }
+          : {}),
+      },
+      CaptureUpdateAction.IMMEDIATELY,
+    );
 
     if (
       this.app.state.selectedLinearElement?.elementId === element.id &&
-      isNonDeletedElement(updated)
+      updated &&
+      isNonDeletedElement(updated) &&
+      isLinearElement(updated)
     ) {
       this.app.setState({
         selectedLinearElement: new LinearElementEditor(

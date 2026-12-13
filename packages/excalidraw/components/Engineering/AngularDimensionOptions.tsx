@@ -8,6 +8,8 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
 
+import { updateElementsImmutably } from "./immutableUpdate";
+
 import "./Engineering.scss";
 
 import type { AppClassProperties, UIAppState } from "../../types";
@@ -51,24 +53,24 @@ export const AngularDimensionOptions = ({
       const updatesById = new Map(
         selectedAngular.map(({ element, eng }) => [element.id, eng]),
       );
-      const nextElements = app.scene.getElementsIncludingDeleted().map((el) => {
-        const eng = updatesById.get(el.id);
-        return eng
-          ? newElementWith(el, {
-              customData: {
-                ...el.customData,
-                engineering: {
-                  ...eng,
-                  useLargerAngle: nextUseLarger,
+      updateElementsImmutably(
+        app,
+        (el) => {
+          const eng = updatesById.get(el.id);
+          return eng
+            ? newElementWith(el, {
+                customData: {
+                  ...el.customData,
+                  engineering: {
+                    ...eng,
+                    useLargerAngle: nextUseLarger,
+                  },
                 },
-              },
-            })
-          : el;
-      });
-      app.syncActionResult({
-        elements: nextElements,
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-      });
+              })
+            : el;
+        },
+        CaptureUpdateAction.IMMEDIATELY,
+      );
     }
     if (isToolActive) {
       app.engineering.setAngularUseLargerAngle(nextUseLarger);

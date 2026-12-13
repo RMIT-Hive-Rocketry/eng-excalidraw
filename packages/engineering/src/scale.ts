@@ -12,9 +12,18 @@ export const ENGINEERING_UNITS: readonly EngineeringUnit[] = [
   "ft",
 ];
 
+export type MeasurementSystem = "metric" | "imperial";
+
 export const CSS_PIXELS_PER_MM = 96 / 25.4;
+export const CSS_PIXELS_PER_INCH = 96;
 export const DEFAULT_SCREEN_PIXELS_PER_MM =
   Math.round(CSS_PIXELS_PER_MM * 100) / 100;
+
+export const IMPERIAL_COUNTRIES: ReadonlySet<string> = new Set([
+  "US",
+  "LR",
+  "MM",
+]);
 
 export const DEFAULT_DRAWING_SCALE: DrawingScaleConfig = {
   pixelsPerUnit: DEFAULT_SCREEN_PIXELS_PER_MM,
@@ -23,37 +32,84 @@ export const DEFAULT_DRAWING_SCALE: DrawingScaleConfig = {
   showScaleBar: false,
 };
 
-/**
- * Estimates the physical CSS pixels per millimeter of the active display using
- * CSS `mm` unit sizing, falling back to the standard 96 DPI (3.78 px/mm) ratio.
- */
-export const estimateScreenPixelsPerMm = (doc?: Document): number => {
+export const getMeasurementSystemForCountry = (
+  countryCode: string | null | undefined,
+): MeasurementSystem => {
+  const normalized = countryCode?.trim().toUpperCase();
+  return normalized && IMPERIAL_COUNTRIES.has(normalized)
+    ? "imperial"
+    : "metric";
+};
+
+export const parseCloudflareTraceCountry = (
+  traceText: string,
+): string | null => {
+  const match = /^loc=([A-Za-z]{2})\s*$/m.exec(traceText);
+  if (!match) {
+    return null;
+  }
+  const code = match[1].toUpperCase();
+  // Cloudflare uses "XX" for unknown and "T1" for Tor exit nodes
+  if (code === "XX" || code === "T1") {
+    return null;
+  }
+  return code;
+};
+
+const measureCssUnitRatio = (
+  widthStyle: string,
+  divisor: number,
+  fallback: number,
+  doc?: Document,
+): number => {
   const targetDoc =
     doc ?? (typeof document !== "undefined" ? document : undefined);
   if (targetDoc?.body) {
     try {
       const probe = targetDoc.createElement("div");
-      probe.style.cssText =
-        "position:absolute;left:-9999px;top:-9999px;width:100mm;height:0;visibility:hidden;pointer-events:none;";
+      probe.style.cssText = `position:absolute;left:-9999px;top:-9999px;width:${widthStyle};height:0;visibility:hidden;pointer-events:none;`;
       targetDoc.body.appendChild(probe);
       const measuredPx = probe.getBoundingClientRect().width;
       probe.remove();
       if (Number.isFinite(measuredPx) && measuredPx > 0) {
-        return Math.round((measuredPx / 100) * 100) / 100;
+        return Math.round((measuredPx / divisor) * 100) / 100;
       }
     } catch {
       // Fall back to CSS reference ratio in non-DOM environments
     }
   }
-  return DEFAULT_SCREEN_PIXELS_PER_MM;
+  return fallback;
 };
+
+/**
+ * Estimates the physical CSS pixels per millimeter of the active display using
+ * CSS `mm` unit sizing, falling back to the standard 96 DPI (3.78 px/mm) ratio.
+ */
+export const estimateScreenPixelsPerMm = (doc?: Document): number =>
+  measureCssUnitRatio("100mm", 100, DEFAULT_SCREEN_PIXELS_PER_MM, doc);
+
+/**
+ * Estimates the physical CSS pixels per inch of the active display using CSS
+ * `in` unit sizing, falling back to the standard 96 DPI ratio.
+ */
+export const estimateScreenPixelsPerInch = (doc?: Document): number =>
+  measureCssUnitRatio("10in", 10, CSS_PIXELS_PER_INCH, doc);
 
 export const getEstimatedScreenDrawingScale = (
   doc?: Document,
-): DrawingScaleConfig => ({
-  ...DEFAULT_DRAWING_SCALE,
-  pixelsPerUnit: estimateScreenPixelsPerMm(doc),
-});
+  system: MeasurementSystem = "metric",
+): DrawingScaleConfig =>
+  system === "imperial"
+    ? {
+        pixelsPerUnit: estimateScreenPixelsPerInch(doc),
+        unit: "in",
+        precision: 2,
+        showScaleBar: false,
+      }
+    : {
+        ...DEFAULT_DRAWING_SCALE,
+        pixelsPerUnit: estimateScreenPixelsPerMm(doc),
+      };
 
 export const isDrawingScaleCalibrated = (scale?: DrawingScaleConfig): boolean =>
   Boolean(

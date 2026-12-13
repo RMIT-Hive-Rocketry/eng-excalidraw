@@ -32,7 +32,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
       {
         title: "Scale calibration & readout",
         description:
-          "Canvas defaults to an estimated physical screen scale (Scale: … at the bottom). Click the bottom scale pill or open Scale & Units in the sidebar to change units (px, mm, cm, m, in, mil, ft), toggle the on-canvas scale bar, or drag a known span with Calibrate scale.",
+          "Canvas defaults to an estimated physical screen scale (Metric mm or Imperial in by region when hosted on Cloudflare). Click the bottom scale pill or open Scale & Units in the sidebar to change units (px, mm, cm, m, in, mil, ft), toggle the on-canvas scale bar, or drag a known span with Calibrate scale.",
       },
       {
         title: "Engineering strokes & ticks",

@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeScaleBarSpec,
+  CSS_PIXELS_PER_INCH,
   DEFAULT_DRAWING_SCALE,
   DEFAULT_SCREEN_PIXELS_PER_MM,
+  estimateScreenPixelsPerInch,
   estimateScreenPixelsPerMm,
   formatAngleValue,
   formatLinearValue,
   formatRadialValue,
   getEstimatedScreenDrawingScale,
+  getMeasurementSystemForCountry,
+  parseCloudflareTraceCountry,
   parseDimensionAngleInput,
   pxToWorld,
   sanitizeDrawingScale,
@@ -102,5 +106,32 @@ describe("scale & units", () => {
     expect(parseDimensionAngleInput("180.1")).toBeNull();
     expect(parseDimensionAngleInput("10 mm")).toBeNull();
     expect(parseDimensionAngleInput("not-an-angle")).toBeNull();
+  });
+
+  it("parses Cloudflare trace countries and maps metric vs imperial defaults", () => {
+    expect(
+      parseCloudflareTraceCountry(
+        "fl=29f123\nh=eng-excalidraw.hiverocketry.com\nip=1.2.3.4\nloc=us\ncolo=SJC\n",
+      ),
+    ).toBe("US");
+    expect(parseCloudflareTraceCountry("loc=AU\n")).toBe("AU");
+    expect(parseCloudflareTraceCountry("loc=XX\n")).toBeNull();
+    expect(parseCloudflareTraceCountry("loc=T1\n")).toBeNull();
+    expect(parseCloudflareTraceCountry("<!doctype html>")).toBeNull();
+
+    expect(getMeasurementSystemForCountry("US")).toBe("imperial");
+    expect(getMeasurementSystemForCountry("lr")).toBe("imperial");
+    expect(getMeasurementSystemForCountry("mm")).toBe("imperial");
+    expect(getMeasurementSystemForCountry("AU")).toBe("metric");
+    expect(getMeasurementSystemForCountry(null)).toBe("metric");
+
+    expect(CSS_PIXELS_PER_INCH).toBe(96);
+    expect(estimateScreenPixelsPerInch(undefined)).toBe(96);
+    expect(getEstimatedScreenDrawingScale(undefined, "imperial")).toEqual({
+      pixelsPerUnit: 96,
+      unit: "in",
+      precision: 2,
+      showScaleBar: false,
+    });
   });
 });

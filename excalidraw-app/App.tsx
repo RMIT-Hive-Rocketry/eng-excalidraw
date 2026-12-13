@@ -66,6 +66,10 @@ import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
 import { updateStaleImageStatuses } from "./data/FileManager";
 import { cacheMermaidChunks } from "./data/cacheMermaidChunks";
+import {
+  applyCloudflareDefaultScale,
+  hasSavedEngineeringScale,
+} from "./data/cloudflareGeo";
 import { FileStatusStore } from "./data/fileStatusStore";
 import { importFromLocalStorage } from "./data/localStorage";
 import {
@@ -307,9 +311,20 @@ const ExcalidrawWrapper = () => {
       return;
     }
 
+    let cancelled = false;
+    const hadSavedScale = hasSavedEngineeringScale();
+    const isExternalUrl = window.location.hash.startsWith("#url=");
+
     initializeScene().then((data) => {
       loadImages(data, /* isInitialLoad */ true);
       initialStatePromiseRef.current.promise.resolve(data.scene);
+      if (!cancelled && !isTestEnv() && !hadSavedScale && !isExternalUrl) {
+        void applyCloudflareDefaultScale({
+          excalidrawAPI,
+          doc: document,
+          isCancelled: () => cancelled,
+        });
+      }
     });
 
     const onHashChange = async (event: HashChangeEvent) => {
@@ -416,6 +431,7 @@ const ExcalidrawWrapper = () => {
     document.addEventListener(EVENT.VISIBILITY_CHANGE, visibilityChange, false);
     window.addEventListener(EVENT.FOCUS, visibilityChange, false);
     return () => {
+      cancelled = true;
       window.removeEventListener(EVENT.HASHCHANGE, onHashChange, false);
       window.removeEventListener(EVENT.UNLOAD, onUnload, false);
       window.removeEventListener(EVENT.BLUR, visibilityChange, false);

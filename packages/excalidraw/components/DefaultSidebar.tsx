@@ -21,7 +21,7 @@ import { LibraryMenu } from "./LibraryMenu";
 import { SearchMenu } from "./SearchMenu";
 import { Sidebar } from "./Sidebar/Sidebar";
 import { withInternalFallback } from "./hoc/withInternalFallback";
-import { EngineeringLayersIcon } from "./Engineering/icons";
+import { EngineeringSettingsIcon } from "./Engineering/icons";
 import { LibraryIcon, searchIcon } from "./icons";
 
 import type { SidebarProps, SidebarTriggerProps } from "./Sidebar/common";
@@ -109,7 +109,7 @@ export const DefaultSidebar = Object.assign(
                   {LibraryIcon}
                 </Sidebar.TabTrigger>
                 <Sidebar.TabTrigger tab={ENGINEERING_SIDEBAR_TAB}>
-                  {EngineeringLayersIcon}
+                  {EngineeringSettingsIcon}
                 </Sidebar.TabTrigger>
                 <DefaultSidebarTabTriggersTunnel.Out />
               </Sidebar.TabTriggers>

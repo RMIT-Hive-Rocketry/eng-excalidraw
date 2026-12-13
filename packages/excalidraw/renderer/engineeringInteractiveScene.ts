@@ -266,7 +266,7 @@ export const renderEngineeringInteractiveOverlay = (
     const zoom = appState.zoom.value;
     context.save();
     context.translate(appState.scrollX, appState.scrollY);
-    context.globalAlpha = 0.85;
+    context.globalAlpha = engOverlay.isGhost ? 0.45 : 0.85;
     context.fillStyle = strokeColor;
     context.strokeStyle = strokeColor;
     context.lineWidth = Math.max(1.5 / zoom, 1.5);

@@ -227,6 +227,7 @@ export type EngineeringLiveOverlay =
       ports: readonly [number, number][];
       snappedStart?: [number, number] | null;
       snappedEnd?: [number, number] | null;
+      isGhost?: boolean;
     };
 
 export class AppEngineering {
@@ -253,6 +254,7 @@ export class AppEngineering {
 
   private hoverSnap: DimensionSnapTarget | null = null;
   private angularHoverPoint: [number, number] | null = null;
+  private symbolHoverPoint: [number, number] | null = null;
 
   private angularState: {
     vertex: [number, number];
@@ -1003,15 +1005,37 @@ export class AppEngineering {
   public hasPendingGesture = (): boolean =>
     Boolean(this.dragState || this.angularState || this.leaderState);
 
+  private isSymbolPlacementTool = (tool: ToolType | "custom"): boolean =>
+    tool === "electrical_symbol" ||
+    tool === "pid_symbol" ||
+    tool === "cg_marker" ||
+    tool === "cp_marker";
+
+  public clearHoverPreview = (): void => {
+    const hadHover = Boolean(
+      this.hoverSnap || this.angularHoverPoint || this.symbolHoverPoint,
+    );
+    this.hoverSnap = null;
+    this.angularHoverPoint = null;
+    this.symbolHoverPoint = null;
+    if (hadHover) {
+      this.notify();
+    }
+  };
+
   public cancelGesture = () => {
     const wasActive = Boolean(
-      this.hasPendingGesture() || this.hoverSnap || this.angularHoverPoint,
+      this.hasPendingGesture() ||
+        this.hoverSnap ||
+        this.angularHoverPoint ||
+        this.symbolHoverPoint,
     );
     this.dragState = null;
     this.angularState = null;
     this.leaderState = null;
     this.hoverSnap = null;
     this.angularHoverPoint = null;
+    this.symbolHoverPoint = null;
     if (wasActive) {
       this.notify();
     }
@@ -1038,21 +1062,56 @@ export class AppEngineering {
         !prevPt ||
         Math.abs(prevPt[0] - pt[0]) > 0.01 ||
         Math.abs(prevPt[1] - pt[1]) > 0.01;
-      const hadHoverSnap = this.hoverSnap !== null;
+      const hadOtherHover =
+        this.hoverSnap !== null || this.symbolHoverPoint !== null;
       this.hoverSnap = null;
+      this.symbolHoverPoint = null;
       if (pointChanged) {
         this.angularHoverPoint = pt;
       }
-      if (pointChanged || hadHoverSnap) {
+      if (pointChanged || hadOtherHover) {
         this.notify();
       }
       return;
     }
 
-    let angularCleared = false;
+    if (
+      this.isSymbolPlacementTool(activeToolType) &&
+      !this.dragState &&
+      !this.app.state.newElement &&
+      !this.app.state.multiElement
+    ) {
+      const pt = this.snapScenePoint(
+        sceneX,
+        sceneY,
+        Boolean(event[KEYS.CTRL_OR_CMD]),
+      );
+      const prevPt = this.symbolHoverPoint;
+      const pointChanged =
+        !prevPt ||
+        Math.abs(prevPt[0] - pt[0]) > 0.01 ||
+        Math.abs(prevPt[1] - pt[1]) > 0.01;
+      const hadOtherHover =
+        this.hoverSnap !== null || this.angularHoverPoint !== null;
+      this.hoverSnap = null;
+      this.angularHoverPoint = null;
+      if (pointChanged) {
+        this.symbolHoverPoint = pt;
+      }
+      if (pointChanged || hadOtherHover) {
+        this.notify();
+      }
+      return;
+    }
+
+    let hoverCleared = false;
     if (this.angularHoverPoint !== null) {
       this.angularHoverPoint = null;
-      angularCleared = true;
+      hoverCleared = true;
+    }
+    if (this.symbolHoverPoint !== null) {
+      this.symbolHoverPoint = null;
+      hoverCleared = true;
     }
 
     const isSnapTool =
@@ -1062,7 +1121,7 @@ export class AppEngineering {
       Boolean(event[KEYS.CTRL_OR_CMD]) ||
       Boolean(this.app.state.newElement || this.app.state.multiElement)
     ) {
-      if (this.hoverSnap !== null || angularCleared) {
+      if (this.hoverSnap !== null || hoverCleared) {
         this.hoverSnap = null;
         this.notify();
       }
@@ -1089,7 +1148,7 @@ export class AppEngineering {
           Math.abs(prev.point[0] - nextSnap.point[0]) > 0.01 ||
           Math.abs(prev.point[1] - nextSnap.point[1]) > 0.01));
 
-    if (changed || angularCleared) {
+    if (changed || hoverCleared) {
       this.hoverSnap = nextSnap;
       this.notify();
     }
@@ -1138,15 +1197,21 @@ export class AppEngineering {
   ): boolean => {
     const tool = this.app.state.activeTool.type;
     if (!isEngineeringTool(tool) || tool === "wire") {
-      if (this.hoverSnap !== null || this.angularHoverPoint !== null) {
+      if (
+        this.hoverSnap !== null ||
+        this.angularHoverPoint !== null ||
+        this.symbolHoverPoint !== null
+      ) {
         this.hoverSnap = null;
         this.angularHoverPoint = null;
+        this.symbolHoverPoint = null;
         this.notify();
       }
       return false;
     }
     this.hoverSnap = null;
     this.angularHoverPoint = null;
+    this.symbolHoverPoint = null;
 
     const pt = this.snapScenePoint(
       pointerDownState.origin.x,
@@ -1945,6 +2010,55 @@ export class AppEngineering {
         stepLabel: ANGULAR_STEP_1_LABEL,
         cursor: this.angularHoverPoint,
       };
+    }
+
+    if (
+      !this.dragState &&
+      this.symbolHoverPoint &&
+      !this.app.state.newElement &&
+      !this.app.state.multiElement &&
+      this.isSymbolPlacementTool(this.app.state.activeTool.type)
+    ) {
+      const activeToolType = this.app.state.activeTool.type;
+      const symbol =
+        activeToolType === "electrical_symbol"
+          ? this.pendingElectricalSymbolId
+            ? getElectricalSymbolById(
+                this.pendingElectricalSymbolId,
+                this.getElectricalStandard(),
+              )
+            : undefined
+          : activeToolType === "pid_symbol"
+          ? this.pendingPidSymbolId
+            ? getPidSymbolById(this.pendingPidSymbolId)
+            : undefined
+          : activeToolType === "cg_marker" || activeToolType === "cp_marker"
+          ? getAerospaceMarkerById(activeToolType)
+          : undefined;
+      if (symbol) {
+        let layout = computeClickSchematicLayout(
+          symbol,
+          this.symbolHoverPoint[0] - symbol.width / 2,
+          this.symbolHoverPoint[1] - symbol.height / 2,
+        );
+        if (
+          activeToolType === "pid_symbol" &&
+          this.pidLabelsEnabled &&
+          this.pendingPidSymbolId
+        ) {
+          const designator = getNextPidDesignator(
+            this.app.scene.getNonDeletedElements(),
+            this.pendingPidSymbolId,
+          );
+          layout = applyPidLabelToLayout(layout, designator);
+        }
+        return {
+          kind: "schematic_preview",
+          primitives: layout.primitives,
+          ports: layout.ports,
+          isGhost: true,
+        };
+      }
     }
 
     if (this.leaderState) {

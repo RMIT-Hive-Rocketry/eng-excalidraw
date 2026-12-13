@@ -2379,7 +2379,10 @@ class App extends React.Component<AppProps, AppState> {
         }
         onPointerLeave={
           this.isInteractionEnabled()
-            ? this.toggleOverscrollBehavior
+            ? (e) => {
+                this.toggleOverscrollBehavior(e);
+                this.engineering.clearHoverPreview();
+              }
             : undefined
         }
       >

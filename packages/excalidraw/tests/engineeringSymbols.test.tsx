@@ -25,6 +25,7 @@ import {
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
+import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -1362,5 +1363,112 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     for (const el of getLedEls()) {
       expect(el.angle).toBe(0);
     }
+  });
+
+  it("renders a translucent hover ghost under the cursor before placing electrical, P&ID, and aerospace symbols", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const observedAlphas: number[] = [];
+    const mockCtx = {
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      closePath: () => {},
+      arc: () => {},
+      ellipse: () => {},
+      rect: () => {},
+      strokeRect: () => {},
+      fillRect: () => {},
+      fillText: () => {},
+      stroke: () => {},
+      fill: () => {},
+      translate: () => {},
+      rotate: () => {},
+      setLineDash: () => {},
+      measureText: () => ({ width: 20 }),
+      set globalAlpha(val: number) {
+        observedAlphas.push(val);
+      },
+      set fillStyle(_v: string) {},
+      set strokeStyle(_v: string) {},
+      set lineWidth(_v: number) {},
+      set font(_v: string) {},
+      set textAlign(_v: CanvasTextAlign) {},
+      set textBaseline(_v: CanvasTextBaseline) {},
+    } as unknown as CanvasRenderingContext2D;
+
+    // 1. Arm resistor -> moving mouse over canvas creates translucent ghost centered on cursor, 0 scene elements placed
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
+
+    mouse.moveTo(240, 180);
+    const elecGhost = h.app.engineering.getLiveOverlay();
+    expect(elecGhost?.kind).toBe("schematic_preview");
+    if (elecGhost?.kind === "schematic_preview") {
+      expect(elecGhost.isGhost).toBe(true);
+      expect(elecGhost.ports).toHaveLength(2);
+      const midX = (elecGhost.ports[0][0] + elecGhost.ports[1][0]) / 2;
+      const midY = (elecGhost.ports[0][1] + elecGhost.ports[1][1]) / 2;
+      expect(midX).toBeCloseTo(240, 1);
+      expect(midY).toBeCloseTo(180, 1);
+    }
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    observedAlphas.length = 0;
+    renderEngineeringInteractiveOverlay(mockCtx, elecGhost!, {
+      theme: h.state.theme,
+      zoom: h.state.zoom,
+      scrollX: h.state.scrollX,
+      scrollY: h.state.scrollY,
+    });
+    expect(observedAlphas).toContain(0.45);
+
+    // 2. Arm P&ID pressure sensor with ISO labels enabled -> ghost includes split bubble + "01"
+    act(() => {
+      h.app.engineering.setPidLabelsEnabled(true);
+      h.app.engineering.selectPidSymbol("pressure_sensor");
+    });
+    mouse.moveTo(400, 260);
+    const pidGhost = h.app.engineering.getLiveOverlay();
+    expect(pidGhost?.kind).toBe("schematic_preview");
+    if (pidGhost?.kind === "schematic_preview") {
+      expect(pidGhost.isGhost).toBe(true);
+      expect(
+        pidGhost.primitives.some(
+          (prim) => prim.kind === "text" && prim.text === "01",
+        ),
+      ).toBe(true);
+    }
+
+    // 3. Arm CG marker -> moving cursor shows marker ghost, clearing hides it
+    act(() => {
+      h.app.setActiveTool({ type: "cg_marker" });
+    });
+    mouse.moveTo(520, 300);
+    const cgGhost = h.app.engineering.getLiveOverlay();
+    expect(cgGhost?.kind).toBe("schematic_preview");
+    if (cgGhost?.kind === "schematic_preview") {
+      expect(cgGhost.isGhost).toBe(true);
+      expect(cgGhost.primitives.length).toBeGreaterThan(0);
+    }
+
+    act(() => {
+      h.app.engineering.clearHoverPreview();
+    });
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
+
+    // 4. Hovering again and switching to selection tool clears the ghost
+    mouse.moveTo(540, 320);
+    expect(h.app.engineering.getLiveOverlay()?.kind).toBe("schematic_preview");
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    mouse.moveTo(560, 340);
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
   });
 });

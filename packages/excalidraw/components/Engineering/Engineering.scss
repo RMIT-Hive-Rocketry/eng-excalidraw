@@ -280,15 +280,13 @@
     }
 
     &__coords {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 9.75rem;
+      display: block;
+      flex: 0 0 auto;
+      width: 10.5rem;
+      height: 1.5rem;
       font-size: 0.72rem;
-      font-variant-numeric: tabular-nums;
       font-weight: 500;
       color: var(--color-text-secondary);
-      white-space: nowrap;
       user-select: none;
     }
   }
@@ -671,12 +669,13 @@
   padding: 0.75rem;
   border-radius: var(--border-radius-md);
   border: 1px dashed var(--default-border-color);
-  background: var(--island-bg-color);
+  background: var(--default-bg-color);
   overflow-x: auto;
 
   img {
     max-width: 100%;
     height: auto;
+    filter: var(--theme-filter);
   }
 }
 

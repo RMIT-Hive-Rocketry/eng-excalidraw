@@ -3,9 +3,12 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  applyDarkModeFilter,
   DEFAULT_SIDEBAR,
   ENGINEERING_SIDEBAR_TAB,
+  removeDarkModeFilter,
   ROUGHNESS,
+  THEME,
 } from "@excalidraw/common";
 
 import {
@@ -233,6 +236,55 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
       expect(updated.customData?.engineering?.latex).toBe("F = ma");
       expect(updated.fileId).not.toBe(firstFileId);
     });
+  });
+
+  it("maps LaTeX dialog color picker through dark-mode filter and marks preview portal with theme--dark", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800, theme: THEME.DARK });
+
+    act(() => {
+      h.app.setActiveTool({ type: "latex" });
+    });
+    mouse.clickAt(250, 220);
+
+    expect(h.state.openDialog?.name).toBe("engineeringLatex");
+
+    const preview = await screen.findByTestId("latex-preview");
+    await waitFor(() => {
+      expect(preview.querySelector("img")).toBeTruthy();
+    });
+
+    const portalContainer = preview.closest(".excalidraw.theme--dark");
+    expect(portalContainer).toBeTruthy();
+
+    const colorInput = document.getElementById(
+      "eng-latex-color",
+    ) as HTMLInputElement;
+    expect(colorInput).toBeTruthy();
+    expect(colorInput.value).toBe(applyDarkModeFilter("#1e1e1e", true));
+
+    fireEvent.change(colorInput, { target: { value: "#ffffff" } });
+    expect(colorInput.value).toBe(
+      applyDarkModeFilter(removeDarkModeFilter("#ffffff"), true),
+    );
+
+    await waitFor(() => {
+      const btn = screen.getByTestId("latex-submit-btn") as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("latex-submit-btn"));
+    });
+
+    await waitFor(() => {
+      expect(h.elements).toHaveLength(1);
+    });
+
+    const latexEl = h.app.scene.getNonDeletedElements()[0] as any;
+    expect(latexEl.customData?.engineering?.color).toBe(
+      removeDarkModeFilter("#ffffff"),
+    );
   });
 
   it("inserts engineering symbols from SymbolPicker into active WYSIWYG editor without closing it", async () => {
@@ -481,87 +533,175 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     }
   });
 
-  it("renders live (X, Y) cursor coordinate readout in the selected page units", async () => {
-    await render(<Excalidraw />);
-    API.setAppState({
-      width: 1200,
-      height: 800,
-      engineeringScale: {
-        pixelsPerUnit: 10,
-        unit: "mm",
-        precision: 1,
-        showScaleBar: false,
-      },
-    });
+  it("renders live (X, Y) cursor coordinate readout on standalone canvas and coalesces draws per animation frame", async () => {
+    let nextRafId = 1;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      });
+    const cancelRafSpy = vi
+      .spyOn(window, "cancelAnimationFrame")
+      .mockImplementation((id: number) => {
+        rafCallbacks.delete(id);
+      });
 
-    const readout = screen.getByTestId("engineering-status-cursor-coords");
-    expect(readout.textContent).toBe("X: —, Y: — mm");
+    const flushRaf = () => {
+      const pending = Array.from(rafCallbacks.entries());
+      rafCallbacks.clear();
+      for (const [, cb] of pending) {
+        cb(performance.now());
+      }
+    };
 
-    // Moving the pointer on canvas updates coordinates live in mm
-    mouse.moveTo(250, 125);
-    expect(readout.textContent).toBe("X: 25.0, Y: 12.5 mm");
-
-    // Repeating pointer move with identical formatted output skips DOM writes,
-    // and parent re-renders preserve the imperatively written readout text
-    const nodeTextDescriptor = Object.getOwnPropertyDescriptor(
-      Node.prototype,
-      "textContent",
-    )!;
-    const textWriteSpy = vi.fn();
-    Object.defineProperty(readout, "textContent", {
-      configurable: true,
-      get() {
-        return nodeTextDescriptor.get!.call(this);
-      },
-      set(val: string) {
-        textWriteSpy(val);
-        nodeTextDescriptor.set!.call(this, val);
-      },
-    });
+    const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle");
     try {
+      const { unmount } = await render(<Excalidraw />);
+      const readout = screen.getByTestId(
+        "engineering-status-cursor-coords",
+      ) as HTMLCanvasElement;
+      expect(readout.tagName).toBe("CANVAS");
+
+      const ctx = readout.getContext("2d")!;
+      expect(ctx).toBeTruthy();
+      const fillTextSpy = vi.spyOn(ctx, "fillText");
+
+      API.setAppState({
+        width: 1200,
+        height: 800,
+        engineeringScale: {
+          pixelsPerUnit: 10,
+          unit: "mm",
+          precision: 1,
+          showScaleBar: false,
+        },
+      });
+      expect(fillTextSpy).toHaveBeenCalledWith(
+        "X: —, Y: — mm",
+        expect.any(Number),
+        expect.any(Number),
+      );
+      fillTextSpy.mockClear();
+      getComputedStyleSpy.mockClear();
+
+      // Moving the pointer schedules an animation frame without drawing or reading computed style synchronously
+      rafSpy.mockClear();
       mouse.moveTo(250, 125);
-      expect(textWriteSpy).not.toHaveBeenCalled();
+      expect(fillTextSpy).not.toHaveBeenCalled();
+      expect(getComputedStyleSpy).not.toHaveBeenCalled();
+      expect(rafSpy).toHaveBeenCalledTimes(1);
 
+      flushRaf();
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: 25.0, Y: 12.5 mm",
+        expect.any(Number),
+        expect.any(Number),
+      );
+      expect(getComputedStyleSpy).not.toHaveBeenCalled();
+
+      // Identical formatted output skips canvas redraw
+      fillTextSpy.mockClear();
+      mouse.moveTo(250, 125);
+      flushRaf();
+      expect(fillTextSpy).not.toHaveBeenCalled();
+
+      // Multiple rapid moves in one frame coalesce into 1 rAF & 1 draw call
+      rafSpy.mockClear();
+      mouse.moveTo(260, 130);
+      mouse.moveTo(280, 140);
       mouse.moveTo(300, 150);
-      expect(textWriteSpy).toHaveBeenCalledTimes(1);
-      expect(readout.textContent).toBe("X: 30.0, Y: 15.0 mm");
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).not.toHaveBeenCalled();
 
-      // Trigger a parent EngineeringStatusBar re-render -> text stays intact
+      flushRaf();
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: 30.0, Y: 15.0 mm",
+        expect.any(Number),
+        expect.any(Number),
+      );
+
+      // Trigger a parent EngineeringStatusBar re-render -> canvas is not needlessly redrawn
+      fillTextSpy.mockClear();
       fireEvent.click(screen.getByTestId("engineering-status-cad-btn"));
       expect(h.state.engineeringCadPresetActive).toBe(true);
-      expect(readout.textContent).toBe("X: 30.0, Y: 15.0 mm");
-      expect(textWriteSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).not.toHaveBeenCalled();
+
+      // Switching units updates the canvas synchronously without waiting for rAF
+      API.setAppState({
+        engineeringScale: {
+          pixelsPerUnit: 100,
+          unit: "in",
+          precision: 2,
+          showScaleBar: false,
+        },
+      });
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: 3.00, Y: 1.50 in",
+        expect.any(Number),
+        expect.any(Number),
+      );
+
+      // Switching to 1:1 px rounds to integer px
+      fillTextSpy.mockClear();
+      API.setAppState({
+        engineeringScale: {
+          pixelsPerUnit: 1,
+          unit: "px",
+          precision: 1,
+          showScaleBar: false,
+        },
+      });
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: 300, Y: 150 px",
+        expect.any(Number),
+        expect.any(Number),
+      );
+
+      // Switching theme re-syncs computed canvas style and redraws current coordinates
+      fillTextSpy.mockClear();
+      getComputedStyleSpy.mockClear();
+      API.setAppState({ theme: "dark" });
+      expect(getComputedStyleSpy).toHaveBeenCalledWith(readout);
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: 300, Y: 150 px",
+        expect.any(Number),
+        expect.any(Number),
+      );
+
+      // Clearing hover preview resets readout to placeholder on next frame
+      fillTextSpy.mockClear();
+      act(() => {
+        h.app.engineering.clearHoverPreview();
+      });
+      flushRaf();
+      expect(fillTextSpy).toHaveBeenCalledTimes(1);
+      expect(fillTextSpy).toHaveBeenLastCalledWith(
+        "X: —, Y: — px",
+        expect.any(Number),
+        expect.any(Number),
+      );
+
+      // Pending rAF is cancelled when unmounting
+      mouse.moveTo(100, 100);
+      expect(rafCallbacks.size).toBe(1);
+      const pendingId = Array.from(rafCallbacks.keys())[0];
+      cancelRafSpy.mockClear();
+      unmount();
+      expect(cancelRafSpy).toHaveBeenCalledWith(pendingId);
+      expect(rafCallbacks.size).toBe(0);
     } finally {
-      delete (readout as { textContent?: string | null }).textContent;
+      getComputedStyleSpy.mockRestore();
+      rafSpy.mockRestore();
+      cancelRafSpy.mockRestore();
     }
-
-    // Switching units updates the readout immediately without moving the cursor
-    API.setAppState({
-      engineeringScale: {
-        pixelsPerUnit: 100,
-        unit: "in",
-        precision: 2,
-        showScaleBar: false,
-      },
-    });
-    expect(readout.textContent).toBe("X: 3.00, Y: 1.50 in");
-
-    // Switching to 1:1 px rounds to integer px
-    API.setAppState({
-      engineeringScale: {
-        pixelsPerUnit: 1,
-        unit: "px",
-        precision: 1,
-        showScaleBar: false,
-      },
-    });
-    expect(readout.textContent).toBe("X: 300, Y: 150 px");
-
-    // Clearing hover preview resets readout to placeholder
-    act(() => {
-      h.app.engineering.clearHoverPreview();
-    });
-    expect(readout.textContent).toBe("X: —, Y: — px");
   });
 
   it("supports Grid snapping override in sidebar and synced magnet button in bottom bar while preserving defaults", async () => {

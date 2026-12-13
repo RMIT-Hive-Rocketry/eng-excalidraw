@@ -117,4 +117,61 @@ describe("electrical symbols library", () => {
       }
     }
   });
+
+  it("keeps MOSFET and Momentary button ports grid-aligned across short and odd-grid-cell cardinal drags", () => {
+    const GRID = 20;
+    const start: [number, number] = [200, 200];
+    const dirs: readonly [number, number][] = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    const spans = [20, 40, 60, 80, 100, 120, 140, 160];
+
+    for (const id of [
+      "mosfet_n",
+      "mosfet_p",
+      "pushbutton_no",
+      "pushbutton_nc",
+    ] as const) {
+      const sym = getElectricalSymbolById(id, "ansi")!;
+      for (const [dx, dy] of dirs) {
+        for (const span of spans) {
+          const end: [number, number] = [
+            start[0] + dx * span,
+            start[1] + dy * span,
+          ];
+          const layout = computeDraggedSchematicLayout(sym, start, end, GRID);
+          for (const [px, py] of layout.ports) {
+            expect(Math.abs(px - Math.round(px / GRID) * GRID)).toBeLessThan(
+              1e-5,
+            );
+            expect(Math.abs(py - Math.round(py / GRID) * GRID)).toBeLessThan(
+              1e-5,
+            );
+          }
+
+          if (id === "pushbutton_no" || id === "pushbutton_nc") {
+            const leftLead = layout.primitives[0];
+            const rightLead = layout.primitives[3];
+            expect(leftLead.kind).toBe("line");
+            expect(rightLead.kind).toBe("line");
+            if (leftLead.kind === "line" && rightLead.kind === "line") {
+              const leftLen = Math.hypot(
+                leftLead.points[1][0] - leftLead.points[0][0],
+                leftLead.points[1][1] - leftLead.points[0][1],
+              );
+              const rightLen = Math.hypot(
+                rightLead.points[1][0] - rightLead.points[0][0],
+                rightLead.points[1][1] - rightLead.points[0][1],
+              );
+              expect(leftLen).toBeGreaterThanOrEqual(6 - 1e-5);
+              expect(rightLen).toBeGreaterThanOrEqual(6 - 1e-5);
+            }
+          }
+        }
+      }
+    }
+  });
 });

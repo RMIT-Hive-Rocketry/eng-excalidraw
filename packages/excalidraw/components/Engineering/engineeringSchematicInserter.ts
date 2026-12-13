@@ -89,6 +89,7 @@ export class EngineeringSchematicInserter {
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
+    gridSize?: number | null,
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
@@ -96,7 +97,7 @@ export class EngineeringSchematicInserter {
     );
     if (symbol) {
       this.insertSchematicLayout(
-        computeDraggedSchematicLayout(symbol, start, end),
+        computeDraggedSchematicLayout(symbol, start, end, gridSize),
         false,
         symbol.id,
         undefined,
@@ -131,6 +132,7 @@ export class EngineeringSchematicInserter {
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
+    gridSize?: number | null,
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
@@ -138,7 +140,7 @@ export class EngineeringSchematicInserter {
         ? this.deps.getNextPidDesignator(symbolId)
         : undefined;
       this.insertSchematicLayout(
-        computeDraggedSchematicLayout(symbol, start, end),
+        computeDraggedSchematicLayout(symbol, start, end, gridSize),
         false,
         symbol.id,
         labelDesignator,

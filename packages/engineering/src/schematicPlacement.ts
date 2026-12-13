@@ -406,6 +406,7 @@ export const computeDraggedSchematicLayout = (
   symbol: SchematicSymbolDefinition,
   start: readonly [number, number],
   end: readonly [number, number],
+  gridSize?: number | null,
 ): ResolvedSchematicLayout => {
   const dragDx = end[0] - start[0];
   const dragDy = end[1] - start[1];
@@ -451,25 +452,64 @@ export const computeDraggedSchematicLayout = (
 
     const uLocal: [number, number] = [nativeDx / L0, nativeDy / L0];
     const negULocal: [number, number] = [-uLocal[0], -uLocal[1]];
+    const uWorld: [number, number] = [dragDx / dragLen, dragDy / dragLen];
     const nativeAngle = Math.atan2(nativeDy, nativeDx);
     let theta = dragAngle - nativeAngle;
+    let flipped = false;
     if (placement.nonPolarized && Math.cos(theta) < -1e-6) {
       theta = Math.atan2(Math.sin(theta + Math.PI), Math.cos(theta + Math.PI));
+      flipped = true;
     }
     if (Math.abs(theta) < 1e-6) {
       theta = 0;
     }
-    const localMid: [number, number] = [
-      (startAnchor[0] + endAnchor[0]) / 2,
-      (startAnchor[1] + endAnchor[1]) / 2,
-    ];
-    const effectiveLen = Math.max(dragLen, placement.minSpan ?? L0);
-    const ext = (effectiveLen - L0) / 2;
+
+    const activeGrid =
+      typeof gridSize === "number" && Number.isFinite(gridSize) && gridSize > 0
+        ? gridSize
+        : null;
+    const isCardinalDrag = Math.abs(dragDx) < 1e-6 || Math.abs(dragDy) < 1e-6;
+    const rawMinSpan = placement.minSpan ?? L0;
+    const effectiveMinSpan =
+      activeGrid && isCardinalDrag
+        ? Math.ceil((rawMinSpan - 1e-6) / activeGrid) * activeGrid
+        : rawMinSpan;
+    const effectiveLen = Math.max(dragLen, effectiveMinSpan);
+
+    // When a cardinal grid drag is shorter than the symbol's minimum span,
+    // anchor the start port at `start` rather than centering on `dragMid` so
+    // ports stay on exact grid intersections instead of shifting by half a cell.
+    const worldStart: [number, number] =
+      activeGrid && isCardinalDrag && dragLen < effectiveLen
+        ? [start[0], start[1]]
+        : [
+            dragMid[0] - (uWorld[0] * effectiveLen) / 2,
+            dragMid[1] - (uWorld[1] * effectiveLen) / 2,
+          ];
 
     const startPortIndices = placement.startPortIndices ?? [0];
     const endPortIndices = placement.endPortIndices ?? [1];
     const startPortSet = new Set(startPortIndices);
     const endPortSet = new Set(endPortIndices);
+    const hasUnextendedPort = symbol.ports.some(
+      (_, idx) => !startPortSet.has(idx) && !endPortSet.has(idx),
+    );
+    const totalExt = effectiveLen - L0;
+    let extStart = totalExt / 2;
+    let extEnd = totalExt / 2;
+    if (activeGrid && isCardinalDrag && hasUnextendedPort) {
+      // Keep unextended perpendicular ports (e.g. MOSFET Gate, solenoid coil)
+      // on grid intersections when totalExt / 2 would land on a half-grid offset.
+      const snappedHalf =
+        Math.floor(totalExt / 2 / activeGrid + 1e-6) * activeGrid;
+      if (flipped) {
+        extEnd = snappedHalf;
+        extStart = totalExt - extEnd;
+      } else {
+        extStart = snappedHalf;
+        extEnd = totalExt - extStart;
+      }
+    }
     const handledPortIndices = new Set<number>();
 
     const localPointsOverride = new Map<number, [number, number][]>();
@@ -501,8 +541,8 @@ export const computeDraggedSchematicLayout = (
           isDirectionAligned(origFirst, origSecond, uLocal)
         ) {
           ensureMutable()[0] = [
-            origFirst[0] - uLocal[0] * ext,
-            origFirst[1] - uLocal[1] * ext,
+            origFirst[0] - uLocal[0] * extStart,
+            origFirst[1] - uLocal[1] * extStart,
           ];
           handledPortIndices.add(pIdx);
         }
@@ -515,8 +555,8 @@ export const computeDraggedSchematicLayout = (
           isDirectionAligned(origFirst, origSecond, negULocal)
         ) {
           ensureMutable()[0] = [
-            origFirst[0] + uLocal[0] * ext,
-            origFirst[1] + uLocal[1] * ext,
+            origFirst[0] + uLocal[0] * extEnd,
+            origFirst[1] + uLocal[1] * extEnd,
           ];
           handledPortIndices.add(pIdx);
         }
@@ -532,8 +572,8 @@ export const computeDraggedSchematicLayout = (
           isDirectionAligned(origPrev, origLast, uLocal)
         ) {
           ensureMutable()[lastIdx] = [
-            origLast[0] + uLocal[0] * ext,
-            origLast[1] + uLocal[1] * ext,
+            origLast[0] + uLocal[0] * extEnd,
+            origLast[1] + uLocal[1] * extEnd,
           ];
           handledPortIndices.add(pIdx);
         }
@@ -546,8 +586,8 @@ export const computeDraggedSchematicLayout = (
           isDirectionAligned(origPrev, origLast, negULocal)
         ) {
           ensureMutable()[lastIdx] = [
-            origLast[0] - uLocal[0] * ext,
-            origLast[1] - uLocal[1] * ext,
+            origLast[0] - uLocal[0] * extStart,
+            origLast[1] - uLocal[1] * extStart,
           ];
           handledPortIndices.add(pIdx);
         }
@@ -560,32 +600,39 @@ export const computeDraggedSchematicLayout = (
 
     const localPorts: [number, number][] = symbol.ports.map(([px, py], idx) => {
       if (startPortSet.has(idx)) {
-        return [px - uLocal[0] * ext, py - uLocal[1] * ext];
+        return [px - uLocal[0] * extStart, py - uLocal[1] * extStart];
       }
       if (endPortSet.has(idx)) {
-        return [px + uLocal[0] * ext, py + uLocal[1] * ext];
+        return [px + uLocal[0] * extEnd, py + uLocal[1] * extEnd];
       }
       return [px, py];
     });
 
     const extraLocalLines: { points: readonly [number, number][] }[] = [];
-    if (ext > 0.5) {
-      symbol.ports.forEach((origPort, idx) => {
-        if (
-          (startPortSet.has(idx) || endPortSet.has(idx)) &&
-          !handledPortIndices.has(idx)
-        ) {
-          extraLocalLines.push({
-            points: [localPorts[idx], origPort],
-          });
-        }
-      });
-    }
+    symbol.ports.forEach((origPort, idx) => {
+      const needsStub =
+        (startPortSet.has(idx) && extStart > 0.5) ||
+        (endPortSet.has(idx) && extEnd > 0.5);
+      if (needsStub && !handledPortIndices.has(idx)) {
+        extraLocalLines.push({
+          points: [localPorts[idx], origPort],
+        });
+      }
+    });
+
+    const localExtStart: [number, number] = [
+      startAnchor[0] - uLocal[0] * extStart,
+      startAnchor[1] - uLocal[1] * extStart,
+    ];
+    const localExtEnd: [number, number] = [
+      endAnchor[0] + uLocal[0] * extEnd,
+      endAnchor[1] + uLocal[1] * extEnd,
+    ];
 
     return transformLayoutRigidly(
       symbol,
-      localMid,
-      dragMid,
+      flipped ? localExtEnd : localExtStart,
+      worldStart,
       theta,
       localPointsOverride,
       extraLocalLines,

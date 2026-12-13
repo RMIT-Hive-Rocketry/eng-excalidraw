@@ -504,7 +504,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       mode: "inline",
       startAnchor: [0, 30],
       endAnchor: [100, 30],
-      minSpan: 64,
+      minSpan: 60,
       nonPolarized: true,
     },
     primitives: [
@@ -574,7 +574,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       mode: "inline",
       startAnchor: [0, 30],
       endAnchor: [100, 30],
-      minSpan: 64,
+      minSpan: 60,
       nonPolarized: true,
     },
     primitives: [

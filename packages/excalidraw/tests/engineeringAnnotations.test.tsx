@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ARROW_TYPE,
@@ -332,6 +332,74 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
     expect(getBalloons()).toHaveLength(0);
     expect(h.state.engineeringBalloonCounter).toBe(1);
+  });
+
+  it("skips balloon counter scene scans on in-place drag mutations while still syncing structural or balloon text edits", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    act(() => {
+      h.app.setActiveTool({ type: "balloon" });
+    });
+    mouse.clickAt(100, 120);
+    expect(h.state.engineeringBalloonCounter).toBe(2);
+
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 200,
+      width: 60,
+      height: 40,
+    });
+    act(() => {
+      h.app.insertNewElement(rect);
+    });
+
+    const fingerprintSpy = vi.spyOn(
+      h.app.engineering as unknown as {
+        computeBalloonFingerprint: (els: readonly unknown[]) => string;
+      },
+      "computeBalloonFingerprint",
+    );
+    try {
+      // Simulate rapid drag/resize frames via Scene.mutateElement -> O(1) ref hit, 0 scene scans
+      act(() => {
+        for (let i = 1; i <= 10; i++) {
+          h.app.scene.mutateElement(
+            rect,
+            { x: 300 + i * 5 },
+            { informMutation: true, isDragging: true },
+          );
+        }
+      });
+      expect(fingerprintSpy).not.toHaveBeenCalled();
+
+      // In-place balloon metadata update via syncBalloonMetadataFromText still invalidates and syncs
+      const balloon = h.app.scene
+        .getNonDeletedElements()
+        .find((el) => el.customData?.engineering?.kind === "balloon")!;
+      const boundText = getBoundTextElement(
+        balloon,
+        h.app.scene.getNonDeletedElementsMap(),
+      )!;
+      act(() => {
+        h.app.scene.mutateElement(boundText, {
+          text: "5",
+          originalText: "5",
+        });
+        h.app.engineering.syncBalloonMetadataFromText(boundText, "5");
+      });
+      expect(fingerprintSpy).toHaveBeenCalledTimes(1);
+      expect(h.state.engineeringBalloonCounter).toBe(6);
+
+      // Deleting the balloon replaces the elements array and resets counter to 1
+      Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+      API.setSelectedElements([balloon]);
+      Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
+      expect(h.state.engineeringBalloonCounter).toBe(1);
+    } finally {
+      fingerprintSpy.mockRestore();
+    }
   });
 
   it("provides a Wire / Pipe tool with identical left-panel options to arrow, isolated defaults, proximity snapping, associative binding, and T-junctions", async () => {

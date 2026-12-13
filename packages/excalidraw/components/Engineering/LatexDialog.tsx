@@ -1,5 +1,11 @@
 import { CaptureUpdateAction } from "@excalidraw/history";
-import { MIME_TYPES, randomId } from "@excalidraw/common";
+import {
+  applyDarkModeFilter,
+  MIME_TYPES,
+  randomId,
+  removeDarkModeFilter,
+  THEME,
+} from "@excalidraw/common";
 import { newImageElement } from "@excalidraw/element";
 import {
   getEngineeringData,
@@ -59,6 +65,9 @@ export const LatexDialog = ({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const isDarkTheme = appState.theme === THEME.DARK;
+  const pickerColor = applyDarkModeFilter(color, isDarkTheme);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,8 +250,14 @@ export const LatexDialog = ({
           <input
             id="eng-latex-color"
             type="color"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
+            value={pickerColor}
+            onChange={(e) =>
+              setColor(
+                isDarkTheme
+                  ? removeDarkModeFilter(e.target.value)
+                  : e.target.value,
+              )
+            }
             style={{ flex: "0 0 42px", padding: "2px", height: "32px" }}
           />
           <label className="engineering-modal-form__checkbox">

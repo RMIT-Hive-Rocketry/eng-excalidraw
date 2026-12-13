@@ -1889,6 +1889,59 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(pPorts[1][1]).toBeCloseTo(160, 1);
     expect(pPorts[2][0]).toBeCloseTo(400, 1);
     expect(pPorts[2][1]).toBeCloseTo(320, 1);
+
+    // Odd-grid-cell drag (100px) on N-MOSFET keeps Gate, Drain, and Source on 20px grid in preview & scene
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("mosfet_n");
+    });
+    mouse.downAt(560, 160);
+    mouse.moveTo(560, 260);
+    const oddPreview = h.app.engineering.getLiveOverlay();
+    expect(oddPreview?.kind).toBe("schematic_preview");
+    if (oddPreview?.kind === "schematic_preview") {
+      for (const [px, py] of oddPreview.ports) {
+        expect(px % 20).toBeCloseTo(0, 4);
+        expect(py % 20).toBeCloseTo(0, 4);
+      }
+    }
+    mouse.up();
+    const oddPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-3)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(oddPorts).toEqual([
+      [500, 200],
+      [560, 160],
+      [560, 260],
+    ]);
+
+    // Short drag (20px < minSpan 80px) anchors Drain at start (700, 160) so all 3 ports stay on 20px grid
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("mosfet_n");
+    });
+    mouse.downAt(700, 160);
+    mouse.moveTo(700, 180);
+    const shortPreview = h.app.engineering.getLiveOverlay();
+    expect(shortPreview?.kind).toBe("schematic_preview");
+    if (shortPreview?.kind === "schematic_preview") {
+      expect(shortPreview.ports).toEqual([
+        [640, 200],
+        [700, 160],
+        [700, 240],
+      ]);
+    }
+    mouse.up();
+    const shortPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-3)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(shortPorts).toEqual([
+      [640, 200],
+      [700, 160],
+      [700, 240],
+    ]);
   });
 
   it("renders Momentary button (NO) and (NC) in electrical symbols dropdown and places 2 grid-aligned ports cleanly", async () => {
@@ -1940,5 +1993,55 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(ncPorts[0][1]).toBeCloseTo(300, 1);
     expect(ncPorts[1][0]).toBeCloseTo(360, 1);
     expect(ncPorts[1][1]).toBeCloseTo(300, 1);
+
+    // Short drag (40px < minSpan 60px) on NO button snaps to 60px grid span in preview & scene
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("pushbutton_no");
+    });
+    mouse.downAt(200, 400);
+    mouse.moveTo(240, 400);
+    const shortNoPreview = h.app.engineering.getLiveOverlay();
+    expect(shortNoPreview?.kind).toBe("schematic_preview");
+    if (shortNoPreview?.kind === "schematic_preview") {
+      expect(shortNoPreview.ports).toEqual([
+        [200, 400],
+        [260, 400],
+      ]);
+    }
+    mouse.up();
+    const shortNoPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-2)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(shortNoPorts).toEqual([
+      [200, 400],
+      [260, 400],
+    ]);
+
+    // 60px drag on NC button places ports on exact 20px grid intersections
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("pushbutton_nc");
+    });
+    mouse.downAt(200, 500);
+    mouse.moveTo(260, 500);
+    const shortNcPreview = h.app.engineering.getLiveOverlay();
+    expect(shortNcPreview?.kind).toBe("schematic_preview");
+    if (shortNcPreview?.kind === "schematic_preview") {
+      expect(shortNcPreview.ports).toEqual([
+        [200, 500],
+        [260, 500],
+      ]);
+    }
+    mouse.up();
+    const shortNcPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-2)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(shortNcPorts).toEqual([
+      [200, 500],
+      [260, 500],
+    ]);
   });
 });

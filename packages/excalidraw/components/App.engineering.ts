@@ -13,6 +13,7 @@ import {
   bindBindingElementToFixedPoint,
   computeLinearDimensionOffsetForSnaps,
   findDimensionSnapTarget,
+  getBoundTextElement,
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
   isBindableElement,
@@ -55,7 +56,11 @@ import {
 } from "@excalidraw/engineering";
 import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
 
-import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
+import type {
+  ExcalidrawElement,
+  NonDeletedExcalidrawElement,
+  ToolType,
+} from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
 import { t } from "../i18n";
@@ -203,6 +208,7 @@ export class AppEngineering {
     rawStart: [number, number];
     current: [number, number];
     altKey: boolean;
+    ctrlOrCmd?: boolean;
     snappedStart?: [number, number] | null;
     snappedEnd?: [number, number] | null;
     startSnap?: DimensionSnapTarget | null;
@@ -231,6 +237,9 @@ export class AppEngineering {
   private pendingPidSymbolId: PidSymbolId | null = null;
   private symbolPlacementRotationSteps: 0 | 1 | 2 | 3 = 0;
   private lastBalloonFingerprint = "";
+  private lastBalloonElementsRef:
+    | readonly NonDeletedExcalidrawElement[]
+    | null = null;
   private pendingSyncedBalloonCounter: number | null = null;
 
   constructor(private app: App) {
@@ -880,6 +889,7 @@ export class AppEngineering {
       rawStart: pt,
       current: effectiveStart,
       altKey: event.altKey,
+      ctrlOrCmd: Boolean(event[KEYS.CTRL_OR_CMD]),
       snappedStart,
       snappedEnd: null,
       startSnap: dimensionStartSnap,
@@ -975,6 +985,7 @@ export class AppEngineering {
         ...this.dragState,
         current,
         altKey: Boolean(event.altKey),
+        ctrlOrCmd,
         snappedEnd,
         endSnap,
       };
@@ -1207,6 +1218,9 @@ export class AppEngineering {
       const symbolId = this.pendingElectricalSymbolId;
       if (symbolId) {
         const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
+        const gridSize = childEvent[KEYS.CTRL_OR_CMD]
+          ? null
+          : this.app.getEffectiveGridSize();
         const dragSpan = Math.hypot(
           drag.current[0] - drag.start[0],
           drag.current[1] - drag.start[1],
@@ -1224,6 +1238,7 @@ export class AppEngineering {
             drag.start,
             drag.current,
             autoConnectPorts,
+            gridSize,
           );
         }
       }
@@ -1235,6 +1250,9 @@ export class AppEngineering {
       const symbolId = this.pendingPidSymbolId;
       if (symbolId) {
         const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
+        const gridSize = childEvent[KEYS.CTRL_OR_CMD]
+          ? null
+          : this.app.getEffectiveGridSize();
         const dragSpan = Math.hypot(
           drag.current[0] - drag.start[0],
           drag.current[1] - drag.start[1],
@@ -1252,6 +1270,7 @@ export class AppEngineering {
             drag.start,
             drag.current,
             autoConnectPorts,
+            gridSize,
           );
         }
       }
@@ -1463,8 +1482,16 @@ export class AppEngineering {
         const symbol = this.resolveActiveSchematicSymbol(tool);
         if (symbol) {
           const isDragged = span >= SCHEMATIC_DRAG_THRESHOLD;
+          const dragGridSize = this.dragState.ctrlOrCmd
+            ? null
+            : this.app.getEffectiveGridSize();
           let layout = isDragged
-            ? computeDraggedSchematicLayout(symbol, start, current)
+            ? computeDraggedSchematicLayout(
+                symbol,
+                start,
+                current,
+                dragGridSize,
+              )
             : computeAnchoredSchematicLayout(
                 symbol,
                 start,
@@ -1612,23 +1639,30 @@ export class AppEngineering {
     return null;
   };
 
-  private computeBalloonFingerprint = (): string => {
-    const elements = this.app.scene.getNonDeletedElements();
-    const textByContainer = new Map<string, string>();
+  private computeBalloonFingerprint = (
+    elements: readonly NonDeletedExcalidrawElement[],
+  ): string => {
+    let balloons: NonDeletedExcalidrawElement[] | null = null;
     for (const el of elements) {
-      if (el.type === "text" && el.containerId) {
-        textByContainer.set(el.containerId, el.originalText ?? el.text ?? "");
+      if (getEngineeringData(el)?.kind === "balloon") {
+        (balloons ??= []).push(el);
       }
     }
+    if (!balloons) {
+      return "";
+    }
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
     const entries: string[] = [];
-    for (const el of elements) {
+    for (const el of balloons) {
       const eng = getEngineeringData(el);
       if (eng?.kind !== "balloon") {
         continue;
       }
-      const liveText = textByContainer.get(el.id);
-      if (liveText !== undefined) {
-        entries.push(`${el.id}:${liveText}`);
+      const boundText = getBoundTextElement(el, elementsMap);
+      if (boundText) {
+        entries.push(
+          `${el.id}:${boundText.originalText ?? boundText.text ?? ""}`,
+        );
       } else {
         entries.push(
           `${el.id}:${eng.prefix ?? ""}:${eng.style ?? "numeric"}:${
@@ -1640,19 +1674,33 @@ export class AppEngineering {
     return entries.join("|");
   };
 
+  /**
+   * Synchronizes `engineeringBalloonCounter` with the highest balloon in the
+   * scene without scanning on every drag/resize frame.
+   *
+   * Why the array-reference check works without a debounce timer:
+   * `Scene.replaceAllElements` (add, delete, paste, undo/redo, import, clear,
+   * WYSIWYG text submit, and immutable inspector edits) always allocates a new
+   * `nonDeletedElements` array reference, whereas `Scene.mutateElement`
+   * (60 fps drag/resize/routing updates) mutates elements in place and keeps
+   * the exact same array reference. Checking `elements === lastBalloonElementsRef`
+   * therefore skips all drag frames in O(1) while still syncing synchronously
+   * on every structural or balloon-specific edit.
+   */
   public syncBalloonCounterFromScene = (force = false): void => {
-    const fingerprint = this.computeBalloonFingerprint();
+    const elements = this.app.scene.getNonDeletedElements();
+    if (!force && elements === this.lastBalloonElementsRef) {
+      return;
+    }
+    this.lastBalloonElementsRef = elements;
+    const fingerprint = this.computeBalloonFingerprint(elements);
     if (!force && fingerprint === this.lastBalloonFingerprint) {
       return;
     }
     this.lastBalloonFingerprint = fingerprint;
     const prefix = this.app.state.engineeringBalloonPrefix || "";
     const style = this.app.state.engineeringBalloonStyle || "numeric";
-    const nextNum = getNextBalloonNumber(
-      this.app.scene.getNonDeletedElements(),
-      prefix,
-      style,
-    );
+    const nextNum = getNextBalloonNumber(elements, prefix, style);
     this.pendingSyncedBalloonCounter = nextNum;
     if (this.app.state.engineeringBalloonCounter !== nextNum) {
       this.app.setState({ engineeringBalloonCounter: nextNum });
@@ -1688,6 +1736,7 @@ export class AppEngineering {
     const parsedNum = parseBalloonLabel(nextText, curPrefix, curStyle);
     if (parsedNum !== null) {
       if (eng.number !== parsedNum) {
+        this.lastBalloonElementsRef = null;
         this.app.scene.mutateElement(container, {
           customData: {
             ...container.customData,
@@ -1709,6 +1758,7 @@ export class AppEngineering {
       eng.number !== parts.number ||
       eng.style !== parts.style
     ) {
+      this.lastBalloonElementsRef = null;
       this.app.scene.mutateElement(container, {
         customData: {
           ...container.customData,
@@ -1741,12 +1791,14 @@ export class AppEngineering {
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
+    gridSize?: number | null,
   ): void =>
     this.schematicInserter.insertDraggedElectricalSymbol(
       symbolId,
       start,
       end,
       autoConnectPorts,
+      gridSize,
     );
 
   public insertPidSymbol = (
@@ -1767,12 +1819,14 @@ export class AppEngineering {
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
+    gridSize?: number | null,
   ): void =>
     this.schematicInserter.insertDraggedPidSymbol(
       symbolId,
       start,
       end,
       autoConnectPorts,
+      gridSize,
     );
 
   public insertAerospaceMarker = (

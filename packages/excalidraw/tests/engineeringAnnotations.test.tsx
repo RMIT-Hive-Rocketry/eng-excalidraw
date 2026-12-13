@@ -8,13 +8,18 @@ import {
   ENGINEERING_SIDEBAR_TAB,
   KEYS,
 } from "@excalidraw/common";
-import { getBoundTextElement, updateBoundElements } from "@excalidraw/element";
+import {
+  getBoundTextElement,
+  isFrameLikeElement,
+  updateBoundElements,
+} from "@excalidraw/element";
 import {
   fromAlphaSequence,
   getNextBalloonNumber,
   parseBalloonLabel,
 } from "@excalidraw/engineering";
 
+import { actionWrapSelectionInFrame } from "../actions/actionFrame";
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
@@ -593,5 +598,79 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     fireEvent.click(trigger);
     const wireMenuItem = await screen.findByTestId("toolbar-wire");
     expect(wireMenuItem.textContent).toContain("W / Shift+W");
+  });
+
+  it("shows a Shift+W toast popup when pressing W wraps selected items in a frame, without firing on unwrap, text wrap, or UI frame action", async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Selecting a rectangle and pressing W wraps it in a frame and shows the Shift+W toast
+    const rect1 = API.createElement({
+      type: "rectangle",
+      id: "frame-wrap-rect-1",
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 80,
+    });
+    API.setElements([rect1]);
+    API.setSelectedElements([rect1]);
+
+    Keyboard.keyPress(KEYS.W);
+    expect(
+      h.elements.some((el) => isFrameLikeElement(el) && !el.isDeleted),
+    ).toBe(true);
+    expect(h.state.toast?.message).toContain("Shift+W");
+    expect(await screen.findByText(/Use Shift\+W/i)).toBeTruthy();
+
+    // 2. Pressing W again to unwrap the frame does not show the toast
+    API.setAppState({ toast: null });
+    Keyboard.keyPress(KEYS.W);
+    expect(
+      h.elements.some((el) => isFrameLikeElement(el) && !el.isDeleted),
+    ).toBe(false);
+    expect(h.state.toast).toBeNull();
+
+    // 3. Pressing W on rectangle + standalone text binds text instead of creating a frame -> no toast
+    const rect2 = API.createElement({
+      type: "rectangle",
+      id: "frame-wrap-rect-2",
+      x: 300,
+      y: 100,
+      width: 120,
+      height: 80,
+    });
+    const labelText = API.createElement({
+      type: "text",
+      id: "frame-wrap-text-2",
+      x: 460,
+      y: 120,
+      text: "label",
+    });
+    API.setElements([rect2, labelText]);
+    API.setSelectedElements([rect2, labelText]);
+
+    Keyboard.keyPress(KEYS.W);
+    expect((labelText as any).containerId).toBe(rect2.id);
+    expect(h.state.toast).toBeNull();
+
+    // 4. Executing actionWrapSelectionInFrame via UI does not trigger the keyboard W hint toast
+    const rect3 = API.createElement({
+      type: "rectangle",
+      id: "frame-wrap-rect-3",
+      x: 500,
+      y: 100,
+      width: 120,
+      height: 80,
+    });
+    API.setElements([rect3]);
+    API.setSelectedElements([rect3]);
+    act(() => {
+      h.app.actionManager.executeAction(actionWrapSelectionInFrame, "ui");
+    });
+    expect(
+      h.elements.some((el) => isFrameLikeElement(el) && !el.isDeleted),
+    ).toBe(true);
+    expect(h.state.toast).toBeNull();
   });
 });

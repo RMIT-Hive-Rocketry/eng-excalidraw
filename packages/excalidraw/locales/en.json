@@ -913,6 +913,7 @@
     "cursorCoordsLabel": "Cursor coordinates",
     "gridSnappingLabel": "Grid snapping",
     "gridSnappingEnable": "Enable grid snapping",
-    "gridSnappingDisable": "Disable grid snapping"
+    "gridSnappingDisable": "Disable grid snapping",
+    "wrapFrameUseShiftWToast": "Wrapped selection in a frame. Want the Wire / Pipe tool instead? Use Shift+W while items are selected."
   }
 }

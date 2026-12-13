@@ -12,6 +12,7 @@ import { getShortcutKey } from "../shortcut";
 
 import { useExcalidrawActionManager } from "./App.context";
 import { Dialog } from "./Dialog";
+import { EngineeringHelpSection } from "./Engineering/EngineeringHelpSection";
 import { ExternalLinkIcon, GithubIcon, youtubeIcon } from "./icons";
 
 import "./HelpDialog.scss";
@@ -523,6 +524,7 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             />
           </ShortcutIsland>
         </Section>
+        <EngineeringHelpSection />
       </Dialog>
     </>
   );

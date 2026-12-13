@@ -3,6 +3,11 @@
 - For new DOM/browser API usage, use `app.ownerDocument` and `app.ownerWindow` instead of globals; without `app`, derive them from the mounted node's `ownerDocument` and its `defaultView`.
 - When overriding properties of an existing type, prefer `Merge<Base, Overrides>` from `@excalidraw/common/utility-types` over `Omit<Base, keyof Overrides> & Overrides`.
 
+# eng-excalidraw
+
+- Keep the in-app `eng-excalidraw` Help guide in `packages/excalidraw/components/Engineering/EngineeringHelpSection.tsx` (rendered at the bottom of `packages/excalidraw/components/HelpDialog.tsx`) up to date whenever adding, modifying, or removing any `eng-excalidraw` tool, interaction, sidebar control, symbol library feature, or `.excalidraw` file-compatibility behavior.
+- Remove entries for deleted features so the Help tab only documents live functionality, and update the corresponding Help dialog tests in `packages/excalidraw/tests/engineeringToolbar.test.tsx`.
+
 # Crowdin (translations)
 
 Crowdin is the source of truth for `packages/excalidraw/locales/*.json` (except `en.json`). The GitHub integration reads `en.json` from `master` (Crowdin branch `master`, hence `-b master` on every CLI command) and pushes translations to `l10n_master`; edits committed straight to locale files are overwritten on its next sync.

@@ -740,4 +740,41 @@
       }
     }
   }
+
+  .engineering-help {
+    margin-top: 1.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--dialog-border-color);
+
+    &__item {
+      border-bottom: 1px solid var(--dialog-border-color);
+      padding: 0.5rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.8125rem;
+
+      &:last-child {
+        border-bottom: none;
+      }
+    }
+
+    &__item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    &__item-title {
+      font-weight: 600;
+      color: var(--color-on-surface);
+    }
+
+    &__item-desc {
+      margin: 0;
+      line-height: 1.4;
+      color: var(--color-text-secondary);
+    }
+  }
 }

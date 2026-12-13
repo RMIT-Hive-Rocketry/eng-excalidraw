@@ -13,6 +13,7 @@ import {
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
 } from "../components/App.engineering";
+import { ENGINEERING_HELP_GROUPS } from "../components/Engineering/EngineeringHelpSection";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { Excalidraw } from "../index";
 
@@ -251,5 +252,29 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     expect(h.state.currentItemStrokeWidthKey).toBe("bold");
     expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
     expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("renders eng-excalidraw feature guide at the bottom of the Help dialog", async () => {
+    await render(<Excalidraw />);
+
+    act(() => {
+      API.setAppState({ openDialog: { name: "help" } });
+    });
+
+    const helpSection = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-testid="engineering-help-section"]',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    const dialogModal = helpSection.closest(".HelpDialog");
+    expect(dialogModal).toBeTruthy();
+    expect(helpSection.parentElement?.lastElementChild).toBe(helpSection);
+    expect(screen.getByText("How to use eng-excalidraw")).toBeTruthy();
+    for (const group of ENGINEERING_HELP_GROUPS) {
+      expect(screen.getByText(group.caption)).toBeTruthy();
+    }
   });
 });

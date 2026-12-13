@@ -29,7 +29,7 @@ const BraveMeasureTextError = () => {
         <Trans
           i18nKey="errors.brave_measure_text_error.line4"
           issueLink={(el) => (
-            <a href="https://github.com/excalidraw/excalidraw/issues/new">
+            <a href="https://github.com/RMIT-Hive-Rocketry/eng-excalidraw/issues/new">
               {el}
             </a>
           )}

@@ -13,7 +13,7 @@ export type AerospaceMarkerDefinition =
 export const AEROSPACE_MARKERS: readonly AerospaceMarkerDefinition[] = [
   {
     id: "cg_marker",
-    label: "Center of Gravity (CG)",
+    label: "Center of gravity (CG)",
     width: 48,
     height: 48,
     ports: [[24, 24]],
@@ -84,7 +84,7 @@ export const AEROSPACE_MARKERS: readonly AerospaceMarkerDefinition[] = [
   },
   {
     id: "cp_marker",
-    label: "Center of Pressure (CP)",
+    label: "Center of pressure (CP)",
     width: 48,
     height: 48,
     ports: [[24, 24]],

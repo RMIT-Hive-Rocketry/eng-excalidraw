@@ -735,19 +735,19 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
 
     const solenoidListItem = screen.getByTestId("pinned-pid-solenoid_valve");
-    expect(solenoidListItem.textContent).toContain("Solenoid Valve");
+    expect(solenoidListItem.textContent).toContain("Solenoid valve");
     expect(screen.getByTestId("pinned-pid-needle_valve").textContent).toContain(
-      "Needle Valve",
+      "Needle valve",
     );
 
     const valvesCat = screen.getByTestId("pinned-pid-category-valves");
     const safetyCat = screen.getByTestId("pinned-pid-category-safety");
     const equipmentCat = screen.getByTestId("pinned-pid-category-equipment");
     const sensorsCat = screen.getByTestId("pinned-pid-category-sensors");
-    expect(valvesCat.textContent).toContain("Valves & Flow Control");
-    expect(safetyCat.textContent).toContain("Safety & Relief");
-    expect(equipmentCat.textContent).toContain("Equipment & Vessels");
-    expect(sensorsCat.textContent).toContain("Sensors & Instrumentation");
+    expect(valvesCat.textContent).toContain("Valves & flow control");
+    expect(safetyCat.textContent).toContain("Safety & relief");
+    expect(equipmentCat.textContent).toContain("Equipment & vessels");
+    expect(sensorsCat.textContent).toContain("Sensors & instrumentation");
     expect(valvesCat.contains(solenoidListItem)).toBe(true);
     expect(
       safetyCat.contains(screen.getByTestId("pinned-pid-relief_valve")),

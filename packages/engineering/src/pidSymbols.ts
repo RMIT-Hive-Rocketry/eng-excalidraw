@@ -31,7 +31,7 @@ export type PidSymbolDefinition = SchematicSymbolDefinition<PidSymbolId>;
 export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   {
     id: "manual_valve",
-    label: "Manual Valve",
+    label: "Manual valve",
     width: 100,
     height: 64,
     ports: [
@@ -103,7 +103,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "needle_valve",
-    label: "Needle Valve",
+    label: "Needle valve",
     width: 100,
     height: 64,
     ports: [
@@ -175,7 +175,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "ball_valve",
-    label: "Ball Valve",
+    label: "Ball valve",
     width: 100,
     height: 40,
     ports: [
@@ -240,7 +240,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "solenoid_valve",
-    label: "Solenoid Valve",
+    label: "Solenoid valve",
     width: 100,
     height: 76,
     ports: [
@@ -322,7 +322,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "check_valve",
-    label: "Check Valve",
+    label: "Check valve",
     width: 100,
     height: 44,
     ports: [
@@ -388,7 +388,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "pressure_regulator",
-    label: "Pressure Regulator",
+    label: "Pressure regulator",
     width: 100,
     height: 76,
     ports: [
@@ -477,7 +477,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "relief_valve",
-    label: "Relief Valve (PRV)",
+    label: "Relief valve (PRV)",
     width: 72,
     height: 84,
     ports: [
@@ -556,7 +556,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "burst_disc",
-    label: "Burst Disc",
+    label: "Burst disc",
     width: 96,
     height: 48,
     ports: [
@@ -625,7 +625,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "filter",
-    label: "Filter / Strainer",
+    label: "Filter / strainer",
     width: 100,
     height: 48,
     ports: [
@@ -729,7 +729,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "tank",
-    label: "Pressure Vessel / Tank",
+    label: "Pressure vessel / tank",
     width: 72,
     height: 120,
     ports: [
@@ -803,7 +803,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "pressure_sensor",
-    label: "Pressure Transmitter (PT)",
+    label: "Pressure transmitter (PT)",
     width: 56,
     height: 80,
     ports: [[28, 80]],
@@ -848,7 +848,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "temp_sensor",
-    label: "Temperature Sensor (TT)",
+    label: "Temperature sensor (TT)",
     width: 56,
     height: 80,
     ports: [[28, 80]],
@@ -893,7 +893,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "flow_meter",
-    label: "Flow Meter (FT)",
+    label: "Flow meter (FT)",
     width: 56,
     height: 80,
     ports: [[28, 80]],
@@ -983,7 +983,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "load_cell",
-    label: "Load Cell (LC)",
+    label: "Load cell (LC)",
     width: 56,
     height: 80,
     ports: [[28, 80]],
@@ -1028,7 +1028,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "capacitive_fill_sensor",
-    label: "Capacitive Fill Sensor (LT)",
+    label: "Capacitive fill sensor (LT)",
     width: 56,
     height: 80,
     ports: [[28, 80]],
@@ -1153,7 +1153,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
   {
     id: "heat_exchanger",
-    label: "Heat Exchanger",
+    label: "Heat exchanger",
     width: 104,
     height: 60,
     ports: [
@@ -1295,10 +1295,10 @@ export interface PidSymbolCategory {
 }
 
 export const PID_SYMBOL_CATEGORIES: readonly PidSymbolCategory[] = [
-  { id: "valves", label: "Valves & Flow Control" },
-  { id: "safety", label: "Safety & Relief" },
-  { id: "equipment", label: "Equipment & Vessels" },
-  { id: "sensors", label: "Sensors & Instrumentation" },
+  { id: "valves", label: "Valves & flow control" },
+  { id: "safety", label: "Safety & relief" },
+  { id: "equipment", label: "Equipment & vessels" },
+  { id: "sensors", label: "Sensors & instrumentation" },
 ];
 
 export const PID_SYMBOL_CATEGORY_MAP: Record<PidSymbolId, PidSymbolCategoryId> =

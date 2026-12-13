@@ -308,7 +308,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   },
   {
     id: "battery",
-    label: "DC Battery",
+    label: "DC battery",
     width: 100,
     height: 56,
     ports: [
@@ -382,7 +382,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   },
   {
     id: "ac_source",
-    label: "AC Source",
+    label: "AC source",
     width: 104,
     height: 56,
     ports: [
@@ -433,7 +433,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   },
   {
     id: "switch",
-    label: "SPST Switch",
+    label: "SPST switch",
     width: 108,
     height: 36,
     ports: [
@@ -489,7 +489,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   },
   {
     id: "opamp",
-    label: "Op-Amp",
+    label: "Op-amp",
     width: 120,
     height: 80,
     ports: [
@@ -755,7 +755,7 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
   ANSI_BY_ID.switch,
   {
     id: "opamp",
-    label: "Op-Amp",
+    label: "Op-amp",
     width: 120,
     height: 80,
     ports: [

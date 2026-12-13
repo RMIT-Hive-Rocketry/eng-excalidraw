@@ -12,6 +12,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { STORAGE_KEYS } from "../app_constants";
 
 export const CLOUDFLARE_TRACE_URL = "/cdn-cgi/trace";
+const DEFAULT_GEO_TIMEOUT_MS = 1500;
 
 export const hasSavedEngineeringScale = (storage?: Storage): boolean => {
   try {
@@ -38,7 +39,7 @@ export const hasSavedEngineeringScale = (storage?: Storage): boolean => {
 
 export const detectCloudflareCountry = async (
   fetchImpl?: typeof fetch,
-  timeoutMs = 1500,
+  timeoutMs = DEFAULT_GEO_TIMEOUT_MS,
 ): Promise<string | null> => {
   if (
     !fetchImpl &&

@@ -1,4 +1,4 @@
-import { getEngineeringData } from "@excalidraw/engineering";
+import { GEOMETRY_EPSILON, getEngineeringData } from "@excalidraw/engineering";
 import { pointFrom, pointRotateRads, type GlobalPoint } from "@excalidraw/math";
 
 import { isLinearElement } from "./typeChecks";
@@ -15,6 +15,11 @@ export interface WireJunctionDot {
 
 const ENDPOINT_TOLERANCE_PX = 3;
 const MERGE_TOLERANCE_PX = 4;
+const MIN_JUNCTION_DOT_RADIUS_PX = 3.5;
+const JUNCTION_DOT_STROKE_SCALE = 1.5;
+const JUNCTION_DOT_STROKE_OFFSET_PX = 1.5;
+const DUPLICATE_VERTEX_EPSILON_PX = 1e-3;
+const MIN_JUNCTION_BRANCH_COUNT = 3;
 
 const closestPointOnSegment = (
   px: number,
@@ -27,7 +32,7 @@ const closestPointOnSegment = (
   const dx = bx - ax;
   const dy = by - ay;
   const lenSq = dx * dx + dy * dy;
-  if (lenSq <= 1e-6) {
+  if (lenSq <= GEOMETRY_EPSILON) {
     return [ax, ay];
   }
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
@@ -98,7 +103,10 @@ interface JunctionCandidate {
 }
 
 const computeDotRadius = (strokeWidth: number): number =>
-  Math.max(3.5, strokeWidth * 1.5 + 1.5);
+  Math.max(
+    MIN_JUNCTION_DOT_RADIUS_PX,
+    strokeWidth * JUNCTION_DOT_STROKE_SCALE + JUNCTION_DOT_STROKE_OFFSET_PX,
+  );
 
 interface CachedWireEntry {
   element: ExcalidrawLinearElement;
@@ -201,7 +209,10 @@ export const computeWireJunctionDots = (
       }
       if (i > 0) {
         const prevPt = vertices[i - 1];
-        if (Math.hypot(vx - prevPt[0], vy - prevPt[1]) > 1e-3) {
+        if (
+          Math.hypot(vx - prevPt[0], vy - prevPt[1]) >
+          DUPLICATE_VERTEX_EPSILON_PX
+        ) {
           segments.push([prevPt, vertices[i]]);
         }
       }
@@ -344,7 +355,7 @@ export const computeWireJunctionDots = (
   }
 
   for (const cluster of clusters) {
-    if (cluster.entries.length < 3) {
+    if (cluster.entries.length < MIN_JUNCTION_BRANCH_COUNT) {
       continue;
     }
     const distinctWireIds = new Set(cluster.entries.map((e) => e.wire.id));

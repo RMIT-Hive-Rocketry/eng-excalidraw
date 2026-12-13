@@ -1,3 +1,4 @@
+import { GEOMETRY_EPSILON } from "./geometry";
 import { formatPidBubbleTag } from "./pidSymbols";
 
 import type {
@@ -9,8 +10,27 @@ import type {
 } from "./types";
 
 export const SCHEMATIC_DRAG_THRESHOLD = 12;
+export const DEFAULT_ORTHOGONAL_SNAP_TOLERANCE_DEG = 4;
 
 const POINT_MATCH_EPSILON = 0.5;
+const DIRECTION_ALIGNMENT_COS_THRESHOLD = 0.99;
+const TEXT_APPROX_CHAR_WIDTH_RATIO = 0.3;
+const TEXT_APPROX_BASELINE_RATIO = 0.625;
+const DEFAULT_ROTATABLE_BODY_RADIUS_PX = 28;
+const PID_LABEL_BOX_GAP_PX = 8;
+const PID_LABEL_BOX_HEIGHT_PX = 24;
+const PID_LABEL_BOX_MIN_WIDTH_PX = 56;
+const PID_LABEL_BOX_CHAR_WIDTH_PX = 11;
+const PID_LABEL_BOX_PAD_X_PX = 22;
+const PID_LABEL_FONT_SIZE_PX = 13;
+const PID_BUBBLE_COMPACT_FONT_SIZE_PX = 12;
+const PID_BUBBLE_COMPACT_TEXT_THRESHOLD = 3;
+const PID_BUBBLE_TEXT_OFFSET_Y_PX = 12;
+const PID_ANCHOR_LABEL_MIN_WIDTH_PX = 24;
+const PID_ANCHOR_LABEL_CHAR_WIDTH_PX = 8.2;
+const PID_ANCHOR_LABEL_HEIGHT_PX = 16;
+const PID_ANCHOR_LABEL_GAP_PX = 6;
+const PID_FALLBACK_LABEL_OFFSET_Y_PX = 14;
 
 const distance = (a: readonly [number, number], b: readonly [number, number]) =>
   Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -29,10 +49,10 @@ const isDirectionAligned = (
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   const len = Math.hypot(dx, dy);
-  if (len <= 1e-6) {
+  if (len <= GEOMETRY_EPSILON) {
     return false;
   }
-  return (dx * dir[0] + dy * dir[1]) / len > 0.99;
+  return (dx * dir[0] + dy * dir[1]) / len > DIRECTION_ALIGNMENT_COS_THRESHOLD;
 };
 
 const transformPoint = (
@@ -64,8 +84,8 @@ const estimateTextVisualCenter = (prim: {
     return [prim.x, prim.y];
   }
   return [
-    prim.x + prim.text.length * prim.fontSize * 0.3,
-    prim.y + prim.fontSize * 0.625,
+    prim.x + prim.text.length * prim.fontSize * TEXT_APPROX_CHAR_WIDTH_RATIO,
+    prim.y + prim.fontSize * TEXT_APPROX_BASELINE_RATIO,
   ];
 };
 
@@ -76,7 +96,7 @@ const estimateTextVisualCenter = (prim: {
 export const snapDragEndToOrthogonal = (
   start: readonly [number, number],
   current: readonly [number, number],
-  toleranceDeg = 4,
+  toleranceDeg = DEFAULT_ORTHOGONAL_SNAP_TOLERANCE_DEG,
 ): [number, number] => {
   const dx = current[0] - start[0];
   const dy = current[1] - start[1];
@@ -104,7 +124,7 @@ export const computeClickSchematicLayout = (
   originY: number,
   rotationRad = 0,
 ): ResolvedSchematicLayout => {
-  if (Math.abs(rotationRad) >= 1e-6) {
+  if (Math.abs(rotationRad) >= GEOMETRY_EPSILON) {
     return transformLayoutRigidly(
       symbol,
       [symbol.width / 2, symbol.height / 2],
@@ -217,7 +237,7 @@ export const computeAnchoredSchematicLayout = (
   rotationRad = 0,
 ): ResolvedSchematicLayout => {
   const localAnchor = getSchematicPlacementAnchor(symbol);
-  if (Math.abs(rotationRad) >= 1e-6) {
+  if (Math.abs(rotationRad) >= GEOMETRY_EPSILON) {
     return transformLayoutRigidly(
       symbol,
       localAnchor,
@@ -312,7 +332,8 @@ const transformLayoutRigidly = (
           cy,
           width: prim.width,
           height: prim.height,
-          angle: Math.abs(prim.width - prim.height) < 1e-6 ? 0 : theta,
+          angle:
+            Math.abs(prim.width - prim.height) < GEOMETRY_EPSILON ? 0 : theta,
           filled: prim.filled,
           strokeStyle: prim.strokeStyle,
           boundTextDefaults: prim.boundTextDefaults,
@@ -412,7 +433,7 @@ export const computeDraggedSchematicLayout = (
   const dragDy = end[1] - start[1];
   const dragLen = Math.hypot(dragDx, dragDy);
 
-  if (dragLen < 1e-6) {
+  if (dragLen < GEOMETRY_EPSILON) {
     return computeClickSchematicLayout(
       symbol,
       start[0] - symbol.width / 2,
@@ -442,7 +463,7 @@ export const computeDraggedSchematicLayout = (
     const nativeDx = endAnchor[0] - startAnchor[0];
     const nativeDy = endAnchor[1] - startAnchor[1];
     const L0 = Math.hypot(nativeDx, nativeDy);
-    if (L0 < 1e-6) {
+    if (L0 < GEOMETRY_EPSILON) {
       return computeClickSchematicLayout(
         symbol,
         dragMid[0] - symbol.width / 2,
@@ -456,11 +477,11 @@ export const computeDraggedSchematicLayout = (
     const nativeAngle = Math.atan2(nativeDy, nativeDx);
     let theta = dragAngle - nativeAngle;
     let flipped = false;
-    if (placement.nonPolarized && Math.cos(theta) < -1e-6) {
+    if (placement.nonPolarized && Math.cos(theta) < -GEOMETRY_EPSILON) {
       theta = Math.atan2(Math.sin(theta + Math.PI), Math.cos(theta + Math.PI));
       flipped = true;
     }
-    if (Math.abs(theta) < 1e-6) {
+    if (Math.abs(theta) < GEOMETRY_EPSILON) {
       theta = 0;
     }
 
@@ -468,11 +489,13 @@ export const computeDraggedSchematicLayout = (
       typeof gridSize === "number" && Number.isFinite(gridSize) && gridSize > 0
         ? gridSize
         : null;
-    const isCardinalDrag = Math.abs(dragDx) < 1e-6 || Math.abs(dragDy) < 1e-6;
+    const isCardinalDrag =
+      Math.abs(dragDx) < GEOMETRY_EPSILON ||
+      Math.abs(dragDy) < GEOMETRY_EPSILON;
     const rawMinSpan = placement.minSpan ?? L0;
     const effectiveMinSpan =
       activeGrid && isCardinalDrag
-        ? Math.ceil((rawMinSpan - 1e-6) / activeGrid) * activeGrid
+        ? Math.ceil((rawMinSpan - GEOMETRY_EPSILON) / activeGrid) * activeGrid
         : rawMinSpan;
     const effectiveLen = Math.max(dragLen, effectiveMinSpan);
 
@@ -501,7 +524,7 @@ export const computeDraggedSchematicLayout = (
       // Keep unextended perpendicular ports (e.g. MOSFET Gate, solenoid coil)
       // on grid intersections when totalExt / 2 would land on a half-grid offset.
       const snappedHalf =
-        Math.floor(totalExt / 2 / activeGrid + 1e-6) * activeGrid;
+        Math.floor(totalExt / 2 / activeGrid + GEOMETRY_EPSILON) * activeGrid;
       if (flipped) {
         extEnd = snappedHalf;
         extStart = totalExt - extEnd;
@@ -645,7 +668,7 @@ export const computeDraggedSchematicLayout = (
   const stemDx = bodyAnchor[0] - terminalAnchor[0];
   const stemDy = bodyAnchor[1] - terminalAnchor[1];
   const L0 = Math.hypot(stemDx, stemDy);
-  if (L0 < 1e-6) {
+  if (L0 < GEOMETRY_EPSILON) {
     return computeClickSchematicLayout(
       symbol,
       start[0] - symbol.width / 2,
@@ -654,7 +677,7 @@ export const computeDraggedSchematicLayout = (
   }
 
   if (keepBodyUpright) {
-    const radius = bodyRadius ?? 28;
+    const radius = bodyRadius ?? DEFAULT_ROTATABLE_BODY_RADIUS_PX;
     const uWorld: [number, number] = [dragDx / dragLen, dragDy / dragLen];
     const effectiveLen =
       dragLen >= radius + SCHEMATIC_DRAG_THRESHOLD ? dragLen : L0;
@@ -878,9 +901,14 @@ export const computePidLabelBox = (
     return null;
   }
 
-  const gap = 8;
-  const height = 24;
-  const width = Math.max(56, Math.ceil(designator.length * 11 + 22));
+  const gap = PID_LABEL_BOX_GAP_PX;
+  const height = PID_LABEL_BOX_HEIGHT_PX;
+  const width = Math.max(
+    PID_LABEL_BOX_MIN_WIDTH_PX,
+    Math.ceil(
+      designator.length * PID_LABEL_BOX_CHAR_WIDTH_PX + PID_LABEL_BOX_PAD_X_PX,
+    ),
+  );
   const centerX = (bounds.minX + bounds.maxX) / 2;
 
   return {
@@ -923,8 +951,8 @@ export const applyPidLabelToLayout = (
           filteredPrimitives.push({
             ...prim,
             cx: cx - 8,
-            cy: cy - 12,
-            fontSize: 12,
+            cy: cy - PID_BUBBLE_TEXT_OFFSET_Y_PX,
+            fontSize: PID_BUBBLE_COMPACT_FONT_SIZE_PX,
             textAlign: "center",
             verticalAlign: "middle",
             centeredAtPoint: true,
@@ -973,9 +1001,9 @@ export const applyPidLabelToLayout = (
         {
           kind: "text",
           cx,
-          cy: cy + 12,
+          cy: cy + PID_BUBBLE_TEXT_OFFSET_Y_PX,
           text: tag,
-          fontSize: 13,
+          fontSize: PID_LABEL_FONT_SIZE_PX,
           textAlign: "center",
           verticalAlign: "middle",
           centeredAtPoint: true,
@@ -995,8 +1023,11 @@ export const applyPidLabelToLayout = (
           return {
             ...prim,
             cx,
-            cy: cy - 12,
-            fontSize: prim.text.length >= 3 ? 12 : 13,
+            cy: cy - PID_BUBBLE_TEXT_OFFSET_Y_PX,
+            fontSize:
+              prim.text.length >= PID_BUBBLE_COMPACT_TEXT_THRESHOLD
+                ? PID_BUBBLE_COMPACT_FONT_SIZE_PX
+                : PID_LABEL_FONT_SIZE_PX,
             textAlign: "center",
             verticalAlign: "middle",
             centeredAtPoint: true,
@@ -1016,9 +1047,9 @@ export const applyPidLabelToLayout = (
       {
         kind: "text",
         cx,
-        cy: cy + 12,
+        cy: cy + PID_BUBBLE_TEXT_OFFSET_Y_PX,
         text: tag,
-        fontSize: 13,
+        fontSize: PID_LABEL_FONT_SIZE_PX,
         textAlign: "center",
         verticalAlign: "middle",
         centeredAtPoint: true,
@@ -1041,9 +1072,12 @@ export const applyPidLabelToLayout = (
       const nLen = Math.hypot(placement.normal[0], placement.normal[1]) || 1;
       const nx = placement.normal[0] / nLen;
       const ny = placement.normal[1] / nLen;
-      const textW = Math.max(24, designator.length * 8.2);
-      const textH = 16;
-      const gap = 6;
+      const textW = Math.max(
+        PID_ANCHOR_LABEL_MIN_WIDTH_PX,
+        designator.length * PID_ANCHOR_LABEL_CHAR_WIDTH_PX,
+      );
+      const textH = PID_ANCHOR_LABEL_HEIGHT_PX;
+      const gap = PID_ANCHOR_LABEL_GAP_PX;
       const clearance =
         (textW / 2) * Math.abs(nx) + (textH / 2) * Math.abs(ny) + gap;
       lx = ax + nx * clearance;
@@ -1058,7 +1092,7 @@ export const applyPidLabelToLayout = (
       return layout;
     }
     lx = (bounds.minX + bounds.maxX) / 2;
-    ly = bounds.maxY + 14;
+    ly = bounds.maxY + PID_FALLBACK_LABEL_OFFSET_Y_PX;
   }
 
   return {
@@ -1070,7 +1104,7 @@ export const applyPidLabelToLayout = (
         cx: lx,
         cy: ly,
         text: designator,
-        fontSize: 13,
+        fontSize: PID_LABEL_FONT_SIZE_PX,
         textAlign: "center",
         verticalAlign: "middle",
         centeredAtPoint: true,

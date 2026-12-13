@@ -1,5 +1,26 @@
 import { getEngineeringData } from "./types";
 
+export const GEOMETRY_EPSILON = 1e-6;
+export const DEFAULT_LINEAR_DIMENSION_OFFSET_PX = 32;
+export const DEFAULT_DIMENSION_EXT_GAP_PX = 6;
+export const DEFAULT_DIMENSION_EXT_OVERSHOOT_PX = 6;
+export const MIN_ANGULAR_ARC_RADIUS_PX = 12;
+export const DEFAULT_ANGULAR_ARC_RADIUS_PX = 40;
+export const DEFAULT_LEADER_LANDING_LENGTH_PX = 48;
+export const DIMENSION_LABEL_FONT_SIZE_PX = 13;
+export const DIMENSION_LABEL_CHAR_WIDTH_PX = 7.8;
+export const DIMENSION_LABEL_PAD_X_PX = 5;
+export const DIMENSION_LABEL_PILL_MIN_WIDTH_PX = 24;
+export const DIMENSION_LABEL_PILL_HEIGHT_PX = 18;
+export const DIMENSION_CANVAS_PADDING_PX = 60;
+export const DIMENSION_LABEL_BOUNDS_PAD_PX = 24;
+
+const ANGULAR_LABEL_OFFSET_PX = 14;
+const ANGULAR_RAY_OVERSHOOT_PX = 8;
+const ANGULAR_BOUNDS_PAD_PX = 16;
+const RADIAL_CENTER_CROSS_HALF_PX = 6;
+const DIAMETER_LABEL_OFFSET_RATIO = 0.45;
+
 export type Point2D = readonly [number, number];
 
 export interface LinearDimensionGeometry {
@@ -16,15 +37,15 @@ export const computeLinearDimensionGeometry = (
   p1: Point2D,
   p2: Point2D,
   offset: number,
-  extGap = 6,
-  extOvershoot = 6,
+  extGap = DEFAULT_DIMENSION_EXT_GAP_PX,
+  extOvershoot = DEFAULT_DIMENSION_EXT_OVERSHOOT_PX,
 ): LinearDimensionGeometry => {
   const dx = p2[0] - p1[0];
   const dy = p2[1] - p1[1];
   const lengthPx = Math.hypot(dx, dy);
 
-  const tx = lengthPx > 1e-6 ? dx / lengthPx : 1;
-  const ty = lengthPx > 1e-6 ? dy / lengthPx : 0;
+  const tx = lengthPx > GEOMETRY_EPSILON ? dx / lengthPx : 1;
+  const ty = lengthPx > GEOMETRY_EPSILON ? dy / lengthPx : 0;
   const nx = -ty;
   const ny = tx;
 
@@ -81,7 +102,7 @@ export const snapPointToAngleIncrement = (
   const dx = target[0] - vertex[0];
   const dy = target[1] - vertex[1];
   const radius = Math.hypot(dx, dy);
-  if (radius < 1e-6) {
+  if (radius < GEOMETRY_EPSILON) {
     return [target[0], target[1]];
   }
   const rawAngle = Math.atan2(dy, dx);
@@ -114,7 +135,7 @@ export const computeAngularDimensionGeometry = (
   arcRadius: number,
   useLargerAngle = false,
 ): AngularDimensionGeometry => {
-  const r = Math.max(12, arcRadius);
+  const r = Math.max(MIN_ANGULAR_ARC_RADIUS_PX, arcRadius);
   const dxA = rayA[0] - vertex[0];
   const dyA = rayA[1] - vertex[1];
   const dxB = rayB[0] - vertex[0];
@@ -123,15 +144,18 @@ export const computeAngularDimensionGeometry = (
   const lenA = Math.hypot(dxA, dyA);
   const lenB = Math.hypot(dxB, dyB);
 
-  const angleA = lenA > 1e-6 ? Math.atan2(dyA, dxA) : 0;
-  const angleB = lenB > 1e-6 ? Math.atan2(dyB, dxB) : Math.PI / 4;
+  const angleA = lenA > GEOMETRY_EPSILON ? Math.atan2(dyA, dxA) : 0;
+  const angleB = lenB > GEOMETRY_EPSILON ? Math.atan2(dyB, dxB) : Math.PI / 4;
 
   const ccwDelta = normalizeAngle2Pi(angleB - angleA);
   let startAngle = angleA;
   let sweepAngle = ccwDelta;
 
   if (useLargerAngle) {
-    if (ccwDelta <= 1e-6 || Math.PI * 2 - ccwDelta <= 1e-6) {
+    if (
+      ccwDelta <= GEOMETRY_EPSILON ||
+      Math.PI * 2 - ccwDelta <= GEOMETRY_EPSILON
+    ) {
       sweepAngle = 0;
     } else if (ccwDelta < Math.PI) {
       startAngle = angleB;
@@ -143,14 +167,14 @@ export const computeAngularDimensionGeometry = (
   }
 
   const midAngle = startAngle + sweepAngle / 2;
-  const labelRadius = r + 14;
+  const labelRadius = r + ANGULAR_LABEL_OFFSET_PX;
   const labelPos: [number, number] = [
     vertex[0] + Math.cos(midAngle) * labelRadius,
     vertex[1] + Math.sin(midAngle) * labelRadius,
   ];
 
-  const rayLenA = Math.max(lenA, r + 8);
-  const rayLenB = Math.max(lenB, r + 8);
+  const rayLenA = Math.max(lenA, r + ANGULAR_RAY_OVERSHOOT_PX);
+  const rayLenB = Math.max(lenB, r + ANGULAR_RAY_OVERSHOOT_PX);
 
   return {
     center: [vertex[0], vertex[1]],
@@ -194,8 +218,8 @@ export const computeRadialDimensionGeometry = (
   const dy = rim[1] - center[1];
   const radiusPx = Math.hypot(dx, dy);
 
-  const ux = radiusPx > 1e-6 ? dx / radiusPx : 1;
-  const uy = radiusPx > 1e-6 ? dy / radiusPx : 0;
+  const ux = radiusPx > GEOMETRY_EPSILON ? dx / radiusPx : 1;
+  const uy = radiusPx > GEOMETRY_EPSILON ? dy / radiusPx : 0;
 
   const lineStart: [number, number] =
     mode === "diameter"
@@ -203,7 +227,7 @@ export const computeRadialDimensionGeometry = (
       : [center[0], center[1]];
   const lineEnd: [number, number] = [rim[0], rim[1]];
 
-  const crossHalf = 6;
+  const crossHalf = RADIAL_CENTER_CROSS_HALF_PX;
   const crossH: [[number, number], [number, number]] = [
     [center[0] - crossHalf, center[1]],
     [center[0] + crossHalf, center[1]],
@@ -215,7 +239,10 @@ export const computeRadialDimensionGeometry = (
 
   const labelPos: [number, number] =
     mode === "diameter"
-      ? [center[0] + ux * (radiusPx * 0.45), center[1] + uy * (radiusPx * 0.45)]
+      ? [
+          center[0] + ux * (radiusPx * DIAMETER_LABEL_OFFSET_RATIO),
+          center[1] + uy * (radiusPx * DIAMETER_LABEL_OFFSET_RATIO),
+        ]
       : [(center[0] + rim[0]) / 2, (center[1] + rim[1]) / 2];
 
   return {
@@ -280,7 +307,7 @@ export const computeDimensionExtraBounds = (element: {
     includePt(geom.ext1[1]);
     includePt(geom.ext2[0]);
     includePt(geom.ext2[1]);
-    includePt(geom.labelPos, 24);
+    includePt(geom.labelPos, DIMENSION_LABEL_BOUNDS_PAD_PX);
     return [minX, minY, maxX, maxY];
   }
 
@@ -292,11 +319,11 @@ export const computeDimensionExtraBounds = (element: {
       eng.arcRadius,
       eng.useLargerAngle,
     );
-    const r = Math.max(12, eng.arcRadius);
-    includePt(geom.center, r + 16);
+    const r = Math.max(MIN_ANGULAR_ARC_RADIUS_PX, eng.arcRadius);
+    includePt(geom.center, r + ANGULAR_BOUNDS_PAD_PX);
     includePt(geom.ray1[1]);
     includePt(geom.ray2[1]);
-    includePt(geom.labelPos, 24);
+    includePt(geom.labelPos, DIMENSION_LABEL_BOUNDS_PAD_PX);
     return [minX, minY, maxX, maxY];
   }
 
@@ -312,7 +339,7 @@ export const computeDimensionExtraBounds = (element: {
     includePt(geom.crossH[1]);
     includePt(geom.crossV[0]);
     includePt(geom.crossV[1]);
-    includePt(geom.labelPos, 24);
+    includePt(geom.labelPos, DIMENSION_LABEL_BOUNDS_PAD_PX);
     return [minX, minY, maxX, maxY];
   }
 
@@ -325,7 +352,7 @@ export const computeDimensionExtraBounds = (element: {
 export const computeLeaderPoints = (
   target: Point2D,
   elbow: Point2D,
-  landingLength = 48,
+  landingLength = DEFAULT_LEADER_LANDING_LENGTH_PX,
 ): [[number, number], [number, number], [number, number]] => {
   const dx = elbow[0] - target[0];
   const dy = elbow[1] - target[1];

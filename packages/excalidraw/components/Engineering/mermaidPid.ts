@@ -10,6 +10,7 @@ import {
 import {
   LinearElementEditor,
   Scene,
+  SYMBOL_PORT_CENTER_FIXED_POINT,
   bindBindingElementToFixedPoint,
   convertToExcalidrawElements,
   getBoundTextElement,
@@ -42,6 +43,11 @@ import type {
 import { buildSchematicElementsFromLayout } from "./schematicElements";
 
 const EDGE_KEY_PROP = "__mermaidPidEdgeKey";
+const DEFAULT_MERMAID_NODE_WIDTH_PX = 100;
+const DEFAULT_MERMAID_NODE_HEIGHT_PX = 60;
+const MERMAID_VERTICAL_PORT_MARGIN_PX = 10;
+const MERMAID_DESC_LABEL_GAP_PX = 6;
+const MERMAID_DESC_FONT_SIZE_PX = 12;
 
 interface ReplacedPidNode {
   symbol: PidSymbolDefinition;
@@ -72,7 +78,10 @@ const getSkeletonWorldPoints = (
       baseY + ly,
     ]);
   }
-  const w = typeof skeleton.width === "number" ? skeleton.width : 100;
+  const w =
+    typeof skeleton.width === "number"
+      ? skeleton.width
+      : DEFAULT_MERMAID_NODE_WIDTH_PX;
   const h = typeof skeleton.height === "number" ? skeleton.height : 0;
   return [
     [baseX, baseY],
@@ -94,10 +103,16 @@ const pickBestPort = (
   // Vertical tanks have top (0) and bottom (1) ports. Prefer top for incoming
   // flows and bottom for outgoing flows unless the neighbor sits on the reverse side.
   if (symbol.id === "tank" && ports.length >= 2) {
-    if (role === "end" && oppositePoint[1] <= center[1] + 10) {
+    if (
+      role === "end" &&
+      oppositePoint[1] <= center[1] + MERMAID_VERTICAL_PORT_MARGIN_PX
+    ) {
       return ports[0];
     }
-    if (role === "start" && oppositePoint[1] >= center[1] - 10) {
+    if (
+      role === "start" &&
+      oppositePoint[1] >= center[1] - MERMAID_VERTICAL_PORT_MARGIN_PX
+    ) {
       return ports[1];
     }
   }
@@ -301,8 +316,12 @@ export const convertPidMermaidElements = (
 
     const boxX = typeof sk.x === "number" ? sk.x : 0;
     const boxY = typeof sk.y === "number" ? sk.y : 0;
-    const boxW = typeof sk.width === "number" ? sk.width : 100;
-    const boxH = typeof sk.height === "number" ? sk.height : 60;
+    const boxW =
+      typeof sk.width === "number" ? sk.width : DEFAULT_MERMAID_NODE_WIDTH_PX;
+    const boxH =
+      typeof sk.height === "number"
+        ? sk.height
+        : DEFAULT_MERMAID_NODE_HEIGHT_PX;
     const cx = boxX + boxW / 2;
     const cy = boxY + boxH / 2;
 
@@ -338,12 +357,14 @@ export const convertPidMermaidElements = (
     if (resolved.description) {
       const bounds = computeSchematicLayoutBounds(layout);
       const descCenterX = bounds ? (bounds.minX + bounds.maxX) / 2 : cx;
-      const descTopY = bounds ? bounds.maxY + 6 : cy + symbol.height / 2 + 6;
+      const descTopY = bounds
+        ? bounds.maxY + MERMAID_DESC_LABEL_GAP_PX
+        : cy + symbol.height / 2 + MERMAID_DESC_LABEL_GAP_PX;
       const descEl = newTextElement({
         x: descCenterX,
         y: descTopY,
         text: resolved.description,
-        fontSize: 12,
+        fontSize: MERMAID_DESC_FONT_SIZE_PX,
         fontFamily: FONT_FAMILY.Cascadia,
         strokeColor,
         textAlign: TEXT_ALIGN.CENTER,
@@ -533,7 +554,7 @@ export const convertPidMermaidElements = (
         latestArrow,
         latestPort,
         "start",
-        [0.5001, 0.5001],
+        SYMBOL_PORT_CENTER_FIXED_POINT,
         scene,
         "inside",
       );
@@ -549,7 +570,7 @@ export const convertPidMermaidElements = (
         currentArrow,
         latestPort,
         "end",
-        [0.5001, 0.5001],
+        SYMBOL_PORT_CENTER_FIXED_POINT,
         scene,
         "inside",
       );

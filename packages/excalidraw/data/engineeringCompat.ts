@@ -18,6 +18,12 @@ import {
 } from "@excalidraw/element";
 import {
   DEFAULT_DRAWING_SCALE,
+  DIMENSION_LABEL_FONT_SIZE_PX,
+  DIMENSION_LABEL_PAD_X_PX,
+  DIMENSION_LABEL_PILL_HEIGHT_PX,
+  DIMENSION_LABEL_PILL_MIN_WIDTH_PX,
+  GEOMETRY_EPSILON,
+  MIN_ANGULAR_ARC_RADIUS_PX,
   computeAngularDimensionGeometry,
   computeLinearDimensionGeometry,
   computeRadialDimensionGeometry,
@@ -317,6 +323,11 @@ const createBakedLine = (
   });
 };
 
+const ARCH_TICK_MAX_HALF_LENGTH_PX = 12;
+const DIMENSION_LABEL_PILL_PAD_Y_PX = 4;
+const BAKED_ANGULAR_ARC_MIN_SEGMENTS = 20;
+const WITNESS_LINE_MAX_ROUGHNESS = 0.5;
+
 const createArchTickLine = (
   tipLocal: readonly [number, number],
   adjacentLocal: readonly [number, number],
@@ -328,12 +339,12 @@ const createArchTickLine = (
   const dx = tx - adjacentLocal[0];
   const dy = ty - adjacentLocal[1];
   const segLen = Math.hypot(dx, dy);
-  if (segLen < 1e-6) {
+  if (segLen < GEOMETRY_EPSILON) {
     return null;
   }
   const nx = dx / segLen;
   const ny = dy / segLen;
-  const r = Math.min(12, segLen / 2);
+  const r = Math.min(ARCH_TICK_MAX_HALF_LENGTH_PX, segLen / 2);
   const xs = tx - nx * r;
   const ys = ty - ny * r;
 
@@ -350,7 +361,7 @@ const createArchTickLine = (
 
   return createBakedLine(toScenePoint([x3, y3]), toScenePoint([x4, y4]), base, {
     strokeStyle: "solid",
-    roughness: Math.min(0.5, base.roughness),
+    roughness: Math.min(WITNESS_LINE_MAX_ROUGHNESS, base.roughness),
   });
 };
 
@@ -367,7 +378,7 @@ const createDimensionLabelPrimitives = (
     y: labelScene[1],
     angle,
     text,
-    fontSize: 13,
+    fontSize: DIMENSION_LABEL_FONT_SIZE_PX,
     fontFamily: FONT_FAMILY.Cascadia,
     strokeColor: base.strokeColor,
     backgroundColor: "transparent",
@@ -383,8 +394,14 @@ const createDimensionLabelPrimitives = (
     locked: base.locked,
   });
 
-  const pillWidth = Math.max(24, textEl.width + 10);
-  const pillHeight = Math.max(18, textEl.height + 4);
+  const pillWidth = Math.max(
+    DIMENSION_LABEL_PILL_MIN_WIDTH_PX,
+    textEl.width + DIMENSION_LABEL_PAD_X_PX * 2,
+  );
+  const pillHeight = Math.max(
+    DIMENSION_LABEL_PILL_HEIGHT_PX,
+    textEl.height + DIMENSION_LABEL_PILL_PAD_Y_PX,
+  );
   const pillEl = newElement({
     type: "rectangle",
     x: labelScene[0] - pillWidth / 2,
@@ -504,7 +521,10 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
           eng.extGap,
           eng.extOvershoot,
         );
-        const witnessRoughness = Math.min(0.5, base.roughness || 0);
+        const witnessRoughness = Math.min(
+          WITNESS_LINE_MAX_ROUGHNESS,
+          base.roughness || 0,
+        );
         baked.push(
           createBakedLine(
             toScenePoint(geom.ext1[0]),
@@ -609,7 +629,10 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
           eng.arcRadius,
           eng.useLargerAngle,
         );
-        const witnessRoughness = Math.min(0.5, base.roughness || 0);
+        const witnessRoughness = Math.min(
+          WITNESS_LINE_MAX_ROUGHNESS,
+          base.roughness || 0,
+        );
         baked.push(
           createBakedLine(
             toScenePoint(geom.ray1[0]),
@@ -625,8 +648,13 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
           ),
         );
 
-        const r = Math.max(12, eng.arcRadius);
-        const steps = Math.max(20, Math.ceil((geom.sweepAngle / Math.PI) * 20));
+        const r = Math.max(MIN_ANGULAR_ARC_RADIUS_PX, eng.arcRadius);
+        const steps = Math.max(
+          BAKED_ANGULAR_ARC_MIN_SEGMENTS,
+          Math.ceil(
+            (geom.sweepAngle / Math.PI) * BAKED_ANGULAR_ARC_MIN_SEGMENTS,
+          ),
+        );
         const arcScenePts: [number, number][] = [];
         for (let i = 0; i <= steps; i++) {
           const a = geom.startAngle + (geom.sweepAngle * i) / steps;

@@ -8,8 +8,12 @@ import {
 } from "@excalidraw/common";
 import { newImageElement } from "@excalidraw/element";
 import {
+  DEFAULT_LATEX_COLOR,
+  DEFAULT_LATEX_FONT_SIZE_PX,
   getEngineeringData,
   LATEX_ENGINEERING_TEMPLATES,
+  MAX_LATEX_FONT_SIZE_PX,
+  MIN_LATEX_FONT_SIZE_PX,
   renderLatexToSvg,
 } from "@excalidraw/engineering";
 import { useEffect, useState } from "react";
@@ -26,6 +30,8 @@ import { updateElementByIdImmutably } from "./immutableUpdate";
 import "./Engineering.scss";
 
 import type { DataURL } from "../../types";
+
+const LATEX_PREVIEW_DEBOUNCE_MS = 120;
 
 export const LatexDialog = ({
   elementId,
@@ -51,11 +57,13 @@ export const LatexDialog = ({
   const [latex, setLatex] = useState(
     existingLatex?.latex ?? LATEX_ENGINEERING_TEMPLATES[0].latex,
   );
-  const [fontSize, setFontSize] = useState(existingLatex?.fontSize ?? 24);
+  const [fontSize, setFontSize] = useState(
+    existingLatex?.fontSize ?? DEFAULT_LATEX_FONT_SIZE_PX,
+  );
   const [color, setColor] = useState(
     existingLatex?.color ??
       (appState.currentItemStrokeColor === "transparent"
-        ? "#1e1e1e"
+        ? DEFAULT_LATEX_COLOR
         : appState.currentItemStrokeColor),
   );
   const [displayMode, setDisplayMode] = useState(
@@ -89,7 +97,7 @@ export const LatexDialog = ({
           setErrorMsg(err?.message || "Invalid LaTeX expression");
         }
       }
-    }, 120);
+    }, LATEX_PREVIEW_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
@@ -236,8 +244,8 @@ export const LatexDialog = ({
           <input
             id="eng-latex-size"
             type="number"
-            min={12}
-            max={72}
+            min={MIN_LATEX_FONT_SIZE_PX}
+            max={MAX_LATEX_FONT_SIZE_PX}
             value={fontSize}
             onChange={(e) => {
               const v = Number(e.target.value);

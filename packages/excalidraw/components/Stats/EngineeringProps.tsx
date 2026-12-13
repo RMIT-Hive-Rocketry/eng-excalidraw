@@ -36,6 +36,10 @@ import {
 
 import type { AppClassProperties, AppState } from "../../types";
 
+const MIN_EDITABLE_LENGTH_PX = 1e-4;
+const MIN_PROPERTY_CHANGE_EPSILON = 1e-5;
+const MIN_ARC_RADIUS_INPUT_PX = 10;
+
 interface EngineeringPropsProps {
   element: NonDeletedExcalidrawElement;
   scene: Scene;
@@ -186,7 +190,7 @@ const EngineeringProps = ({
       warnBoundDimensionLengthUnsupported();
       return;
     }
-    if (!isLinear || !points || !p0 || lengthPx <= 1e-4) {
+    if (!isLinear || !points || !p0 || lengthPx <= MIN_EDITABLE_LENGTH_PX) {
       return;
     }
     const parsed = Number(lengthInput.trim());
@@ -196,7 +200,10 @@ const EngineeringProps = ({
     }
     const targetPx = worldToPx(parsed, scale);
     const factor = targetPx / lengthPx;
-    if (!Number.isFinite(factor) || Math.abs(factor - 1) < 1e-5) {
+    if (
+      !Number.isFinite(factor) ||
+      Math.abs(factor - 1) < MIN_PROPERTY_CHANGE_EPSILON
+    ) {
       return;
     }
     const nextPoints = points.map((pt, idx) =>
@@ -217,7 +224,13 @@ const EngineeringProps = ({
   };
 
   const commitBearing = () => {
-    if (!isLinear || !points || !p0 || !pLast || lengthPx <= 1e-4) {
+    if (
+      !isLinear ||
+      !points ||
+      !p0 ||
+      !pLast ||
+      lengthPx <= MIN_EDITABLE_LENGTH_PX
+    ) {
       return;
     }
     const parsedDeg = Number(bearingInput.trim());
@@ -228,7 +241,7 @@ const EngineeringProps = ({
     const currentRad = Math.atan2(dy, dx);
     const targetRad = (parsedDeg * Math.PI) / 180;
     const delta = targetRad - currentRad;
-    if (Math.abs(delta) < 1e-5) {
+    if (Math.abs(delta) < MIN_PROPERTY_CHANGE_EPSILON) {
       return;
     }
     const cos = Math.cos(delta);
@@ -415,7 +428,7 @@ const EngineeringProps = ({
                     onChange={(e) => setArcRadiusInput(e.target.value)}
                     onBlur={() => {
                       const v = Number(arcRadiusInput.trim());
-                      if (Number.isFinite(v) && v >= 10) {
+                      if (Number.isFinite(v) && v >= MIN_ARC_RADIUS_INPUT_PX) {
                         updateEngineeringData({ ...eng, arcRadius: v });
                       } else {
                         setArcRadiusInput(String(round(eng.arcRadius, 1)));
@@ -424,7 +437,10 @@ const EngineeringProps = ({
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         const v = Number(arcRadiusInput.trim());
-                        if (Number.isFinite(v) && v >= 10) {
+                        if (
+                          Number.isFinite(v) &&
+                          v >= MIN_ARC_RADIUS_INPUT_PX
+                        ) {
                           updateEngineeringData({ ...eng, arcRadius: v });
                         }
                         app.focusContainer();

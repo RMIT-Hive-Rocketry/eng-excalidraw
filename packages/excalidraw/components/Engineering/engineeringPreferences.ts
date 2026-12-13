@@ -25,6 +25,7 @@ export const ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY =
   "eng-excalidraw-pinned-palette-view-modes";
 
 export const PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX = 960;
+const SCALE_BOX_FLASH_DURATION_MS = 1800;
 
 export const canExpandPinnedPalettes = (viewportWidth: number): boolean =>
   viewportWidth <= 0 ||
@@ -113,7 +114,7 @@ export class EngineeringPreferencesStore {
         this.scaleFlashActive = false;
         this.notify();
       }
-    }, 1800);
+    }, SCALE_BOX_FLASH_DURATION_MS);
     this.notify();
   };
 

@@ -4,11 +4,17 @@ import {
   computeLinearDimensionGeometry,
   computeRadialDimensionGeometry,
   DEFAULT_DRAWING_SCALE,
+  DIMENSION_CANVAS_PADDING_PX,
+  DIMENSION_LABEL_CHAR_WIDTH_PX,
+  DIMENSION_LABEL_FONT_SIZE_PX,
+  DIMENSION_LABEL_PAD_X_PX,
+  DIMENSION_LABEL_PILL_HEIGHT_PX,
   formatAngleValue,
   formatLinearValue,
   formatRadialValue,
   getDrawingScaleSignature,
   getEngineeringData,
+  MIN_ANGULAR_ARC_RADIUS_PX,
   type DrawingScaleConfig,
 } from "@excalidraw/engineering";
 
@@ -120,13 +126,18 @@ export const getEngineeringCanvasPadding = (
 ): number | null => {
   const eng = getEngineeringData(element);
   if (eng?.kind === "dimension_linear") {
-    return Math.ceil(Math.abs(eng.offset) + eng.extOvershoot + 60);
+    return Math.ceil(
+      Math.abs(eng.offset) + eng.extOvershoot + DIMENSION_CANVAS_PADDING_PX,
+    );
   }
   if (eng?.kind === "dimension_angular") {
-    return Math.ceil(Math.max(12, eng.arcRadius) + 60);
+    return Math.ceil(
+      Math.max(MIN_ANGULAR_ARC_RADIUS_PX, eng.arcRadius) +
+        DIMENSION_CANVAS_PADDING_PX,
+    );
   }
   if (eng?.kind === "dimension_radial") {
-    return 60;
+    return DIMENSION_CANVAS_PADDING_PX;
   }
   return null;
 };
@@ -152,14 +163,16 @@ export const drawEngineeringDimensionLabel = (
     const isDark = renderConfig.theme === THEME.DARK;
     context.translate(dimLabel.x, dimLabel.y);
     context.rotate(dimLabel.angleRad);
-    context.font = "600 13px monospace";
+    context.font = `600 ${DIMENSION_LABEL_FONT_SIZE_PX}px monospace`;
     context.textAlign = "center";
     context.textBaseline = "middle";
     const metrics = context.measureText(dimLabel.text);
     const textWidth =
-      metrics?.width > 0 ? metrics.width : dimLabel.text.length * 7.8;
-    const padX = 5;
-    const pillH = 18;
+      metrics?.width > 0
+        ? metrics.width
+        : dimLabel.text.length * DIMENSION_LABEL_CHAR_WIDTH_PX;
+    const padX = DIMENSION_LABEL_PAD_X_PX;
+    const pillH = DIMENSION_LABEL_PILL_HEIGHT_PX;
     context.fillStyle = applyDarkModeFilter(
       renderConfig.canvasBackgroundColor,
       isDark,

@@ -10,6 +10,11 @@ export interface GridLinePalette {
   readonly regular: string;
 }
 
+const MIN_RENDERABLE_GRID_PX = 4;
+const MIN_MINOR_GRID_PX = 10;
+const POLAR_RAY_STEP_DEG = 15;
+const POLAR_BOLD_RAY_STEP_DEG = 45;
+
 const strokeIsometricGrid = (
   context: CanvasRenderingContext2D,
   gridSize: number,
@@ -23,7 +28,7 @@ const strokeIsometricGrid = (
   scale: number,
 ) => {
   const actualGridSize = gridSize * zoom.value;
-  if (actualGridSize < 4) {
+  if (actualGridSize < MIN_RENDERABLE_GRID_PX) {
     return;
   }
 
@@ -49,7 +54,7 @@ const strokeIsometricGrid = (
   const endK = Math.ceil(right / xStep) + 1;
   for (let k = startK; k <= endK; k++) {
     const isBold = gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
-    if (!isBold && actualGridSize < 10) {
+    if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
       continue;
     }
     const x = k * xStep;
@@ -75,7 +80,7 @@ const strokeIsometricGrid = (
     for (let k = minC; k <= maxC; k++) {
       const isBold =
         gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
-      if (!isBold && actualGridSize < 10) {
+      if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
         continue;
       }
       const c = k * cStep;
@@ -104,7 +109,7 @@ const strokePolarGrid = (
   scale: number,
 ) => {
   const actualGridSize = gridSize * zoom.value;
-  if (actualGridSize < 4) {
+  if (actualGridSize < MIN_RENDERABLE_GRID_PX) {
     return;
   }
 
@@ -136,7 +141,7 @@ const strokePolarGrid = (
   const endRing = Math.ceil(maxRadius / gridSize) + 1;
   for (let k = startRing; k <= endRing; k++) {
     const isBold = gridStep > 1 && k % gridStep === 0;
-    if (!isBold && actualGridSize < 10) {
+    if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
       continue;
     }
     const r = k * gridSize;
@@ -149,8 +154,8 @@ const strokePolarGrid = (
 
   // Radial rays every 15° (bold every 45°)
   const rayLength = maxRadius + gridSize;
-  for (let deg = 0; deg < 360; deg += 15) {
-    const isBold = deg % 45 === 0;
+  for (let deg = 0; deg < 360; deg += POLAR_RAY_STEP_DEG) {
+    const isBold = deg % POLAR_BOLD_RAY_STEP_DEG === 0;
     const rad = (deg * Math.PI) / 180;
     context.beginPath();
     context.lineWidth = isBold ? boldWidth : thinWidth;

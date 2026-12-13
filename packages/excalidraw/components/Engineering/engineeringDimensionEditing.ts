@@ -11,6 +11,8 @@ import {
   unbindBindingElement,
 } from "@excalidraw/element";
 import {
+  DEFAULT_ANGULAR_ARC_RADIUS_PX,
+  GEOMETRY_EPSILON,
   getEngineeringData,
   isDrawingScaleCalibrated,
   parseDimensionAngleInput,
@@ -32,6 +34,8 @@ import { selectGroupsForSelectedElements } from "../App.selection";
 import { updateElementByIdImmutably } from "./immutableUpdate";
 
 import type App from "../App";
+
+const ANGULAR_FALLBACK_RAY_CLEARANCE_PX = 16;
 
 export const isLinearDimensionBoundToObject = (
   element: ExcalidrawElement,
@@ -247,8 +251,8 @@ export class EngineeringDimensionEditor {
     const dx = pLast[0] - p0[0];
     const dy = pLast[1] - p0[1];
     const span = Math.hypot(dx, dy);
-    const ux = span > 1e-6 ? dx / span : 1;
-    const uy = span > 1e-6 ? dy / span : 0;
+    const ux = span > GEOMETRY_EPSILON ? dx / span : 1;
+    const uy = span > GEOMETRY_EPSILON ? dy / span : 0;
 
     const newPoints: LocalPoint[] = [
       pointFrom<LocalPoint>(0, 0),
@@ -295,12 +299,12 @@ export class EngineeringDimensionEditor {
     const dxA = p0[0] - p1[0];
     const dyA = p0[1] - p1[1];
     const lenA = Math.hypot(dxA, dyA);
-    const angleA = lenA > 1e-6 ? Math.atan2(dyA, dxA) : 0;
+    const angleA = lenA > GEOMETRY_EPSILON ? Math.atan2(dyA, dxA) : 0;
 
     const dxB = p2[0] - p1[0];
     const dyB = p2[1] - p1[1];
     const lenB = Math.hypot(dxB, dyB);
-    const angleB = lenB > 1e-6 ? Math.atan2(dyB, dxB) : Math.PI / 4;
+    const angleB = lenB > GEOMETRY_EPSILON ? Math.atan2(dyB, dxB) : Math.PI / 4;
 
     const ccwDelta =
       (((angleB - angleA) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -310,7 +314,13 @@ export class EngineeringDimensionEditor {
       : targetRad;
     const nextAngleB =
       ccwDelta > Math.PI ? angleA - interiorRad : angleA + interiorRad;
-    const nextLenB = lenB > 1e-6 ? lenB : Math.max(eng.arcRadius + 16, 40);
+    const nextLenB =
+      lenB > GEOMETRY_EPSILON
+        ? lenB
+        : Math.max(
+            eng.arcRadius + ANGULAR_FALLBACK_RAY_CLEARANCE_PX,
+            DEFAULT_ANGULAR_ARC_RADIUS_PX,
+          );
 
     const vx = p1[0] - p0[0];
     const vy = p1[1] - p0[1];

@@ -1,3 +1,4 @@
+import { SNAP_ANCHOR_THRESHOLD_PX } from "@excalidraw/element";
 import {
   getEngineeringData,
   getNextPidDesignator,
@@ -6,6 +7,7 @@ import {
 
 import type App from "../App";
 
+export const POINTER_CHANGE_EPSILON_PX = 0.01;
 const SYMBOL_PORT_GRID_CELL_SIZE = 64;
 
 const getSymbolPortCellKey = (cx: number, cy: number): string => `${cx},${cy}`;
@@ -49,8 +51,8 @@ export class EngineeringSceneCaches {
     const prev = this.cursorScenePos;
     if (
       prev &&
-      Math.abs(prev[0] - x) <= 0.01 &&
-      Math.abs(prev[1] - y) <= 0.01
+      Math.abs(prev[0] - x) <= POINTER_CHANGE_EPSILON_PX &&
+      Math.abs(prev[1] - y) <= POINTER_CHANGE_EPSILON_PX
     ) {
       return;
     }
@@ -113,7 +115,7 @@ export class EngineeringSceneCaches {
       return null;
     }
 
-    const threshold = 14 / this.app.state.zoom.value;
+    const threshold = SNAP_ANCHOR_THRESHOLD_PX / this.app.state.zoom.value;
     let bestPort: [number, number] | null = null;
     let bestDistSq = threshold * threshold;
 

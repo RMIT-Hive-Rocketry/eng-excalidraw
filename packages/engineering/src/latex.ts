@@ -113,13 +113,22 @@ const toBase64Utf8 = (input: string): string => {
   return btoa(binary);
 };
 
+export const DEFAULT_LATEX_FONT_SIZE_PX = 24;
+export const MIN_LATEX_FONT_SIZE_PX = 12;
+export const MAX_LATEX_FONT_SIZE_PX = 72;
+export const DEFAULT_LATEX_COLOR = "#1e1e1e";
+
+const LATEX_FALLBACK_DIMENSION_PX = 40;
+const LATEX_MIN_DIMENSION_PX = 8;
+const LATEX_EX_TO_PX_RATIO = 0.52;
+
 const parseExOrPx = (raw: string | undefined, exToPx: number): number => {
   if (!raw) {
-    return 40;
+    return LATEX_FALLBACK_DIMENSION_PX;
   }
   const num = parseFloat(raw);
   if (!Number.isFinite(num) || num <= 0) {
-    return 40;
+    return LATEX_FALLBACK_DIMENSION_PX;
   }
   if (raw.endsWith("px")) {
     return num;
@@ -130,8 +139,8 @@ const parseExOrPx = (raw: string | undefined, exToPx: number): number => {
 
 export const renderLatexToSvg = async ({
   latex,
-  color = "#1e1e1e",
-  fontSize = 24,
+  color = DEFAULT_LATEX_COLOR,
+  fontSize = DEFAULT_LATEX_FONT_SIZE_PX,
   displayMode = true,
 }: RenderLatexOptions): Promise<RenderedLatexSvg> => {
   const trimmed = latex.trim();
@@ -157,18 +166,19 @@ export const renderLatexToSvg = async ({
   const safeColor =
     /^#[0-9a-fA-F]{3,8}$|^rgb\(|^rgba\(|^hsl\(|^[a-zA-Z]+$/.test(color.trim())
       ? color.trim()
-      : "#1e1e1e";
+      : DEFAULT_LATEX_COLOR;
 
   const widthMatch = rawSvg.match(/\bwidth="([^"]+)"/);
   const heightMatch = rawSvg.match(/\bheight="([^"]+)"/);
 
-  const exToPx = Math.max(8, fontSize) * 0.52;
+  const exToPx =
+    Math.max(LATEX_MIN_DIMENSION_PX, fontSize) * LATEX_EX_TO_PX_RATIO;
   const width = Math.max(
-    8,
+    LATEX_MIN_DIMENSION_PX,
     Math.round(parseExOrPx(widthMatch?.[1], exToPx) * 100) / 100,
   );
   const height = Math.max(
-    8,
+    LATEX_MIN_DIMENSION_PX,
     Math.round(parseExOrPx(heightMatch?.[1], exToPx) * 100) / 100,
   );
 

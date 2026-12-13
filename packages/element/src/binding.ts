@@ -43,7 +43,11 @@ import {
   isPointInsideBindable,
 } from "./collision";
 import { distanceToElement } from "./distance";
-import { findDimensionSnapTarget } from "./engineeringSnap";
+import {
+  findDimensionSnapTarget,
+  SNAP_ANCHOR_THRESHOLD_PX,
+  SNAP_MIN_ZOOM,
+} from "./engineeringSnap";
 import {
   HEADING_DOWN,
   HEADING_LEFT,
@@ -166,6 +170,8 @@ export const isBindingEnabled = (appState: {
   return appState.isBindingEnabled;
 };
 
+const MIN_KEEP_BINDING_THRESHOLD_PX = 2;
+
 const bindOrUnbindEngineeringSnapArrow = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
   draggingPoints: PointsPositionUpdates,
@@ -214,8 +220,9 @@ const bindOrUnbindEngineeringSnapArrow = (
           elementsMap,
         );
         const keepThreshold = Math.max(
-          2,
-          14 / Math.max(appState.zoom.value, 0.05),
+          MIN_KEEP_BINDING_THRESHOLD_PX,
+          SNAP_ANCHOR_THRESHOLD_PX /
+            Math.max(appState.zoom.value, SNAP_MIN_ZOOM),
         );
         if (Math.hypot(expected[0] - gx, expected[1] - gy) <= keepThreshold) {
           continue;

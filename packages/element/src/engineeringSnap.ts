@@ -1,5 +1,9 @@
 import { type NullableGridSize } from "@excalidraw/common";
-import { getEngineeringData } from "@excalidraw/engineering";
+import {
+  DEFAULT_LINEAR_DIMENSION_OFFSET_PX,
+  GEOMETRY_EPSILON,
+  getEngineeringData,
+} from "@excalidraw/engineering";
 import {
   pointFrom,
   pointRotateRads,
@@ -18,6 +22,18 @@ import type {
   NonDeleted,
   NonDeletedExcalidrawElement,
 } from "./types";
+
+export const SNAP_ANCHOR_THRESHOLD_PX = 14;
+export const SNAP_EDGE_THRESHOLD_PX = 10;
+export const SNAP_MIN_ZOOM = 0.05;
+// Matches Excalidraw's normalizeFixedPoint convention, which offsets exact 0.5 to 0.5001 so center bindings stay distinguishable.
+export const SYMBOL_PORT_CENTER_FIXED_POINT: FixedPoint = [0.5001, 0.5001];
+
+const SEGMENT_LENGTH_SQ_EPSILON = 1e-9;
+const SNAP_PRIORITY_PENALTY_PX = 2;
+const VERTEX_SNAP_PRIORITY = 2;
+const OUTWARD_NORMAL_DOT_EPSILON = 1e-3;
+const GRID_ALIGNMENT_EPSILON_PX = 0.01;
 
 export type DimensionSnapKind =
   | "corner"
@@ -54,7 +70,7 @@ const closestPointOnSegment = (
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lenSq = dx * dx + dy * dy;
-  if (lenSq < 1e-9) {
+  if (lenSq < SEGMENT_LENGTH_SQ_EPSILON) {
     return [x1, y1];
   }
   const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
@@ -120,7 +136,7 @@ const closestPointOnBindableOutlineLocal = (
     const cy = el.y + el.height / 2;
     const rx = el.width / 2;
     const ry = el.height / 2;
-    if (rx < 1e-6 || ry < 1e-6) {
+    if (rx < GEOMETRY_EPSILON || ry < GEOMETRY_EPSILON) {
       return null;
     }
     const theta = Math.atan2((ly - cy) / ry, (lx - cx) / rx);
@@ -230,9 +246,9 @@ export const findDimensionSnapTarget = (
     includeWireSegments?: boolean;
   },
 ): DimensionSnapTarget | null => {
-  const safeZoom = Math.max(zoom, 0.05);
-  const anchorThreshold = 14 / safeZoom;
-  const edgeThreshold = 10 / safeZoom;
+  const safeZoom = Math.max(zoom, SNAP_MIN_ZOOM);
+  const anchorThreshold = SNAP_ANCHOR_THRESHOLD_PX / safeZoom;
+  const edgeThreshold = SNAP_EDGE_THRESHOLD_PX / safeZoom;
 
   let bestAnchor: { target: DimensionSnapTarget; score: number } | null = null;
   let bestEdge: DimensionSnapTarget | null = null;
@@ -274,7 +290,8 @@ export const findDimensionSnapTarget = (
           : localPt;
         const dist = Math.hypot(globalPt[0] - sceneX, globalPt[1] - sceneY);
         if (dist <= anchorThreshold) {
-          const score = dist + candidate.priority * (2 / safeZoom);
+          const score =
+            dist + candidate.priority * (SNAP_PRIORITY_PENALTY_PX / safeZoom);
           if (!bestAnchor || score < bestAnchor.score) {
             bestAnchor = {
               score,
@@ -323,8 +340,12 @@ export const findDimensionSnapTarget = (
               point: [globalOutline[0], globalOutline[1]],
               element: el,
               fixedPoint: [
-                el.width > 1e-6 ? (localOutline[0] - el.x) / el.width : 0.5,
-                el.height > 1e-6 ? (localOutline[1] - el.y) / el.height : 0.5,
+                el.width > GEOMETRY_EPSILON
+                  ? (localOutline[0] - el.x) / el.width
+                  : 0.5,
+                el.height > GEOMETRY_EPSILON
+                  ? (localOutline[1] - el.y) / el.height
+                  : 0.5,
               ],
               kind: "edge",
               distance: dist,
@@ -341,7 +362,8 @@ export const findDimensionSnapTarget = (
       for (const pt of pts) {
         const dist = Math.hypot(pt[0] - sceneX, pt[1] - sceneY);
         if (dist <= anchorThreshold) {
-          const score = dist + 2 * (2 / safeZoom);
+          const score =
+            dist + VERTEX_SNAP_PRIORITY * (SNAP_PRIORITY_PENALTY_PX / safeZoom);
           if (!bestAnchor || score < bestAnchor.score) {
             bestAnchor = {
               score,
@@ -397,7 +419,7 @@ export const computeLinearDimensionOffsetForSnaps = (
   end: readonly [number, number],
   startElement: ExcalidrawBindableElement | null | undefined,
   endElement: ExcalidrawBindableElement | null | undefined,
-  defaultMagnitude = 32,
+  defaultMagnitude = DEFAULT_LINEAR_DIMENSION_OFFSET_PX,
 ): number => {
   if (!startElement || !endElement || startElement.id !== endElement.id) {
     return defaultMagnitude;
@@ -405,7 +427,7 @@ export const computeLinearDimensionOffsetForSnaps = (
   const dx = end[0] - start[0];
   const dy = end[1] - start[1];
   const len = Math.hypot(dx, dy);
-  if (len < 1e-6) {
+  if (len < GEOMETRY_EPSILON) {
     return defaultMagnitude;
   }
   const nx = -dy / len;
@@ -415,14 +437,15 @@ export const computeLinearDimensionOffsetForSnaps = (
   const cx = startElement.x + startElement.width / 2;
   const cy = startElement.y + startElement.height / 2;
   const dot = (midX - cx) * nx + (midY - cy) * ny;
-  if (dot < -1e-3) {
+  if (dot < -OUTWARD_NORMAL_DOT_EPSILON) {
     return -defaultMagnitude;
   }
   return defaultMagnitude;
 };
 
 const isAlignedToGrid = (value: number, gridSize: number): boolean =>
-  Math.abs(value - Math.round(value / gridSize) * gridSize) <= 0.01;
+  Math.abs(value - Math.round(value / gridSize) * gridSize) <=
+  GRID_ALIGNMENT_EPSILON_PX;
 
 /**
  * Picks a grid-snap anchor for dragged engineering schematic symbols using their

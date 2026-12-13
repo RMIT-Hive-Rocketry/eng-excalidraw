@@ -17,7 +17,14 @@ import {
   STICKY_NOTE_SHADOW_OPACITY,
 } from "@excalidraw/common";
 import { normalizeLink, toValidURL } from "@excalidraw/common";
-import { getEngineeringData } from "@excalidraw/engineering";
+import {
+  DIMENSION_LABEL_CHAR_WIDTH_PX,
+  DIMENSION_LABEL_FONT_SIZE_PX,
+  DIMENSION_LABEL_PAD_X_PX,
+  DIMENSION_LABEL_PILL_HEIGHT_PX,
+  DIMENSION_LABEL_PILL_MIN_WIDTH_PX,
+  getEngineeringData,
+} from "@excalidraw/engineering";
 import {
   computeWireJunctionDots,
   getDimensionLabelInfo,
@@ -104,6 +111,9 @@ const maybeWrapNodesInFrameClipPath = (
 
   return null;
 };
+
+const ENGINEERING_SVG_MASK_PAD_PX = 240;
+const DIMENSION_LABEL_PILL_CORNER_RADIUS_PX = 3;
 
 const renderElementToSvg = (
   element: Readonly<NonDeletedExcalidrawElement>,
@@ -433,7 +443,7 @@ const renderElementToSvg = (
         // hiding the whole line from SVG exports (#11439).
         maskPath.setAttribute("maskUnits", "userSpaceOnUse");
         if (engData) {
-          const maskPad = 240;
+          const maskPad = ENGINEERING_SVG_MASK_PAD_PX;
           maskPath.setAttribute("x", `${-maskPad}`);
           maskPath.setAttribute("y", `${-maskPad}`);
           maskPath.setAttribute(
@@ -552,14 +562,18 @@ const renderElementToSvg = (
             dimLabel.y
           }) rotate(${labelAngleDeg})`,
         );
-        const pillWidth = Math.max(24, dimLabel.text.length * 7.8 + 10);
-        const pillHeight = 18;
+        const pillWidth = Math.max(
+          DIMENSION_LABEL_PILL_MIN_WIDTH_PX,
+          dimLabel.text.length * DIMENSION_LABEL_CHAR_WIDTH_PX +
+            DIMENSION_LABEL_PAD_X_PX * 2,
+        );
+        const pillHeight = DIMENSION_LABEL_PILL_HEIGHT_PX;
         const pill = svgRoot.ownerDocument.createElementNS(SVG_NS, "rect");
         pill.setAttribute("x", `${-pillWidth / 2}`);
         pill.setAttribute("y", `${-pillHeight / 2}`);
         pill.setAttribute("width", `${pillWidth}`);
         pill.setAttribute("height", `${pillHeight}`);
-        pill.setAttribute("rx", "3");
+        pill.setAttribute("rx", `${DIMENSION_LABEL_PILL_CORNER_RADIUS_PX}`);
         pill.setAttribute(
           "fill",
           applyDarkModeFilter(
@@ -574,7 +588,7 @@ const renderElementToSvg = (
         textNode.setAttribute("text-anchor", "middle");
         textNode.setAttribute("dominant-baseline", "central");
         textNode.setAttribute("font-family", "monospace");
-        textNode.setAttribute("font-size", "13px");
+        textNode.setAttribute("font-size", `${DIMENSION_LABEL_FONT_SIZE_PX}px`);
         textNode.setAttribute("font-weight", "600");
         textNode.setAttribute(
           "fill",

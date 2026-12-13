@@ -30,6 +30,7 @@ import {
   computeRadialDimensionGeometry,
   getEngineeringData,
   isSharpElbowElement,
+  MIN_ANGULAR_ARC_RADIUS_PX,
 } from "@excalidraw/engineering";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
@@ -276,20 +277,27 @@ const getDashArrayDashed = (strokeWidth: number) => [8, 8 + strokeWidth];
 
 const getDashArrayDotted = (strokeWidth: number) => [1.5, 6 + strokeWidth];
 
+const CENTER_LINE_LONG_DASH_PX = 18;
+const CENTER_LINE_SHORT_DASH_PX = 3;
+const CENTER_LINE_GAP_BASE_PX = 4;
+const DIMENSION_LABEL_HIT_HALF_WIDTH_PX = 20;
+const ANGULAR_ARC_COLLISION_MIN_SEGMENTS = 16;
+const WITNESS_LINE_MAX_ROUGHNESS = 0.5;
+
 const getDashArrayCenter = (strokeWidth: number) => [
-  18,
-  4 + strokeWidth,
-  3,
-  4 + strokeWidth,
+  CENTER_LINE_LONG_DASH_PX,
+  CENTER_LINE_GAP_BASE_PX + strokeWidth,
+  CENTER_LINE_SHORT_DASH_PX,
+  CENTER_LINE_GAP_BASE_PX + strokeWidth,
 ];
 
 const getDashArrayPhantom = (strokeWidth: number) => [
-  18,
-  4 + strokeWidth,
-  3,
-  4 + strokeWidth,
-  3,
-  4 + strokeWidth,
+  CENTER_LINE_LONG_DASH_PX,
+  CENTER_LINE_GAP_BASE_PX + strokeWidth,
+  CENTER_LINE_SHORT_DASH_PX,
+  CENTER_LINE_GAP_BASE_PX + strokeWidth,
+  CENTER_LINE_SHORT_DASH_PX,
+  CENTER_LINE_GAP_BASE_PX + strokeWidth,
 ];
 
 function adjustRoughness(element: ExcalidrawElement): number {
@@ -866,8 +874,14 @@ export const generateLinearCollisionShape = (
           const sin = Math.sin(geom.angleRad);
           pushSegment(
             ops,
-            [geom.labelPos[0] - cos * 20, geom.labelPos[1] - sin * 20],
-            [geom.labelPos[0] + cos * 20, geom.labelPos[1] + sin * 20],
+            [
+              geom.labelPos[0] - cos * DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+              geom.labelPos[1] - sin * DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+            ],
+            [
+              geom.labelPos[0] + cos * DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+              geom.labelPos[1] + sin * DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+            ],
           );
           return ops;
         }
@@ -883,10 +897,12 @@ export const generateLinearCollisionShape = (
           const ops: OpEntry[] = [];
           pushSegment(ops, geom.ray1[0], geom.ray1[1]);
           pushSegment(ops, geom.ray2[0], geom.ray2[1]);
-          const r = Math.max(12, eng.arcRadius);
+          const r = Math.max(MIN_ANGULAR_ARC_RADIUS_PX, eng.arcRadius);
           const steps = Math.max(
-            16,
-            Math.ceil((geom.sweepAngle / Math.PI) * 16),
+            ANGULAR_ARC_COLLISION_MIN_SEGMENTS,
+            Math.ceil(
+              (geom.sweepAngle / Math.PI) * ANGULAR_ARC_COLLISION_MIN_SEGMENTS,
+            ),
           );
           for (let i = 0; i <= steps; i++) {
             const a = geom.startAngle + (geom.sweepAngle * i) / steps;
@@ -901,8 +917,14 @@ export const generateLinearCollisionShape = (
           }
           pushSegment(
             ops,
-            [geom.labelPos[0] - 20, geom.labelPos[1]],
-            [geom.labelPos[0] + 20, geom.labelPos[1]],
+            [
+              geom.labelPos[0] - DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+              geom.labelPos[1],
+            ],
+            [
+              geom.labelPos[0] + DIMENSION_LABEL_HIT_HALF_WIDTH_PX,
+              geom.labelPos[1],
+            ],
           );
           return ops;
         }
@@ -1211,7 +1233,10 @@ const _generateElementShape = (
         ];
         const witnessOptions: Options = {
           ...options,
-          roughness: Math.min(0.5, options.roughness || 0),
+          roughness: Math.min(
+            WITNESS_LINE_MAX_ROUGHNESS,
+            options.roughness || 0,
+          ),
           disableMultiStroke: true,
         };
         delete witnessOptions.strokeLineDash;
@@ -1239,7 +1264,7 @@ const _generateElementShape = (
           eng.arcRadius,
           eng.useLargerAngle,
         );
-        const r = Math.max(12, eng.arcRadius);
+        const r = Math.max(MIN_ANGULAR_ARC_RADIUS_PX, eng.arcRadius);
         shape = [
           generator.ellipseArc(
             geom.center[0],
@@ -1253,7 +1278,10 @@ const _generateElementShape = (
         ];
         const witnessOptions: Options = {
           ...options,
-          roughness: Math.min(0.5, options.roughness || 0),
+          roughness: Math.min(
+            WITNESS_LINE_MAX_ROUGHNESS,
+            options.roughness || 0,
+          ),
           disableMultiStroke: true,
         };
         delete witnessOptions.strokeLineDash;

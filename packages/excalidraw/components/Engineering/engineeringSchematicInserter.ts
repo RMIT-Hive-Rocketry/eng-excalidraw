@@ -9,6 +9,7 @@ import {
   isArrowElement,
   isBindableElement,
   newArrowElement,
+  SYMBOL_PORT_CENTER_FIXED_POINT,
 } from "@excalidraw/element";
 import {
   applyPidLabelToLayout,
@@ -40,6 +41,13 @@ import { buildSchematicElementsFromLayout } from "./schematicElements";
 
 import type App from "../App";
 import type { ArrowPrefsSnapshot } from "./engineeringPreferences";
+
+const WIRE_ELBOW_AXIS_EPSILON_PX = 1e-3;
+const AUTO_CONNECT_PORT_MAX_DISTANCE_PX = 12;
+const AUTO_CONNECT_PORT_SCREEN_THRESHOLD_PX = 10;
+const AUTO_CONNECT_MIN_ZOOM = 0.25;
+const SYMBOL_INSERT_STAGGER_SLOTS = 5;
+const SYMBOL_INSERT_STAGGER_STEP_PX = 18;
 
 export interface EngineeringSchematicInserterDeps {
   notify: () => void;
@@ -226,7 +234,9 @@ export class EngineeringSchematicInserter {
         ? { type: ROUNDNESS.PROPORTIONAL_RADIUS }
         : null;
     const points: LocalPoint[] =
-      elbowed && Math.abs(dx) >= 1e-3 && Math.abs(dy) >= 1e-3
+      elbowed &&
+      Math.abs(dx) >= WIRE_ELBOW_AXIS_EPSILON_PX &&
+      Math.abs(dy) >= WIRE_ELBOW_AXIS_EPSILON_PX
         ? [
             pointFrom<LocalPoint>(0, 0),
             pointFrom<LocalPoint>(dx, 0),
@@ -272,7 +282,7 @@ export class EngineeringSchematicInserter {
       latestWire,
       latestPortA,
       "start",
-      [0.5001, 0.5001],
+      SYMBOL_PORT_CENTER_FIXED_POINT,
       this.app.scene,
       "inside",
     );
@@ -280,7 +290,7 @@ export class EngineeringSchematicInserter {
       latestWire,
       latestPortB,
       "end",
-      [0.5001, 0.5001],
+      SYMBOL_PORT_CENTER_FIXED_POINT,
       this.app.scene,
       "inside",
     );
@@ -292,8 +302,9 @@ export class EngineeringSchematicInserter {
     excludedIds?: ReadonlySet<string>,
   ): number => {
     const threshold = Math.min(
-      12,
-      10 / Math.max(this.app.state.zoom.value, 0.25),
+      AUTO_CONNECT_PORT_MAX_DISTANCE_PX,
+      AUTO_CONNECT_PORT_SCREEN_THRESHOLD_PX /
+        Math.max(this.app.state.zoom.value, AUTO_CONNECT_MIN_ZOOM),
     );
     const portIds = new Set(ports.map((p) => p.id));
     let elementsMap = this.app.scene.getNonDeletedElementsMap();
@@ -403,7 +414,9 @@ export class EngineeringSchematicInserter {
         },
         this.app.state,
       );
-      const stagger = (this.symbolInsertCount % 5) * 18;
+      const stagger =
+        (this.symbolInsertCount % SYMBOL_INSERT_STAGGER_SLOTS) *
+        SYMBOL_INSERT_STAGGER_STEP_PX;
       this.symbolInsertCount += 1;
       layout = computeClickSchematicLayout(
         symbol,

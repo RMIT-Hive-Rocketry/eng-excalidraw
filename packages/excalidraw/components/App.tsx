@@ -357,7 +357,11 @@ import { AppBucketFill } from "./App.bucketFill";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor } from "./App.cursor";
 import { AppEllipseArc } from "./App.ellipseArc";
-import { AppEngineering, isEngineeringTool } from "./App.engineering";
+import {
+  AppEngineering,
+  isEngineeringTool,
+  MIN_TOOL_DRAG_DISTANCE_PX,
+} from "./App.engineering";
 import { AppDrawShape } from "./App.drawshape";
 import { AppContextMenu } from "./App.contextMenu";
 import { AppDuplicate } from "./App.duplicate";
@@ -8743,7 +8747,7 @@ class App extends React.Component<AppProps, AppState> {
           Math.hypot(
             wireEndSnap.point[0] - (rx + multiElement.points[0][0]),
             wireEndSnap.point[1] - (ry + multiElement.points[0][1]),
-          ) >= 4,
+          ) >= MIN_TOOL_DRAG_DISTANCE_PX,
       );
       // Auto-confirm when both ends bind to the SAME element and the end point
       // lands on the outline rather than inside it

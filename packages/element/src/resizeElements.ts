@@ -435,9 +435,15 @@ export const resizeSingleTextElement = (
   }
 };
 
+const NEAR_ZERO_RADIANS_EPSILON = 1e-6;
+const COMMON_ROTATION_PHASE_EPSILON = 1e-4;
+
 const clampNearZeroRadians = (angle: Radians): Radians => {
   const normalized = normalizeRadians(angle);
-  if (normalized < 1e-6 || normalized > 2 * Math.PI - 1e-6) {
+  if (
+    normalized < NEAR_ZERO_RADIANS_EPSILON ||
+    normalized > 2 * Math.PI - NEAR_ZERO_RADIANS_EPSILON
+  ) {
     return 0 as Radians;
   }
   return normalized;
@@ -461,7 +467,7 @@ const getCommonRotationPhase = (
     } else {
       const diff = Math.abs(phase - basePhase);
       const circularDiff = Math.min(diff, SHIFT_LOCKING_ANGLE - diff);
-      if (circularDiff > 1e-4) {
+      if (circularDiff > COMMON_ROTATION_PHASE_EPSILON) {
         return null;
       }
     }

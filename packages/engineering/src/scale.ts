@@ -20,6 +20,14 @@ export const CSS_PIXELS_PER_INCH = 96;
 const DEFAULT_GRID_MINOR_PX = 20;
 const DEFAULT_GRID_MAJOR_PX = 100; // 5 × 20px bold grid step
 
+export const MAX_ENGINEERING_PRECISION = 4;
+const DEFAULT_SCALE_BAR_MAX_PX = 140;
+const DEFAULT_SCALE_BAR_MIN_PX = 45;
+const SCALE_BAR_MIN_RENDER_PX = 12;
+const SCALE_BAR_FALLBACK_PX = 100;
+const SCALE_BAR_FALLBACK_WORLD_LENGTH = 100;
+const SCALE_BAR_LABEL_PRECISION = 4;
+
 const snapToNiceWholeStep = (value: number): number => {
   if (!Number.isFinite(value) || value <= 1) {
     return 1;
@@ -244,7 +252,7 @@ export const sanitizeDrawingScale = (raw: unknown): DrawingScaleConfig => {
       : DEFAULT_DRAWING_SCALE.pixelsPerUnit;
   const precision =
     typeof obj.precision === "number" && Number.isFinite(obj.precision)
-      ? Math.round(clamp(obj.precision, 0, 4))
+      ? Math.round(clamp(obj.precision, 0, MAX_ENGINEERING_PRECISION))
       : DEFAULT_DRAWING_SCALE.precision;
   const showScaleBar =
     typeof obj.showScaleBar === "boolean"
@@ -359,15 +367,19 @@ export interface ScaleBarSpec {
 export const computeScaleBarSpec = (
   zoomValue: number,
   scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
-  maxBarScreenPx = 140,
-  minBarScreenPx = 45,
+  maxBarScreenPx = DEFAULT_SCALE_BAR_MAX_PX,
+  minBarScreenPx = DEFAULT_SCALE_BAR_MIN_PX,
 ): ScaleBarSpec => {
   const safeZoom = zoomValue > 0 ? zoomValue : 1;
   const screenPxPerUnit = scale.pixelsPerUnit * safeZoom;
   const maxWorld = maxBarScreenPx / screenPxPerUnit;
 
   if (!Number.isFinite(maxWorld) || maxWorld <= 0) {
-    return { barScreenPx: 100, worldLength: 100, label: `100 ${scale.unit}` };
+    return {
+      barScreenPx: SCALE_BAR_FALLBACK_PX,
+      worldLength: SCALE_BAR_FALLBACK_WORLD_LENGTH,
+      label: `${SCALE_BAR_FALLBACK_WORLD_LENGTH} ${scale.unit}`,
+    };
   }
 
   const exponent = Math.floor(Math.log10(maxWorld));
@@ -392,13 +404,17 @@ export const computeScaleBarSpec = (
   }
 
   const barScreenPx = Math.max(
-    12,
+    SCALE_BAR_MIN_RENDER_PX,
     Math.min(maxBarScreenPx, chosenWorld * screenPxPerUnit),
   );
   const label =
     chosenWorld >= 1
-      ? `${Number(chosenWorld.toPrecision(4))} ${scale.unit}`
-      : `${Number(chosenWorld.toFixed(4))} ${scale.unit}`;
+      ? `${Number(chosenWorld.toPrecision(SCALE_BAR_LABEL_PRECISION))} ${
+          scale.unit
+        }`
+      : `${Number(chosenWorld.toFixed(SCALE_BAR_LABEL_PRECISION))} ${
+          scale.unit
+        }`;
 
   return {
     barScreenPx,

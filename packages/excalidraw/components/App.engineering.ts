@@ -27,6 +27,11 @@ import {
   type DimensionSnapTarget,
 } from "@excalidraw/element";
 import {
+  DEFAULT_ANGULAR_ARC_RADIUS_PX,
+  DEFAULT_DIMENSION_EXT_GAP_PX,
+  DEFAULT_DIMENSION_EXT_OVERSHOOT_PX,
+  DEFAULT_LINEAR_DIMENSION_OFFSET_PX,
+  DEFAULT_ORTHOGONAL_SNAP_TOLERANCE_DEG,
   SCHEMATIC_DRAG_THRESHOLD,
   applyPidLabelToLayout,
   computeAnchoredSchematicLayout,
@@ -83,7 +88,10 @@ import {
   type EngineeringSymbolPalette,
   type PinnedPaletteViewMode,
 } from "./Engineering/engineeringPreferences";
-import { EngineeringSceneCaches } from "./Engineering/engineeringSceneCaches";
+import {
+  EngineeringSceneCaches,
+  POINTER_CHANGE_EPSILON_PX,
+} from "./Engineering/engineeringSceneCaches";
 import { EngineeringSchematicInserter } from "./Engineering/engineeringSchematicInserter";
 
 import type React from "react";
@@ -137,6 +145,17 @@ const ENGINEERING_TOOL_SET = new Set<string>([
 export const isEngineeringTool = (
   type: ToolType | "custom",
 ): type is EngineeringToolType => ENGINEERING_TOOL_SET.has(type);
+
+export const MIN_TOOL_DRAG_DISTANCE_PX = 4;
+
+const TOOL_LEADER_LANDING_LENGTH_PX = 72;
+const LEADER_TEXT_OFFSET_X_PX = 6;
+const LEADER_TEXT_OFFSET_Y_PX = 4;
+const BALLOON_MIN_DIAMETER_PX = 38;
+const BALLOON_CHAR_WIDTH_PX = 10;
+const BALLOON_HORIZONTAL_PAD_PX = 18;
+const BALLOON_CIRCLE_INSCRIPTION_RATIO = 0.7;
+const BALLOON_FONT_SIZE_PX = 14;
 
 export const ANGULAR_STEP_1_LABEL = "1/3: Click vertex";
 export const ANGULAR_STEP_2_LABEL = "2/3: Click 1st ray";
@@ -608,8 +627,8 @@ export class AppEngineering {
       const prevPt = this.angularHoverPoint;
       const pointChanged =
         !prevPt ||
-        Math.abs(prevPt[0] - pt[0]) > 0.01 ||
-        Math.abs(prevPt[1] - pt[1]) > 0.01;
+        Math.abs(prevPt[0] - pt[0]) > POINTER_CHANGE_EPSILON_PX ||
+        Math.abs(prevPt[1] - pt[1]) > POINTER_CHANGE_EPSILON_PX;
       const hadOtherHover =
         this.hoverSnap !== null ||
         this.symbolHoverPoint !== null ||
@@ -645,16 +664,18 @@ export class AppEngineering {
       const prevPt = this.symbolHoverPoint;
       const pointChanged =
         !prevPt ||
-        Math.abs(prevPt[0] - effectivePt[0]) > 0.01 ||
-        Math.abs(prevPt[1] - effectivePt[1]) > 0.01;
+        Math.abs(prevPt[0] - effectivePt[0]) > POINTER_CHANGE_EPSILON_PX ||
+        Math.abs(prevPt[1] - effectivePt[1]) > POINTER_CHANGE_EPSILON_PX;
       const prevSnap = this.symbolHoverSnappedPort;
       const snapChanged =
         Boolean(prevSnap) !== Boolean(snappedPort) ||
         Boolean(
           prevSnap &&
             snappedPort &&
-            (Math.abs(prevSnap[0] - snappedPort[0]) > 0.01 ||
-              Math.abs(prevSnap[1] - snappedPort[1]) > 0.01),
+            (Math.abs(prevSnap[0] - snappedPort[0]) >
+              POINTER_CHANGE_EPSILON_PX ||
+              Math.abs(prevSnap[1] - snappedPort[1]) >
+                POINTER_CHANGE_EPSILON_PX),
         );
       const hadOtherHover =
         this.hoverSnap !== null || this.angularHoverPoint !== null;
@@ -717,8 +738,10 @@ export class AppEngineering {
         nextSnap !== null &&
         (prev.kind !== nextSnap.kind ||
           prev.element?.id !== nextSnap.element?.id ||
-          Math.abs(prev.point[0] - nextSnap.point[0]) > 0.01 ||
-          Math.abs(prev.point[1] - nextSnap.point[1]) > 0.01));
+          Math.abs(prev.point[0] - nextSnap.point[0]) >
+            POINTER_CHANGE_EPSILON_PX ||
+          Math.abs(prev.point[1] - nextSnap.point[1]) >
+            POINTER_CHANGE_EPSILON_PX));
 
     if (changed || hoverCleared) {
       this.hoverSnap = nextSnap;
@@ -793,7 +816,7 @@ export class AppEngineering {
           pointDistance(
             pointFrom(...this.angularState.vertex),
             pointFrom(...rayAPt),
-          ) >= 4
+          ) >= MIN_TOOL_DRAG_DISTANCE_PX
         ) {
           this.angularState = {
             ...this.angularState,
@@ -806,7 +829,10 @@ export class AppEngineering {
         const rayBPt = event.shiftKey
           ? snapPointToAngleIncrement(vertex, pt, rayA)
           : pt;
-        if (pointDistance(pointFrom(...vertex), pointFrom(...rayBPt)) >= 4) {
+        if (
+          pointDistance(pointFrom(...vertex), pointFrom(...rayBPt)) >=
+          MIN_TOOL_DRAG_DISTANCE_PX
+        ) {
           const baseX = rayA[0];
           const baseY = rayA[1];
           const points: LocalPoint[] = [
@@ -832,7 +858,7 @@ export class AppEngineering {
             customData: {
               engineering: {
                 kind: "dimension_angular",
-                arcRadius: 40,
+                arcRadius: DEFAULT_ANGULAR_ARC_RADIUS_PX,
                 ...(this.isAngularUseLargerAngle()
                   ? { useLargerAngle: true }
                   : {}),
@@ -952,7 +978,7 @@ export class AppEngineering {
             Math.hypot(
               match.point[0] - this.dragState.start[0],
               match.point[1] - this.dragState.start[1],
-            ) >= 4
+            ) >= MIN_TOOL_DRAG_DISTANCE_PX
           ) {
             current = match.point;
             snappedEnd = match.point;
@@ -972,7 +998,7 @@ export class AppEngineering {
           Math.hypot(
             match.point[0] - this.dragState.start[0],
             match.point[1] - this.dragState.start[1],
-          ) >= 4
+          ) >= MIN_TOOL_DRAG_DISTANCE_PX
         ) {
           current = match.point;
           snappedEnd = match.point;
@@ -985,12 +1011,16 @@ export class AppEngineering {
           Math.hypot(
             portMatch[0] - this.dragState.start[0],
             portMatch[1] - this.dragState.start[1],
-          ) >= 4
+          ) >= MIN_TOOL_DRAG_DISTANCE_PX
         ) {
           current = portMatch;
           snappedEnd = portMatch;
         } else {
-          current = snapDragEndToOrthogonal(this.dragState.start, pt, 4);
+          current = snapDragEndToOrthogonal(
+            this.dragState.start,
+            pt,
+            DEFAULT_ORTHOGONAL_SNAP_TOLERANCE_DEG,
+          );
         }
       }
       this.dragState = {
@@ -1052,7 +1082,7 @@ export class AppEngineering {
       }
       const { target, elbow } = this.leaderState;
       this.leaderState = null;
-      const landingLength = 72;
+      const landingLength = TOOL_LEADER_LANDING_LENGTH_PX;
       const rawPoints = computeLeaderPoints(target, elbow, landingLength);
       const points: LocalPoint[] = rawPoints.map((p) =>
         pointFrom<LocalPoint>(p[0], p[1]),
@@ -1093,8 +1123,8 @@ export class AppEngineering {
       const fontSize = this.app.state.currentItemFontSize;
       const lineHeight = getLineHeight(fontFamily);
       const lineHeightPx = getLineHeightInPx(fontSize, lineHeight);
-      const textX = shelfLeftX + 6;
-      const textY = shelfY - lineHeightPx - 4;
+      const textX = shelfLeftX + LEADER_TEXT_OFFSET_X_PX;
+      const textY = shelfY - lineHeightPx - LEADER_TEXT_OFFSET_Y_PX;
 
       const textEl = newTextElement({
         x: textX,
@@ -1161,8 +1191,14 @@ export class AppEngineering {
         nextExisting,
       );
       const label = formatBalloonLabel(num, prefix, style);
-      const size = Math.max(38, Math.ceil((label.length * 10 + 18) / 0.7));
-      const fontSize = 14;
+      const size = Math.max(
+        BALLOON_MIN_DIAMETER_PX,
+        Math.ceil(
+          (label.length * BALLOON_CHAR_WIDTH_PX + BALLOON_HORIZONTAL_PAD_PX) /
+            BALLOON_CIRCLE_INSCRIPTION_RATIO,
+        ),
+      );
+      const fontSize = BALLOON_FONT_SIZE_PX;
       const strokeColor = this.app.state.currentItemStrokeColor;
       const container = newElement({
         type: "ellipse",
@@ -1343,7 +1379,7 @@ export class AppEngineering {
       drag.current[0] - drag.start[0],
       drag.current[1] - drag.start[1],
     );
-    if (span < 4) {
+    if (span < MIN_TOOL_DRAG_DISTANCE_PX) {
       this.notify();
       return true;
     }
@@ -1372,7 +1408,7 @@ export class AppEngineering {
         drag.current,
         drag.startSnap?.element,
         drag.endSnap?.element,
-        32,
+        DEFAULT_LINEAR_DIMENSION_OFFSET_PX,
       );
       const element = newArrowElement({
         type: "arrow",
@@ -1396,8 +1432,8 @@ export class AppEngineering {
           engineering: {
             kind: "dimension_linear",
             offset,
-            extGap: 6,
-            extOvershoot: 6,
+            extGap: DEFAULT_DIMENSION_EXT_GAP_PX,
+            extOvershoot: DEFAULT_DIMENSION_EXT_OVERSHOOT_PX,
           },
         },
       });
@@ -1504,14 +1540,14 @@ export class AppEngineering {
           current,
           this.dragState.startSnap?.element,
           this.dragState.endSnap?.element,
-          32,
+          DEFAULT_LINEAR_DIMENSION_OFFSET_PX,
         );
         const geom = computeLinearDimensionGeometry(
           start,
           current,
           offset,
-          6,
-          6,
+          DEFAULT_DIMENSION_EXT_GAP_PX,
+          DEFAULT_DIMENSION_EXT_OVERSHOOT_PX,
         );
         return {
           kind: "line",
@@ -1605,7 +1641,7 @@ export class AppEngineering {
         rayA,
         vertex,
         hover,
-        40,
+        DEFAULT_ANGULAR_ARC_RADIUS_PX,
         this.isAngularUseLargerAngle(),
       );
       return {
@@ -1669,7 +1705,11 @@ export class AppEngineering {
 
     if (this.leaderState) {
       const { target, hover } = this.leaderState;
-      const localPts = computeLeaderPoints(target, hover, 72);
+      const localPts = computeLeaderPoints(
+        target,
+        hover,
+        TOOL_LEADER_LANDING_LENGTH_PX,
+      );
       return {
         kind: "leader",
         points: localPts.map((p) => [target[0] + p[0], target[1] + p[1]]),

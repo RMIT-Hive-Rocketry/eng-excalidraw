@@ -114,7 +114,7 @@ describe("cloudflareGeo", () => {
     expect(updateScene).toHaveBeenCalledWith({
       appState: {
         engineeringScale: {
-          pixelsPerUnit: 96,
+          pixelsPerUnit: 100,
           unit: "in",
           precision: 2,
           showScaleBar: false,

@@ -16,8 +16,52 @@ export type MeasurementSystem = "metric" | "imperial";
 
 export const CSS_PIXELS_PER_MM = 96 / 25.4;
 export const CSS_PIXELS_PER_INCH = 96;
-export const DEFAULT_SCREEN_PIXELS_PER_MM =
-  Math.round(CSS_PIXELS_PER_MM * 100) / 100;
+
+const DEFAULT_GRID_MINOR_PX = 20;
+const DEFAULT_GRID_MAJOR_PX = 100; // 5 × 20px bold grid step
+
+const snapToNiceWholeStep = (value: number): number => {
+  if (!Number.isFinite(value) || value <= 1) {
+    return 1;
+  }
+  const exp = Math.floor(Math.log10(value));
+  const candidates = [1, 2, 5, 10].map((m) => m * 10 ** exp);
+  let best = candidates[0];
+  let bestRatio = Math.abs(Math.log(value / best));
+  for (let i = 1; i < candidates.length; i++) {
+    const ratio = Math.abs(Math.log(value / candidates[i]));
+    if (ratio < bestRatio) {
+      bestRatio = ratio;
+      best = candidates[i];
+    }
+  }
+  return best;
+};
+
+/**
+ * Rounds a raw px/unit estimate so `gridPx` canvas pixels corresponds to a
+ * clean whole 1-2-5 step in world units (e.g. 20px = 5mm -> 4 px/mm;
+ * 100px = 1in -> 100 px/in).
+ */
+export const snapPixelsPerUnitToNiceGrid = (
+  rawPixelsPerUnit: number,
+  gridPx: number,
+): number => {
+  if (!Number.isFinite(rawPixelsPerUnit) || rawPixelsPerUnit <= 0) {
+    return gridPx;
+  }
+  const niceUnitsPerGrid = snapToNiceWholeStep(gridPx / rawPixelsPerUnit);
+  return Math.round((gridPx / niceUnitsPerGrid) * 100) / 100;
+};
+
+export const DEFAULT_SCREEN_PIXELS_PER_MM = snapPixelsPerUnitToNiceGrid(
+  CSS_PIXELS_PER_MM,
+  DEFAULT_GRID_MINOR_PX,
+);
+export const DEFAULT_SCREEN_PIXELS_PER_INCH = snapPixelsPerUnitToNiceGrid(
+  CSS_PIXELS_PER_INCH,
+  DEFAULT_GRID_MAJOR_PX,
+);
 
 export const IMPERIAL_COUNTRIES: ReadonlySet<string> = new Set([
   "US",
@@ -83,17 +127,25 @@ const measureCssUnitRatio = (
 
 /**
  * Estimates the physical CSS pixels per millimeter of the active display using
- * CSS `mm` unit sizing, falling back to the standard 96 DPI (3.78 px/mm) ratio.
+ * CSS `mm` unit sizing and rounds to a whole-number `20 px` minor grid step
+ * (falling back to 96 DPI -> 4 px/mm = 5 mm minor / 25 mm major grid).
  */
 export const estimateScreenPixelsPerMm = (doc?: Document): number =>
-  measureCssUnitRatio("100mm", 100, DEFAULT_SCREEN_PIXELS_PER_MM, doc);
+  snapPixelsPerUnitToNiceGrid(
+    measureCssUnitRatio("100mm", 100, CSS_PIXELS_PER_MM, doc),
+    DEFAULT_GRID_MINOR_PX,
+  );
 
 /**
  * Estimates the physical CSS pixels per inch of the active display using CSS
- * `in` unit sizing, falling back to the standard 96 DPI ratio.
+ * `in` unit sizing and rounds to a whole-number `100 px` bold major grid step
+ * (falling back to 96 DPI -> 100 px/in = 0.2 in minor / 1 in major grid).
  */
 export const estimateScreenPixelsPerInch = (doc?: Document): number =>
-  measureCssUnitRatio("10in", 10, CSS_PIXELS_PER_INCH, doc);
+  snapPixelsPerUnitToNiceGrid(
+    measureCssUnitRatio("10in", 10, CSS_PIXELS_PER_INCH, doc),
+    DEFAULT_GRID_MAJOR_PX,
+  );
 
 export const getEstimatedScreenDrawingScale = (
   doc?: Document,

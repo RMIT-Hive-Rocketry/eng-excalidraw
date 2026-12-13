@@ -4,6 +4,7 @@ import {
   computeScaleBarSpec,
   CSS_PIXELS_PER_INCH,
   DEFAULT_DRAWING_SCALE,
+  DEFAULT_SCREEN_PIXELS_PER_INCH,
   DEFAULT_SCREEN_PIXELS_PER_MM,
   estimateScreenPixelsPerInch,
   estimateScreenPixelsPerMm,
@@ -17,6 +18,7 @@ import {
   parseDimensionAngleInput,
   pxToWorld,
   sanitizeDrawingScale,
+  snapPixelsPerUnitToNiceGrid,
   worldToPx,
 } from "../src/scale";
 
@@ -64,20 +66,24 @@ describe("scale & units", () => {
     expect(spec.label).toContain("cm");
   });
 
-  it("sanitizes invalid drawing scale input and estimates default screen scale", () => {
-    expect(DEFAULT_SCREEN_PIXELS_PER_MM).toBe(3.78);
+  it("sanitizes invalid drawing scale input and estimates grid-aligned default screen scale", () => {
+    expect(DEFAULT_SCREEN_PIXELS_PER_MM).toBe(4);
+    expect(DEFAULT_SCREEN_PIXELS_PER_INCH).toBe(100);
     expect(DEFAULT_DRAWING_SCALE).toEqual({
-      pixelsPerUnit: 3.78,
+      pixelsPerUnit: 4,
       unit: "mm",
       precision: 1,
       showScaleBar: false,
     });
-    expect(estimateScreenPixelsPerMm(undefined)).toBe(
-      DEFAULT_SCREEN_PIXELS_PER_MM,
-    );
+    expect(estimateScreenPixelsPerMm(undefined)).toBe(4);
     expect(getEstimatedScreenDrawingScale(undefined)).toEqual(
       DEFAULT_DRAWING_SCALE,
     );
+    expect(snapPixelsPerUnitToNiceGrid(3.78, 20)).toBe(4);
+    expect(snapPixelsPerUnitToNiceGrid(7.56, 20)).toBe(10);
+    expect(snapPixelsPerUnitToNiceGrid(1.89, 20)).toBe(2);
+    expect(snapPixelsPerUnitToNiceGrid(96, 100)).toBe(100);
+    expect(snapPixelsPerUnitToNiceGrid(48, 100)).toBe(50);
     expect(sanitizeDrawingScale(null)).toEqual(DEFAULT_DRAWING_SCALE);
     expect(
       sanitizeDrawingScale({
@@ -137,9 +143,9 @@ describe("scale & units", () => {
     expect(getMeasurementSystemForCountry(null)).toBe("metric");
 
     expect(CSS_PIXELS_PER_INCH).toBe(96);
-    expect(estimateScreenPixelsPerInch(undefined)).toBe(96);
+    expect(estimateScreenPixelsPerInch(undefined)).toBe(100);
     expect(getEstimatedScreenDrawingScale(undefined, "imperial")).toEqual({
-      pixelsPerUnit: 96,
+      pixelsPerUnit: 100,
       unit: "in",
       precision: 2,
       showScaleBar: false,

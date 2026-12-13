@@ -366,15 +366,15 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
   it("defaults scale to estimated screen size with 'Scale:' prefix, flashes scale box without popup, and edits linear dimension length inline", async () => {
     await render(<Excalidraw />);
 
-    // Default boot estimates real-world screen mm scale (~3.78 px/mm) and labels bottom scale box
+    // Default boot rounds screen mm scale to a clean 20px = 5mm grid (4 px/mm) and labels bottom scale box
     expect(h.state.engineeringScale).toEqual({
-      pixelsPerUnit: 3.78,
+      pixelsPerUnit: 4,
       unit: "mm",
       precision: 1,
       showScaleBar: false,
     });
     const scaleBtn = screen.getByTestId("engineering-status-scale-btn");
-    expect(scaleBtn.textContent).toBe("Scale: 3.8px/mm");
+    expect(scaleBtn.textContent).toBe("Scale: 4.0px/mm");
     expect(scaleBtn.classList.contains("is-flashing")).toBe(false);
 
     // Selecting linear dimension for the first time flashes bottom scale box with no dialog/toast popup

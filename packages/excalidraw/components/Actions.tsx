@@ -54,6 +54,7 @@ import {
 
 import { Island } from "./Island";
 import { AngularDimensionOptions } from "./Engineering/AngularDimensionOptions";
+import { ElbowCornerOptions } from "./Engineering/ElbowCornerOptions";
 import { SymbolPicker } from "./Engineering/SymbolPicker";
 
 import { getShapeActionPredicates } from "./shapeActionPredicates";
@@ -191,6 +192,12 @@ export const SelectedShapeActions = ({
       {predicates.roundness && <>{renderAction("changeRoundness")}</>}
 
       {predicates.arrowType && <>{renderAction("changeArrowType")}</>}
+
+      <ElbowCornerOptions
+        app={app}
+        appState={appState}
+        targetElements={targetElements}
+      />
 
       {predicates.text && (
         <>
@@ -424,6 +431,11 @@ const CombinedArrowProperties = ({
             onClose={() => {}}
           >
             {renderAction("changeArrowProperties")}
+            <ElbowCornerOptions
+              app={app}
+              appState={appState}
+              targetElements={targetElements}
+            />
           </PropertiesPopover>
         )}
       </Popover.Root>

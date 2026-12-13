@@ -515,7 +515,10 @@ export const convertPidMermaidElements = (
       ...size,
       customData: {
         ...restCustomData,
-        engineering: { kind: "wire" },
+        engineering: {
+          kind: "wire",
+          ...(el.elbowed ? { sharpElbow: true } : {}),
+        },
       },
     });
 

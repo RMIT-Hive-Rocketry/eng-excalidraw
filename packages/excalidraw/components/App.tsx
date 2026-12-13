@@ -8766,6 +8766,13 @@ class App extends React.Component<AppProps, AppState> {
           ? [currentItemStartArrowhead, currentItemEndArrowhead]
           : [null, null];
 
+      const isElbow = this.state.currentItemArrowType === ARROW_TYPE.elbow;
+      const isSharpElbow =
+        isElbow &&
+        (isWire
+          ? this.engineering.isWireElbowSharpCorners()
+          : this.engineering.isArrowElbowSharpCorners());
+
       const element =
         elementType === "arrow"
           ? newArrowElement({
@@ -8789,13 +8796,26 @@ class App extends React.Component<AppProps, AppState> {
               endArrowhead,
               locked: false,
               frameId: topLayerFrame ? topLayerFrame.id : null,
-              elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow,
-              fixedSegments:
-                this.state.currentItemArrowType === ARROW_TYPE.elbow
-                  ? []
-                  : null,
+              elbowed: isElbow,
+              fixedSegments: isElbow ? [] : null,
               ...(isWire
-                ? { customData: { engineering: { kind: "wire" } } }
+                ? {
+                    customData: {
+                      engineering: {
+                        kind: "wire",
+                        ...(isSharpElbow ? { sharpElbow: true } : {}),
+                      },
+                    },
+                  }
+                : isSharpElbow
+                ? {
+                    customData: {
+                      engineering: {
+                        kind: "elbow_style",
+                        sharpElbow: true,
+                      },
+                    },
+                  }
                 : {}),
             })
           : newLinearElement({

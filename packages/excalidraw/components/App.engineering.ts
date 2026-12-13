@@ -247,6 +247,7 @@ export class AppEngineering {
       getNextPidDesignator: this.getNextPidDesignator,
       getSymbolPlacementRotation: this.getSymbolPlacementRotation,
       getWireArrowPrefs: () => this.prefs.getWireArrowPrefs(),
+      isWireElbowSharpCorners: () => this.prefs.isWireElbowSharpCorners(),
     });
   }
 
@@ -372,6 +373,15 @@ export class AppEngineering {
 
   public setAngularUseLargerAngle = (enabled: boolean): void =>
     this.prefs.setAngularUseLargerAngle(enabled);
+
+  public isWireElbowSharpCorners = (): boolean =>
+    this.prefs.isWireElbowSharpCorners();
+
+  public isArrowElbowSharpCorners = (): boolean =>
+    this.prefs.isArrowElbowSharpCorners();
+
+  public setElbowSharpCorners = (sharp: boolean, toolType?: string): void =>
+    this.prefs.setElbowSharpCorners(sharp, toolType);
 
   public togglePidLabelsEnabled = (): void =>
     this.prefs.togglePidLabelsEnabled();

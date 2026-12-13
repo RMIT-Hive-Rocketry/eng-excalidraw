@@ -3,6 +3,7 @@ import { pointFrom } from "@excalidraw/math";
 import {
   ELBOW_ARROW_CORNER_RADIUS,
   generateElbowArrowShape,
+  getElbowCornerRadius,
   ShapeCache,
 } from "@excalidraw/element";
 
@@ -77,5 +78,64 @@ describe("elbow arrow shapes", () => {
         [0, 50],
       ]),
     ).toBe(3);
+  });
+
+  it("emits M/L-only path without Q curves when corner radius is 0 and checks getElbowCornerRadius", () => {
+    const pts = [
+      [0, 0],
+      [60, 0],
+      [60, 40],
+      [120, 40],
+    ].map(([x, y]) => pointFrom<LocalPoint>(x, y));
+
+    const sharpPath = generateElbowArrowShape(pts, 0);
+    expect(sharpPath).toBe("M 0 0 L 60 0 L 60 40 L 120 40");
+    expect(sharpPath).not.toContain("Q");
+
+    const roundedPath = generateElbowArrowShape(pts, ELBOW_ARROW_CORNER_RADIUS);
+    expect(roundedPath).toContain("Q");
+
+    // Still filters sub-pixel jogs when radius is 0
+    const jogPts = [
+      [0, 0],
+      [44, 0],
+      [44, -1e-12],
+      [195, -1e-12],
+      [195, 34],
+    ].map(([x, y]) => pointFrom<LocalPoint>(x, y));
+    expect(generateElbowArrowShape(jogPts, 0)).toBe(
+      "M 0 0 L 195 -1e-12 L 195 34",
+    );
+
+    const sharpWire = {
+      ...API.createElement({
+        type: "arrow",
+        elbowed: true,
+      }),
+      customData: { engineering: { kind: "wire", sharpElbow: true } },
+    };
+    const sharpElbow = {
+      ...API.createElement({
+        type: "arrow",
+        elbowed: true,
+      }),
+      customData: { engineering: { kind: "elbow_style", sharpElbow: true } },
+    };
+    const roundedWire = {
+      ...API.createElement({
+        type: "arrow",
+        elbowed: true,
+      }),
+      customData: { engineering: { kind: "wire" } },
+    };
+    const plainElbow = API.createElement({
+      type: "arrow",
+      elbowed: true,
+    });
+
+    expect(getElbowCornerRadius(sharpWire)).toBe(0);
+    expect(getElbowCornerRadius(sharpElbow)).toBe(0);
+    expect(getElbowCornerRadius(roundedWire)).toBe(ELBOW_ARROW_CORNER_RADIUS);
+    expect(getElbowCornerRadius(plainElbow)).toBe(ELBOW_ARROW_CORNER_RADIUS);
   });
 });

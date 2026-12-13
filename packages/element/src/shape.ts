@@ -29,6 +29,7 @@ import {
   computeLinearDimensionGeometry,
   computeRadialDimensionGeometry,
   getEngineeringData,
+  isSharpElbowElement,
 } from "@excalidraw/engineering";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
@@ -922,7 +923,7 @@ export const generateLinearCollisionShape = (
 
       if (isElbowArrow(element)) {
         return generator.path(
-          generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
+          generateElbowArrowShape(points, getElbowCornerRadius(element)),
           options,
         ).sets[0].ops;
       } else if (!element.roundness) {
@@ -1325,7 +1326,7 @@ const _generateElementShape = (
         } else {
           shape = [
             generator.path(
-              generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
+              generateElbowArrowShape(points, getElbowCornerRadius(element)),
               generateRoughOptions(element, true, isDarkMode),
             ),
           ];
@@ -1431,6 +1432,9 @@ const _generateElementShape = (
 
 export const ELBOW_ARROW_CORNER_RADIUS = 16;
 
+export const getElbowCornerRadius = (element: ExcalidrawElement): number =>
+  isSharpElbowElement(element) ? 0 : ELBOW_ARROW_CORNER_RADIUS;
+
 export const generateElbowArrowShape = (
   routePoints: readonly LocalPoint[],
   radius: number,
@@ -1453,6 +1457,11 @@ export const generateElbowArrowShape = (
     );
   };
   const points = routePoints.filter((_, i) => !isJog(i) && !isJog(i + 1));
+  if (radius <= 0 || points.length <= 2) {
+    return points
+      .map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x} ${y}`)
+      .join(" ");
+  }
   const subpoints = [] as [number, number][];
   for (let i = 1; i < points.length - 1; i += 1) {
     const prev = points[i - 1];

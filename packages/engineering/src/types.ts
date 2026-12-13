@@ -28,7 +28,8 @@ export type EngineeringElementKind =
   | "latex"
   | "symbol_port"
   | "symbol_body"
-  | "wire";
+  | "wire"
+  | "elbow_style";
 
 export type EngineeringElementData =
   | {
@@ -86,6 +87,11 @@ export type EngineeringElementData =
     }
   | {
       kind: "wire";
+      sharpElbow?: boolean;
+    }
+  | {
+      kind: "elbow_style";
+      sharpElbow?: boolean;
     };
 
 export interface SchematicBoundTextDefaults {
@@ -252,4 +258,14 @@ export const getEngineeringData = (
     return null;
   }
   return data as EngineeringElementData;
+};
+
+export const isSharpElbowElement = (
+  element: { customData?: Record<string, any> } | null | undefined,
+): boolean => {
+  const eng = getEngineeringData(element);
+  return (
+    (eng?.kind === "wire" || eng?.kind === "elbow_style") &&
+    Boolean(eng.sharpElbow)
+  );
 };

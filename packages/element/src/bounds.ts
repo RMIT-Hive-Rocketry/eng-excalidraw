@@ -38,7 +38,7 @@ import type { RoughPoint } from "@excalidraw/sloppy";
 
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
-import { ELBOW_ARROW_CORNER_RADIUS, generateRoughOptions } from "./shape";
+import { getElbowCornerRadius, generateRoughOptions } from "./shape";
 import { ShapeCache } from "./shape";
 import { LinearElementEditor } from "./linearElementEditor";
 import { getBoundTextElement, getContainerElement } from "./boundText";
@@ -874,8 +874,11 @@ const getArrowheadCorner = (
   // elbow arrows round their corners off, the arrow effectively turns
   // halfway into the rounding
   if (isElbowArrow(element)) {
+    const cornerRadius = getElbowCornerRadius(element);
     const rounding =
-      Math.min(ELBOW_ARROW_CORNER_RADIUS, length / 2, prevLength / 2) / 2;
+      cornerRadius > 0
+        ? Math.min(cornerRadius, length / 2, prevLength / 2) / 2
+        : 0;
     length -= rounding;
     prevLength -= rounding;
   }

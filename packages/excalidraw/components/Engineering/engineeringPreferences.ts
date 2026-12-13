@@ -56,6 +56,8 @@ export class EngineeringPreferencesStore {
   private pidLabelsEnabled = false;
   private gridSnapOverride: boolean | null = null;
   private angularUseLargerAngle = false;
+  private wireElbowSharpCorners = true;
+  private arrowElbowSharpCorners = false;
 
   private wireArrowPrefs: ArrowPrefsSnapshot = {
     currentItemArrowType: ARROW_TYPE.elbow,
@@ -370,6 +372,26 @@ export class EngineeringPreferencesStore {
       return;
     }
     this.angularUseLargerAngle = enabled;
+    this.notify();
+  };
+
+  public isWireElbowSharpCorners = (): boolean => this.wireElbowSharpCorners;
+
+  public isArrowElbowSharpCorners = (): boolean => this.arrowElbowSharpCorners;
+
+  public setElbowSharpCorners = (sharp: boolean, toolType?: string): void => {
+    const targetTool = toolType ?? this.app.state.activeTool.type;
+    if (targetTool === "wire") {
+      if (this.wireElbowSharpCorners === sharp) {
+        return;
+      }
+      this.wireElbowSharpCorners = sharp;
+    } else {
+      if (this.arrowElbowSharpCorners === sharp) {
+        return;
+      }
+      this.arrowElbowSharpCorners = sharp;
+    }
     this.notify();
   };
 

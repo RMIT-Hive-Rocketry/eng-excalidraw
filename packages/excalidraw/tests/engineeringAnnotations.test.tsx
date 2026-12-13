@@ -27,6 +27,7 @@ import {
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
+import { exportScene } from "../scene/export";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -672,5 +673,145 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
       h.elements.some((el) => isFrameLikeElement(el) && !el.isDeleted),
     ).toBe(true);
     expect(h.state.toast).toBeNull();
+  });
+
+  it("defaults Wire / Pipe to sharp 90° elbow corners, toggles Rounded/Sharp in SVG export, and supports Undo/Redo", async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setAppState({ width: 1200, height: 800, currentItemRoughness: 0 });
+
+    // 1. Wire tool defaults to Sharp elbow corners
+    Keyboard.keyPress(KEYS.W);
+    expect(h.state.activeTool.type).toBe("wire");
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
+    const wireSharpBtn = await screen.findByTestId("elbow-corners-sharp-btn");
+    const wireRoundedBtn = screen.getByTestId("elbow-corners-rounded-btn");
+    expect(wireSharpBtn.getAttribute("aria-checked")).toBe("true");
+    expect(wireRoundedBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Regular Elbow arrow defaults to Rounded
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+      API.setAppState({ currentItemArrowType: ARROW_TYPE.elbow });
+    });
+    expect(
+      screen
+        .getByTestId("elbow-corners-rounded-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(
+      screen
+        .getByTestId("elbow-corners-sharp-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+
+    // Switching back to wire preserves its Sharp default and draws a sharp 90° elbow wire
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.W);
+    });
+    expect(
+      screen
+        .getByTestId("elbow-corners-sharp-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+
+    mouse.downAt(100, 100);
+    mouse.moveTo(240, 220);
+    mouse.upAt(240, 220);
+
+    const drawnWires = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(drawnWires).toHaveLength(1);
+    const wire = drawnWires[0];
+    expect(wire.elbowed).toBe(true);
+    expect(wire.roundness).toBeNull();
+    expect(wire.customData?.engineering?.sharpElbow).toBe(true);
+
+    // Ensure known orthogonal corners at (70, 0) and (70, 60) for SVG check and select wire
+    act(() => {
+      API.updateElement(wire, {
+        roughness: 0,
+        points: [
+          [0, 0],
+          [70, 0],
+          [70, 60],
+          [140, 60],
+        ] as any,
+      });
+      h.app.setActiveTool({ type: "selection" });
+      API.setSelectedElements([wire]);
+    });
+
+    const getExportedPathD = async () => {
+      const els = h.app.scene.getNonDeletedElements();
+      const svg = await exportScene({
+        type: "svg",
+        data: {
+          elements: els,
+          appState: {
+            viewBackgroundColor: "#ffffff",
+          },
+          files: {},
+        },
+        config: { canvasBackgroundColor: false },
+      });
+      const paths = Array.from(svg.querySelectorAll("path"))
+        .map((p) => p.getAttribute("d") ?? "")
+        .filter(Boolean);
+      return paths.join(" ");
+    };
+
+    // Sharp SVG path turns cleanly at exact 90° vertices (70 0 and 70 60)
+    const sharpSvgD = await getExportedPathD();
+    expect(sharpSvgD.length).toBeGreaterThan(0);
+    expect(sharpSvgD).toContain("70 0");
+    expect(sharpSvgD).toContain("70 60");
+
+    // 2. Toggle to Rounded -> immediately updates aria-checked and rounds off corners away from 70 0 / 70 60
+    fireEvent.click(screen.getByTestId("elbow-corners-rounded-btn"));
+    expect(
+      screen
+        .getByTestId("elbow-corners-rounded-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(
+      screen
+        .getByTestId("elbow-corners-sharp-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      h.app.scene.getNonDeletedElements()[0].customData?.engineering
+        ?.sharpElbow,
+    ).toBeUndefined();
+
+    const roundedSvgD = await getExportedPathD();
+    expect(roundedSvgD).not.toContain("M70 0");
+
+    // 3. Undo & Redo preserve sharpElbow state cleanly
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.Z);
+    });
+    expect(
+      h.app.scene.getNonDeletedElements()[0].customData?.engineering
+        ?.sharpElbow,
+    ).toBe(true);
+    expect(
+      screen
+        .getByTestId("elbow-corners-sharp-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+
+    Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
+      Keyboard.keyPress(KEYS.Z);
+    });
+    expect(
+      h.app.scene.getNonDeletedElements()[0].customData?.engineering
+        ?.sharpElbow,
+    ).toBeUndefined();
+    expect(
+      screen
+        .getByTestId("elbow-corners-rounded-btn")
+        .getAttribute("aria-checked"),
+    ).toBe("true");
   });
 });

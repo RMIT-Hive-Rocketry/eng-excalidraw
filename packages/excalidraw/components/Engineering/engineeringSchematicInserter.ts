@@ -48,6 +48,7 @@ export interface EngineeringSchematicInserterDeps {
   getNextPidDesignator: (symbolId: PidSymbolId) => string;
   getSymbolPlacementRotation: () => number;
   getWireArrowPrefs: () => ArrowPrefsSnapshot;
+  isWireElbowSharpCorners: () => boolean;
 }
 
 /**
@@ -237,6 +238,9 @@ export class EngineeringSchematicInserter {
       customData: {
         engineering: {
           kind: "wire",
+          ...(elbowed && this.deps.isWireElbowSharpCorners()
+            ? { sharpElbow: true }
+            : {}),
         },
       },
     });

@@ -1217,4 +1217,76 @@ describe("Regular Excalidraw import compatibility", () => {
       ),
     ).toBe(true);
   });
+
+  it("exports sharp elbow wires and elbow arrows as standard elbowed arrows and preserves sharpElbow on round-trip", async () => {
+    const sharpWire = {
+      ...API.createElement({
+        type: "arrow",
+        id: "compat-sharp-wire",
+        x: 50,
+        y: 50,
+        points: [
+          [0, 0],
+          [80, 0],
+          [80, 60],
+        ] as any,
+        elbowed: true,
+        roundness: null,
+      }),
+      customData: { engineering: { kind: "wire", sharpElbow: true } },
+    };
+    const sharpArrow = {
+      ...API.createElement({
+        type: "arrow",
+        id: "compat-sharp-arrow",
+        x: 200,
+        y: 50,
+        points: [
+          [0, 0],
+          [80, 0],
+          [80, 60],
+        ] as any,
+        elbowed: true,
+        roundness: null,
+      }),
+      customData: { engineering: { kind: "elbow_style", sharpElbow: true } },
+    };
+
+    const json = serializeAsJSON(
+      [sharpWire, sharpArrow],
+      { engineeringScale: DEFAULT_DRAWING_SCALE } as any,
+      {},
+      "local",
+    );
+    const parsed = JSON.parse(json);
+    expect(parsed.elements).toHaveLength(2);
+    for (const exportedEl of parsed.elements) {
+      expect(exportedEl.type).toBe("arrow");
+      expect(exportedEl.elbowed).toBe(true);
+      expect(exportedEl.roundness).toBeNull();
+    }
+
+    const loaded = await loadFromBlob(
+      new File([json], "sharp-elbow.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    expect(loaded.elements).toHaveLength(2);
+    const loadedWire = loaded.elements.find(
+      (el) => el.id === "compat-sharp-wire",
+    );
+    const loadedArrow = loaded.elements.find(
+      (el) => el.id === "compat-sharp-arrow",
+    );
+    expect(loadedWire?.customData?.engineering).toEqual({
+      kind: "wire",
+      sharpElbow: true,
+    });
+    expect(loadedArrow?.customData?.engineering).toEqual({
+      kind: "elbow_style",
+      sharpElbow: true,
+    });
+  });
 });

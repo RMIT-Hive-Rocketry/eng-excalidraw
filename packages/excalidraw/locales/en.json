@@ -877,6 +877,9 @@
     "latexColor": "Color",
     "latexInsert": "Insert Equation",
     "latexUpdate": "Update Equation",
-    "symbolPickerTitle": "Engineering symbols"
+    "symbolPickerTitle": "Engineering symbols",
+    "calibrateScaleBeforeEditToast": "Set a real-world scale first using Calibrate scale.",
+    "editDimensionLengthLabel": "Edit linear dimension length",
+    "invalidDimensionLengthToast": "Enter a positive length (e.g. 50 or 50 mm)."
   }
 }

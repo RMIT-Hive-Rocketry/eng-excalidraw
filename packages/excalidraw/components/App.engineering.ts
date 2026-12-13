@@ -12,6 +12,8 @@ import {
 import {
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
+  isLinearElement,
+  isNonDeletedElement,
   LinearElementEditor,
   newArrowElement,
   newElement,
@@ -28,14 +30,24 @@ import {
   formatLinearValue,
   formatRadialValue,
   getElectricalSymbolById,
+  getEngineeringData,
   getNextBalloonNumber,
   getPidSymbolById,
+  isDrawingScaleCalibrated,
+  parseDimensionLengthInput,
   snapPointToAngleIncrement,
+  worldToPx,
   type ElectricalSymbolId,
   type PidSymbolId,
   type SchematicSymbolDefinition,
 } from "@excalidraw/engineering";
-import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
+import {
+  pointDistance,
+  pointFrom,
+  pointRotateRads,
+  type GlobalPoint,
+  type LocalPoint,
+} from "@excalidraw/math";
 
 import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
 
@@ -138,6 +150,7 @@ export class AppEngineering {
   private pendingPidSymbolId: PidSymbolId | null = null;
   private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
   private pinnedPalettesLoaded = false;
+  private editingDimensionId: string | null = null;
 
   constructor(private app: App) {}
 
@@ -222,6 +235,193 @@ export class AppEngineering {
     this.pendingPidSymbolId = symbolId;
     this.app.setActiveTool({ type: "pid_symbol" });
     this.notify();
+  };
+
+  public getEditingDimensionId = (): string | null => this.editingDimensionId;
+
+  public startEditingLinearDimension = (elementId: string): void => {
+    if (this.editingDimensionId !== elementId) {
+      this.editingDimensionId = elementId;
+      this.notify();
+    }
+  };
+
+  public stopEditingLinearDimension = (): void => {
+    if (this.editingDimensionId !== null) {
+      this.editingDimensionId = null;
+      this.notify();
+    }
+  };
+
+  public handleDimensionDoubleClick = (element: ExcalidrawElement): boolean => {
+    const eng = getEngineeringData(element);
+    if (
+      !eng ||
+      (eng.kind !== "dimension_linear" &&
+        eng.kind !== "dimension_angular" &&
+        eng.kind !== "dimension_radial")
+    ) {
+      return false;
+    }
+
+    if (!isDrawingScaleCalibrated(this.app.state.engineeringScale)) {
+      this.stopEditingLinearDimension();
+      this.app.setToast({
+        message: t("engineering.calibrateScaleBeforeEditToast"),
+        closable: true,
+        duration: 5000,
+        action: {
+          label: t("toolBar.calibrate_scale"),
+          onClick: () => {
+            this.app.setActiveTool({ type: "calibrate_scale" });
+            this.app.focusContainer();
+          },
+        },
+      });
+      return true;
+    }
+
+    if (eng.kind === "dimension_linear") {
+      if (!this.app.state.selectedElementIds[element.id]) {
+        this.app.setState({
+          selectedElementIds: { [element.id]: true },
+        });
+      }
+      this.startEditingLinearDimension(element.id);
+      return true;
+    }
+
+    // Radial and angular dimensions cannot be inline-resized yet; swallow double-click
+    // so Excalidraw does not attach bound text or enter multi-point vertex editing.
+    return true;
+  };
+
+  public commitLinearDimensionLength = (
+    elementId: string,
+    rawInput: string,
+  ): boolean => {
+    const element = this.app.scene.getElement(elementId);
+    if (!element || element.isDeleted || !isLinearElement(element)) {
+      this.stopEditingLinearDimension();
+      return false;
+    }
+    const eng = getEngineeringData(element);
+    const scale = this.app.state.engineeringScale;
+    if (
+      eng?.kind !== "dimension_linear" ||
+      element.points.length < 2 ||
+      !isDrawingScaleCalibrated(scale)
+    ) {
+      this.stopEditingLinearDimension();
+      return false;
+    }
+
+    const worldLength = parseDimensionLengthInput(rawInput, scale.unit);
+    if (worldLength === null) {
+      return false;
+    }
+    const targetPx = worldToPx(worldLength, scale);
+    if (!Number.isFinite(targetPx) || targetPx < 1) {
+      return false;
+    }
+
+    const oldPoints = element.points;
+    const p0 = oldPoints[0];
+    const pLast = oldPoints[oldPoints.length - 1];
+    const dx = pLast[0] - p0[0];
+    const dy = pLast[1] - p0[1];
+    const span = Math.hypot(dx, dy);
+    const ux = span > 1e-6 ? dx / span : 1;
+    const uy = span > 1e-6 ? dy / span : 0;
+
+    const newPoints: LocalPoint[] = [
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(ux * targetPx, uy * targetPx),
+    ];
+
+    let nextX = element.x + p0[0];
+    let nextY = element.y + p0[1];
+    if (element.angle) {
+      let oldMinX = Infinity;
+      let oldMinY = Infinity;
+      let oldMaxX = -Infinity;
+      let oldMaxY = -Infinity;
+      for (const [px, py] of oldPoints) {
+        if (px < oldMinX) {
+          oldMinX = px;
+        }
+        if (py < oldMinY) {
+          oldMinY = py;
+        }
+        if (px > oldMaxX) {
+          oldMaxX = px;
+        }
+        if (py > oldMaxY) {
+          oldMaxY = py;
+        }
+      }
+      const oldCenter = pointFrom<GlobalPoint>(
+        element.x + (oldMinX + oldMaxX) / 2,
+        element.y + (oldMinY + oldMaxY) / 2,
+      );
+      const oldP0Scene = pointRotateRads(
+        pointFrom<GlobalPoint>(element.x + p0[0], element.y + p0[1]),
+        oldCenter,
+        element.angle,
+      );
+
+      const newMinX = Math.min(0, newPoints[1][0]);
+      const newMinY = Math.min(0, newPoints[1][1]);
+      const newMaxX = Math.max(0, newPoints[1][0]);
+      const newMaxY = Math.max(0, newPoints[1][1]);
+      const newCenter = pointFrom<GlobalPoint>(
+        nextX + (newMinX + newMaxX) / 2,
+        nextY + (newMinY + newMaxY) / 2,
+      );
+      const newP0Scene = pointRotateRads(
+        pointFrom<GlobalPoint>(nextX, nextY),
+        newCenter,
+        element.angle,
+      );
+
+      nextX += oldP0Scene[0] - newP0Scene[0];
+      nextY += oldP0Scene[1] - newP0Scene[1];
+    }
+
+    let nextCustomData = element.customData;
+    if (eng.overrideText !== undefined) {
+      const { overrideText: _removed, ...restEng } = eng;
+      nextCustomData = {
+        ...element.customData,
+        engineering: restEng,
+      };
+    }
+
+    this.app.store.scheduleCapture();
+    const updated = this.app.scene.mutateElement(element, {
+      x: nextX,
+      y: nextY,
+      points: newPoints,
+      ...getSizeFromPoints(newPoints),
+      ...(eng.overrideText !== undefined ? { customData: nextCustomData } : {}),
+    });
+
+    if (
+      this.app.state.selectedLinearElement?.elementId === element.id &&
+      isNonDeletedElement(updated)
+    ) {
+      this.app.setState({
+        selectedLinearElement: new LinearElementEditor(
+          updated,
+          this.app.scene.getNonDeletedElementsMap(),
+        ),
+      });
+    }
+
+    this.editingDimensionId = null;
+    this.notify();
+    this.app.focusContainer();
+    return true;
   };
 
   public subscribe = (cb: () => void): (() => void) => {

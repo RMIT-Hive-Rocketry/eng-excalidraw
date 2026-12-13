@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, queryByTestId } from "@testing-library/react";
+import { act, fireEvent, queryByTestId, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +8,11 @@ import {
   LinearElementEditor,
   newElementWith,
 } from "@excalidraw/element";
-import { computeAngularDimensionGeometry } from "@excalidraw/engineering";
+import {
+  computeAngularDimensionGeometry,
+  isDrawingScaleCalibrated,
+  parseDimensionLengthInput,
+} from "@excalidraw/engineering";
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
@@ -319,5 +323,204 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     const arcHitY = 300 + 40 * Math.sin((25 * Math.PI) / 180);
     mouse.clickAt(arcHitX, arcHitY);
     expect(h.state.selectedElementIds[getAng().id]).toBe(true);
+  });
+
+  it("validates scale calibration and parses dimension length inputs with unit conversion", () => {
+    expect(isDrawingScaleCalibrated(undefined)).toBe(false);
+    expect(
+      isDrawingScaleCalibrated({
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 2,
+        showScaleBar: false,
+      }),
+    ).toBe(false);
+    expect(
+      isDrawingScaleCalibrated({
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: true,
+      }),
+    ).toBe(true);
+
+    expect(parseDimensionLengthInput("150", "mm")).toBe(150);
+    expect(parseDimensionLengthInput(" 24.5 mm ", "mm")).toBe(24.5);
+    expect(parseDimensionLengthInput("10 cm", "mm")).toBeCloseTo(100, 6);
+    expect(parseDimensionLengthInput("1 in", "mm")).toBeCloseTo(25.4, 6);
+    expect(parseDimensionLengthInput("0", "mm")).toBeNull();
+    expect(parseDimensionLengthInput("-12", "mm")).toBeNull();
+    expect(parseDimensionLengthInput("abc", "mm")).toBeNull();
+    expect(parseDimensionLengthInput("10 px", "mm")).toBeNull();
+  });
+
+  it("alerts on uncalibrated dimension double-click and edits calibrated linear dimension length inline", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+    });
+
+    const linearDim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 100,
+        y: 120,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+        startArrowhead: "arch_tick",
+        endArrowhead: "arch_tick",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: 32,
+            extGap: 6,
+            extOvershoot: 6,
+          },
+        },
+      },
+    );
+    const radialDim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 100,
+        y: 260,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(80, 0)],
+        startArrowhead: null,
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_radial",
+            mode: "radius",
+          },
+        },
+      },
+    );
+    const angularDim = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 420,
+        y: 120,
+        points: [
+          pointFrom<LocalPoint>(80, 0),
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(0, 80),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+          },
+        },
+      },
+    );
+
+    API.setElements([linearDim, radialDim, angularDim]);
+
+    // 1. Uncalibrated (unit === "px") double-click on linear, radial, and angular dims -> soft toast alert
+    for (const [el, hitX, hitY] of [
+      [linearDim, 200, 152],
+      [radialDim, 140, 260],
+      [
+        angularDim,
+        420 + 40 * Math.cos(Math.PI / 4),
+        120 + 40 * Math.sin(Math.PI / 4),
+      ],
+    ] as const) {
+      API.setAppState({ toast: null });
+      API.setSelectedElements([el]);
+      mouse.doubleClickAt(hitX, hitY);
+      expect(h.state.toast?.message).toContain("Calibrate scale");
+      expect(h.state.editingTextElement).toBeNull();
+      expect(h.state.selectedLinearElement?.isEditing).toBeFalsy();
+      expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    }
+
+    // Calibrate scale action button inside toast activates calibrate_scale tool
+    const calibrateToastBtn = screen.getByRole("button", {
+      name: "Calibrate scale",
+    });
+    fireEvent.click(calibrateToastBtn);
+    expect(h.state.activeTool.type).toBe("calibrate_scale");
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+
+    // 2. Calibrate drawing scale (2 px/mm) and double-click linear dimension
+    API.setAppState({
+      toast: null,
+      engineeringScale: {
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+    API.setSelectedElements([linearDim]);
+    mouse.doubleClickAt(200, 152);
+
+    const input = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("100.0");
+
+    // 3. Enter "150" and press Enter -> resizes to 300 px (150.0 mm), preserving p0
+    fireEvent.change(input, { target: { value: "150" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    const getLinear = () => h.app.scene.getNonDeletedElements()[0] as any;
+    expect(getLinear().x).toBeCloseTo(100, 5);
+    expect(getLinear().y).toBeCloseTo(120, 5);
+    expect(getLinear().points[1][0]).toBeCloseTo(300, 5);
+    expect(getLinear().points[1][1]).toBeCloseTo(0, 5);
+
+    const svgAfterResize = await exportScene({
+      type: "svg",
+      data: {
+        elements: h.app.scene.getNonDeletedElements(),
+        appState: h.state,
+        files: {},
+      },
+    });
+    const svgText = new XMLSerializer().serializeToString(svgAfterResize);
+    expect(svgText).toContain("150.0 mm");
+
+    // 4. Double-click again, enter "10 cm" + Enter -> resizes to 200 px (100.0 mm)
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(250, 152);
+    const input2 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    expect(input2.value).toBe("150.0");
+    fireEvent.change(input2, { target: { value: "10 cm" } });
+    fireEvent.keyDown(input2, { key: "Enter" });
+    expect(getLinear().points[1][0]).toBeCloseTo(200, 5);
+
+    // 5. Invalid input keeps editor open with invalid state; Escape cancels without mutating
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(200, 152);
+    const input3 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input3, { target: { value: "not-a-length" } });
+    fireEvent.keyDown(input3, { key: "Enter" });
+    expect(
+      screen
+        .getByTestId("engineering-dim-label-editor")
+        .classList.contains("is-invalid"),
+    ).toBe(true);
+    expect(getLinear().points[1][0]).toBeCloseTo(200, 5);
+
+    fireEvent.change(input3, { target: { value: "500" } });
+    fireEvent.keyDown(input3, { key: "Escape" });
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    expect(getLinear().points[1][0]).toBeCloseTo(200, 5);
   });
 });

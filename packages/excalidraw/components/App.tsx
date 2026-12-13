@@ -394,6 +394,7 @@ import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 import { findShapeByKey, TOGGLE_TOOLS } from "./Tools";
 
 import UnlockPopup from "./UnlockPopup";
+import { DimensionLabelEditor } from "./Engineering/DimensionLabelEditor";
 
 import {
   AppContext,
@@ -2677,6 +2678,9 @@ class App extends React.Component<AppProps, AppState> {
                             showShapeSwitchPanel && (
                               <ConvertElementTypePopup app={this} />
                             )}
+                          {!this.state.viewModeEnabled && (
+                            <DimensionLabelEditor app={this} />
+                          )}
                         </ExcalidrawActionManagerContext.Provider>
                         {this.renderEmbeddables()}
                       </ExcalidrawElementsContext.Provider>
@@ -6269,6 +6273,10 @@ class App extends React.Component<AppProps, AppState> {
       const selectedLinearElement: ExcalidrawLinearElement =
         selectedElements[0];
 
+      if (this.engineering.handleDimensionDoubleClick(selectedLinearElement)) {
+        return;
+      }
+
       if (
         ((event[KEYS.CTRL_OR_CMD] && isSimpleArrow(selectedLinearElement)) ||
           isLineElement(selectedLinearElement)) &&
@@ -6381,6 +6389,14 @@ class App extends React.Component<AppProps, AppState> {
     if (selectedGroupIds.length > 0) {
       const hitElement = this.getElementAtPosition(sceneX, sceneY);
 
+      if (
+        hitElement &&
+        isLinearElement(hitElement) &&
+        this.engineering.handleDimensionDoubleClick(hitElement)
+      ) {
+        return;
+      }
+
       const selectedGroupId =
         hitElement &&
         getSelectedGroupIdForElement(hitElement, this.state.selectedGroupIds);
@@ -6406,6 +6422,14 @@ class App extends React.Component<AppProps, AppState> {
     this.cursor.reset();
     if (!this.state.viewModeEnabled) {
       const hitElement = this.getElementAtPosition(sceneX, sceneY);
+
+      if (
+        hitElement &&
+        isLinearElement(hitElement) &&
+        this.engineering.handleDimensionDoubleClick(hitElement)
+      ) {
+        return;
+      }
 
       if (isIframeLikeElement(hitElement)) {
         if (this.isIframeLikeInteractive(hitElement)) {

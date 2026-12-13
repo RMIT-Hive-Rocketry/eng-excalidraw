@@ -19,6 +19,47 @@ export const DEFAULT_DRAWING_SCALE: DrawingScaleConfig = {
   showScaleBar: false,
 };
 
+export const isDrawingScaleCalibrated = (scale?: DrawingScaleConfig): boolean =>
+  Boolean(
+    scale &&
+      scale.unit !== "px" &&
+      Number.isFinite(scale.pixelsPerUnit) &&
+      scale.pixelsPerUnit > 0,
+  );
+
+const UNIT_TO_METERS: Partial<Record<EngineeringUnit, number>> = {
+  mm: 0.001,
+  cm: 0.01,
+  m: 1,
+  in: 0.0254,
+  mil: 0.0000254,
+  ft: 0.3048,
+};
+
+export const parseDimensionLengthInput = (
+  raw: string,
+  targetUnit: EngineeringUnit,
+): number | null => {
+  const match = /^\s*([+]?(?:\d+\.?\d*|\.\d+))\s*([a-zA-Z]*)\s*$/.exec(raw);
+  if (!match) {
+    return null;
+  }
+  const num = Number(match[1]);
+  if (!Number.isFinite(num) || num <= 0) {
+    return null;
+  }
+  const unitSuffix = match[2].toLowerCase();
+  if (!unitSuffix || unitSuffix === targetUnit) {
+    return num;
+  }
+  const sourceMeters = UNIT_TO_METERS[unitSuffix as EngineeringUnit];
+  const targetMeters = UNIT_TO_METERS[targetUnit];
+  if (!sourceMeters || !targetMeters) {
+    return null;
+  }
+  return (num * sourceMeters) / targetMeters;
+};
+
 export const sanitizeDrawingScale = (raw: unknown): DrawingScaleConfig => {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_DRAWING_SCALE };

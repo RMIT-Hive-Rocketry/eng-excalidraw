@@ -529,4 +529,69 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     expect(wire3.endBinding).toBeNull();
     expect(wire3.x).toBe(pStartCenter[0] + 5);
   });
+
+  it("activates Wire / Pipe via W (unselected) and Shift+W (anytime) while preserving W wrap toggle on selection", async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Plain W with no selection activates Wire / Pipe and swaps in wire arrow prefs
+    Keyboard.keyPress(KEYS.W);
+    expect(h.state.activeTool.type).toBe("wire");
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
+    expect(h.state.currentItemEndArrowhead).toBeNull();
+
+    // Re-pressing W keeps Wire / Pipe active; Escape returns to selection tool
+    Keyboard.keyPress(KEYS.W);
+    expect(h.state.activeTool.type).toBe("wire");
+    Keyboard.keyPress(KEYS.ESCAPE);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // 2. With text selected, plain W runs actionToggleWrap and does NOT switch to wire
+    const rect = API.createElement({
+      type: "rectangle",
+      id: "wrap-rect",
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 80,
+    });
+    const text = API.createElement({
+      type: "text",
+      id: "wrap-text",
+      x: 260,
+      y: 110,
+      text: "label",
+    });
+    API.setElements([rect, text]);
+    API.setSelectedElements([rect, text]);
+
+    Keyboard.keyPress(KEYS.W);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect((text as any).containerId).toBe(rect.id);
+
+    // 3. Shift+W activates Wire / Pipe even while elements are selected
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.W);
+    });
+    expect(h.state.activeTool.type).toBe("wire");
+
+    // 4. Disabled in viewModeEnabled
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    API.setAppState({ viewModeEnabled: true });
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.W);
+    });
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // 5. Engineering Tools dropdown displays the shortcut hint
+    API.setAppState({ viewModeEnabled: false });
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    const wireMenuItem = await screen.findByTestId("toolbar-wire");
+    expect(wireMenuItem.textContent).toContain("W / Shift+W");
+  });
 });

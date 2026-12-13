@@ -5376,6 +5376,12 @@ class App extends React.Component<AppProps, AppState> {
           this.toggleLock("keyboard");
           event.stopPropagation();
           return;
+        } else if (
+          !this.state.viewModeEnabled &&
+          this.engineering.handleToolShortcut(event)
+        ) {
+          event.stopPropagation();
+          return;
         }
       }
 

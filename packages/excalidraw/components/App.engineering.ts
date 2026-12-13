@@ -4,6 +4,7 @@ import {
   getLineHeight,
   getSizeFromPoints,
   KEYS,
+  matchKey,
   randomId,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
@@ -84,9 +85,12 @@ import type {
   ToolType,
 } from "@excalidraw/element/types";
 
+import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 
 import { selectGroupsForSelectedElements } from "./App.selection";
+
+import type React from "react";
 
 import type App from "./App";
 import type { PointerDownState } from "../types";
@@ -553,6 +557,31 @@ export class AppEngineering {
 
   public togglePidLabelsEnabled = (): void => {
     this.setPidLabelsEnabled(!this.pidLabelsEnabled);
+  };
+
+  public handleToolShortcut = (
+    event: React.KeyboardEvent | KeyboardEvent,
+  ): boolean => {
+    if (!matchKey(event, KEYS.W)) {
+      return false;
+    }
+    // Plain W activates Wire/Pipe only when nothing is selected so
+    // actionToggleWrap (W) stays intact for selected elements;
+    // Shift+W activates Wire/Pipe anytime.
+    const hasSelection =
+      this.app.scene.getSelectedElements(this.app.state).length > 0;
+    if (!event.shiftKey && hasSelection) {
+      return false;
+    }
+    trackEvent(
+      "toolbar",
+      "wire",
+      `keyboard (${
+        this.app.editorInterface.formFactor === "phone" ? "mobile" : "desktop"
+      })`,
+    );
+    this.app.setActiveTool({ type: "wire" }, { toggle: true });
+    return true;
   };
 
   public getEditingDimensionId = (): string | null => this.editingDimensionId;

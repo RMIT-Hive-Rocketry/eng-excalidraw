@@ -400,6 +400,7 @@ export const EngineeringToolMenuItems = ({
                 app.focusContainer();
               }}
               icon={item.icon}
+              shortcut={item.type === "wire" ? "W / Shift+W" : undefined}
               title={
                 item.type === "calibrate_scale"
                   ? t("engineering.calibrateScaleTooltip")

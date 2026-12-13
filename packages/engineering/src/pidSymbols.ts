@@ -5,6 +5,7 @@ import type {
 
 export type PidSymbolId =
   | "manual_valve"
+  | "needle_valve"
   | "ball_valve"
   | "solenoid_valve"
   | "check_valve"
@@ -19,6 +20,8 @@ export type PidSymbolId =
   | "flow_meter"
   | "thermocouple"
   | "load_cell"
+  | "capacitive_fill_sensor"
+  | "imu"
   | "heat_exchanger";
 
 export type PidSymbolPrimitive = SchematicSymbolPrimitive;
@@ -88,6 +91,72 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
         points: [
           [34, 0],
           [66, 0],
+        ],
+      },
+    ],
+  },
+  {
+    id: "needle_valve",
+    label: "Needle Valve",
+    width: 100,
+    height: 64,
+    ports: [
+      [0, 44],
+      [100, 44],
+    ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 44],
+      endAnchor: [100, 44],
+      minSpan: 64,
+    },
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 44],
+          [24, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [24, 24],
+          [50, 44],
+          [24, 64],
+          [24, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 24],
+          [50, 44],
+          [76, 64],
+          [76, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 44],
+          [100, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [38, 4],
+          [62, 4],
+        ],
+      },
+      {
+        kind: "arrow",
+        points: [
+          [50, 4],
+          [50, 40],
         ],
       },
     ],
@@ -867,6 +936,119 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     ],
   },
   {
+    id: "capacitive_fill_sensor",
+    label: "Capacitive Fill Sensor (LT)",
+    width: 56,
+    height: 80,
+    ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 28,
+        y: 20,
+        text: "LT",
+        fontSize: 15,
+        textAlign: "center",
+        verticalAlign: "middle",
+      },
+      {
+        kind: "line",
+        points: [
+          [16, 40],
+          [25, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [25, 34],
+          [25, 46],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [31, 34],
+          [31, 46],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [31, 40],
+          [40, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "imu",
+    label: "IMU",
+    width: 56,
+    height: 80,
+    ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
+    primitives: [
+      {
+        kind: "rectangle",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 28,
+        y: 28,
+        text: "IMU",
+        fontSize: 14,
+        textAlign: "center",
+        verticalAlign: "middle",
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
     id: "heat_exchanger",
     label: "Heat Exchanger",
     width: 104,
@@ -924,6 +1106,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
 
 export const PID_SYMBOL_DESIGNATORS: Record<PidSymbolId, string> = {
   manual_valve: "MV",
+  needle_valve: "NV",
   ball_valve: "BV",
   solenoid_valve: "SV",
   check_valve: "CV",
@@ -938,6 +1121,8 @@ export const PID_SYMBOL_DESIGNATORS: Record<PidSymbolId, string> = {
   flow_meter: "FT",
   thermocouple: "TC",
   load_cell: "LC",
+  capacitive_fill_sensor: "LT",
+  imu: "IMU",
   heat_exchanger: "HX",
 };
 

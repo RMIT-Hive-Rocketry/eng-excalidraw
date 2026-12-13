@@ -704,7 +704,7 @@ export const computePidLabelBox = (
 
   const gap = 8;
   const height = 24;
-  const width = Math.max(52, Math.ceil(designator.length * 8.5 + 16));
+  const width = Math.max(56, Math.ceil(designator.length * 11 + 22));
   const centerX = (bounds.minX + bounds.maxX) / 2;
 
   return {

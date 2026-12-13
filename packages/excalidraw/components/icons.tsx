@@ -3048,6 +3048,19 @@ export const PidManualValveIcon = createIcon(
   tablerIconProps,
 );
 
+export const PidNeedleValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 15h4" />
+    <path d="M6 10l6 5l-6 5z" />
+    <path d="M18 10l-6 5l6 5z" />
+    <path d="M18 15h4" />
+    <path d="M9 4h6" />
+    <path d="M12 4v10" />
+    <path d="M9.8 11.5l2.2 2.8l2.2 -2.8" />
+  </g>,
+  tablerIconProps,
+);
+
 export const PidBallValveIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M2 12h4" />
@@ -3204,6 +3217,33 @@ export const PidLoadCellIcon = createIcon(
     <path d="M12 16.5v5.5" />
     <path d="M8.4 8v4h2.2" />
     <path d="M15.8 8.3a1.8 1.8 0 0 0 -2.8 1.7a1.8 1.8 0 0 0 2.8 1.7" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidCapacitiveFillSensorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M8.5 7v3.2h2.2" />
+    <path d="M12.5 7h3" />
+    <path d="M14 7v3.2" />
+    <path d="M8.5 13h2.3" />
+    <path d="M10.8 11.4v3.2" />
+    <path d="M13.2 11.4v3.2" />
+    <path d="M13.2 13h2.3" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidImuIcon = createIcon(
+  <g strokeWidth="1.5">
+    <rect x="5.5" y="3.5" width="13" height="13" />
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M7.7 8.2v3.6" />
+    <path d="M9.7 11.8v-3.6l1.6 2.2l1.6 -2.2v3.6" />
+    <path d="M14.5 8.2v2.5a1 1 0 0 0 2 0v-2.5" />
   </g>,
   tablerIconProps,
 );

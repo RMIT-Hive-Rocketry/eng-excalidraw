@@ -47,13 +47,16 @@ import {
   LeaderIcon,
   PidBallValveIcon,
   PidBurstDiscIcon,
+  PidCapacitiveFillSensorIcon,
   PidCheckValveIcon,
   PidFilterIcon,
   PidFlowMeterIcon,
   PidHeatExchangerIcon,
+  PidImuIcon,
   PidLabelIcon,
   PidLoadCellIcon,
   PidManualValveIcon,
+  PidNeedleValveIcon,
   PidPressureRegulatorIcon,
   PidPressureSensorIcon,
   PidPumpIcon,
@@ -160,6 +163,7 @@ export const getElectricalSymbolIcons = (
 
 export const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
   manual_valve: PidManualValveIcon,
+  needle_valve: PidNeedleValveIcon,
   ball_valve: PidBallValveIcon,
   solenoid_valve: PidSolenoidValveIcon,
   check_valve: PidCheckValveIcon,
@@ -174,6 +178,8 @@ export const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
   flow_meter: PidFlowMeterIcon,
   thermocouple: PidThermocoupleIcon,
   load_cell: PidLoadCellIcon,
+  capacitive_fill_sensor: PidCapacitiveFillSensorIcon,
+  imu: PidImuIcon,
   heat_exchanger: PidHeatExchangerIcon,
 };
 

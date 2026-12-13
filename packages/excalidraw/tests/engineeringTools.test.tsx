@@ -2134,4 +2134,74 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
         .filter((el) => el.customData?.engineering?.kind === "pid_label"),
     ).toHaveLength(3);
   });
+
+  it("includes Needle Valve, Capacitive Fill Sensor, IMU, and Load Cell in P&ID symbols with placement and labels", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+
+    expect(await screen.findByTestId("toolbar-pid-needle_valve")).toBeTruthy();
+    expect(
+      await screen.findByTestId("toolbar-pid-capacitive_fill_sensor"),
+    ).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-imu")).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-load_cell")).toBeTruthy();
+
+    // Place Needle Valve cleanly -> 2 ports + needle arrow
+    fireEvent.click(await screen.findByTestId("toolbar-pid-needle_valve"));
+    mouse.clickAt(240, 220);
+
+    const needleValveEls = h.app.scene.getNonDeletedElements();
+    expect(
+      needleValveEls.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
+    expect(needleValveEls.some((el) => isArrowElement(el))).toBe(true);
+
+    // Enable P&ID labels and verify NV-1, LT-1, IMU-1, LC-1 designators
+    act(() => {
+      h.app.engineering.setPidLabelsEnabled(true);
+    });
+
+    const placements: Array<{
+      id: "needle_valve" | "capacitive_fill_sensor" | "imu" | "load_cell";
+      expectedDesignator: string;
+      center: [number, number];
+    }> = [
+      { id: "needle_valve", expectedDesignator: "NV-1", center: [400, 220] },
+      {
+        id: "capacitive_fill_sensor",
+        expectedDesignator: "LT-1",
+        center: [560, 220],
+      },
+      { id: "imu", expectedDesignator: "IMU-1", center: [720, 220] },
+      { id: "load_cell", expectedDesignator: "LC-1", center: [880, 220] },
+    ];
+
+    let prevCount = needleValveEls.length;
+    for (const item of placements) {
+      act(() => {
+        h.app.engineering.insertPidSymbol(item.id, item.center);
+      });
+      const allEls = h.app.scene.getNonDeletedElements();
+      const addedEls = allEls.slice(prevCount);
+      prevCount = allEls.length;
+
+      const labelRect = addedEls.find(
+        (el) => el.customData?.engineering?.kind === "pid_label",
+      );
+      expect(labelRect).toBeTruthy();
+      const boundText = getBoundTextElement(
+        labelRect!,
+        h.app.scene.getNonDeletedElementsMap(),
+      );
+      expect(boundText?.text).toBe(item.expectedDesignator);
+    }
+  });
 });

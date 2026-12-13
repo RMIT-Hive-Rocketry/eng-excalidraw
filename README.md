@@ -6,6 +6,8 @@
   </picture>
 </h1>
 
+[![Made with Google Antigravity](docs/images/made-with-google-antigravity.svg)](https://antigravity.google)
+
 An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com). Runs locally in the browser (no live collaboration, cloud links, or Excalidraw+), and saves standard `.excalidraw` files that open cleanly in regular Excalidraw while restoring full live engineering metadata in another `eng-excalidraw` client.
 
 ![eng-excalidraw superset overview highlighting added engineering tools, pinned symbols, sidebar, status bar, and on-canvas elements over dimmed stock Excalidraw](docs/images/superset-overview.png)

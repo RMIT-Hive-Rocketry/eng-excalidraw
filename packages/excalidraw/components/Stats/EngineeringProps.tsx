@@ -20,7 +20,11 @@ import {
   type Scene,
 } from "@excalidraw/element";
 
-import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawArrowElement,
+  ExcalidrawLinearElement,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
 import { useExcalidrawSetAppState } from "../App.context";
@@ -141,7 +145,7 @@ const EngineeringProps = ({
             },
           });
         }
-        if (boundText && el.id === boundText.id) {
+        if (boundText && el.id === boundText.id && isTextElement(el)) {
           return newElementWith(el, {
             text: nextLabel,
             originalText: nextLabel,
@@ -203,7 +207,7 @@ const EngineeringProps = ({
             p0[1] + (pt[1] - p0[1]) * factor,
           ),
     );
-    updateElementByIdImmutably(
+    updateElementByIdImmutably<ExcalidrawLinearElement>(
       app,
       element.id,
       { points: nextPoints },
@@ -240,7 +244,7 @@ const EngineeringProps = ({
         p0[1] + rx * sin + ry * cos,
       );
     });
-    updateElementByIdImmutably(
+    updateElementByIdImmutably<ExcalidrawLinearElement>(
       app,
       element.id,
       { points: nextPoints },
@@ -488,7 +492,7 @@ const EngineeringProps = ({
                     const nextMode =
                       eng.mode === "radius" ? "diameter" : "radius";
                     if (isArrowElement(element)) {
-                      updateElementByIdImmutably(
+                      updateElementByIdImmutably<ExcalidrawArrowElement>(
                         app,
                         element.id,
                         {

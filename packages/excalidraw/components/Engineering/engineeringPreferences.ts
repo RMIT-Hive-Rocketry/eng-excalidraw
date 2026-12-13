@@ -66,7 +66,7 @@ export class EngineeringPreferencesStore {
 
   private scaleFlashActive = false;
   private scaleFlashToken = 0;
-  private scaleFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private scaleFlashTimer: number | null = null;
   private hasFlashedScaleForLinearDim = false;
 
   constructor(private app: App, private notify: () => void) {}

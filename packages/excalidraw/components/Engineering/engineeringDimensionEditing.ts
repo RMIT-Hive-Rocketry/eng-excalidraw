@@ -420,7 +420,7 @@ export class EngineeringDimensionEditor {
     if (unbindEnd && isArrowElement(element) && element.endBinding) {
       unbindBindingElement(element, "end", this.app.scene);
     }
-    const updated = updateElementByIdImmutably(
+    const updated = updateElementByIdImmutably<typeof element>(
       this.app,
       element.id,
       {

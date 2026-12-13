@@ -84,7 +84,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
       {
         title: "Snap ports & standards",
         description:
-          "Symbols include invisible connection ports for snapping wires, pipes, and arrows. Switch Electrical symbols between ANSI and IEC in the palette header; place Aerospace CG and CP markers directly from the Engineering Tools menu.",
+          "Symbols include invisible connection ports for snapping wires, pipes, and arrows, and joining symbols port-to-port automatically links them with a wire so they stay connected when moved. Switch Electrical symbols between ANSI and IEC in the palette header; place Aerospace CG and CP markers directly from the Engineering Tools menu.",
       },
       {
         title: "Pin, Grid/List & P&ID labels",

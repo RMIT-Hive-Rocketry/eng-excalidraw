@@ -1083,6 +1083,14 @@ export const updateElbowArrowPoints = (
   // 2. Just normal elbow arrow things
   ////
   if (fixedSegments.length === 0) {
+    if (pointsEqual(startGlobalPoint, endGlobalPoint)) {
+      return normalizeArrowElementUpdate(
+        [startGlobalPoint, endGlobalPoint],
+        [],
+        null,
+        null,
+      );
+    }
     return normalizeArrowElementUpdate(
       getElbowArrowRoute(arrow, elbowArrowData, elementsMap),
       fixedSegments,

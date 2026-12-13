@@ -10447,6 +10447,18 @@ class App extends React.Component<AppProps, AppState> {
           .filter(isArrowElement);
 
         bindOrUnbindBindingElements(linearElements, this.scene, this.state);
+
+        if (
+          pointerDownState.drag.hasOccurred &&
+          !isResizing &&
+          !isRotating &&
+          !isCropping &&
+          !childEvent[KEYS.CTRL_OR_CMD]
+        ) {
+          this.engineering.connectMovedSymbolPorts(
+            this.scene.getSelectedElements(this.state),
+          );
+        }
       }
 
       if (activeTool.type === "laser") {

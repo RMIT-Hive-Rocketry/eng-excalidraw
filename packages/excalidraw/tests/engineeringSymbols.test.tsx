@@ -958,4 +958,191 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       expect(boundText?.text).toBe(item.expectedDesignator);
     }
   });
+
+  it("automatically links port-joined symbols with a wire so moving one keeps them connected", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Place Resistor 1 horizontally from (100, 200) to (300, 200)
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.downAt(100, 200);
+    mouse.moveTo(300, 200);
+    mouse.upAt(300, 200);
+
+    const resEls = h.app.scene.getNonDeletedElements();
+    const resPorts = resEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resPorts).toHaveLength(2);
+    const resRightPort = resPorts[1];
+    expect(resRightPort.x + resRightPort.width / 2).toBeCloseTo(300, 1);
+
+    // 2. Place Capacitor 2 joined to Resistor 1's right port (300, 200) -> (480, 200)
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("capacitor");
+    });
+    mouse.downAt(302, 198);
+    mouse.moveTo(480, 200);
+    mouse.upAt(480, 200);
+
+    const wiresAfterJoin = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(wiresAfterJoin).toHaveLength(1);
+    const joinWire = wiresAfterJoin[0];
+    expect(joinWire.groupIds).toEqual([]);
+
+    const capEls = h.app.scene
+      .getNonDeletedElements()
+      .slice(resEls.length)
+      .filter((el) => el.customData?.engineering?.kind !== "wire");
+    const capPorts = capEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(capPorts).toHaveLength(2);
+    const capLeftPort = capPorts[0];
+    const capRightPort = capPorts[1];
+
+    expect(joinWire.startBinding?.elementId).toBe(resRightPort.id);
+    expect(joinWire.endBinding?.elementId).toBe(capLeftPort.id);
+
+    // 3. Switch to selection tool and move Capacitor 2 by (+80, +60) -> wire stretches & stays linked
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    mouse.downAt(390, 200);
+    mouse.moveTo(470, 260);
+    mouse.upAt(470, 260);
+
+    const latestMap = h.app.scene.getNonDeletedElementsMap();
+    const movedWire = latestMap.get(joinWire.id) as any;
+    const movedCapLeft = latestMap.get(capLeftPort.id)!;
+    const movedCapRight = latestMap.get(capRightPort.id)!;
+    expect(movedWire.startBinding?.elementId).toBe(resRightPort.id);
+    expect(movedWire.endBinding?.elementId).toBe(capLeftPort.id);
+    expect(movedWire.x).toBeCloseTo(300, 0);
+    expect(movedWire.y).toBeCloseTo(200, 0);
+    const wireEnd = movedWire.points[movedWire.points.length - 1];
+    expect(movedWire.x + wireEnd[0]).toBeCloseTo(
+      movedCapLeft.x + movedCapLeft.width / 2,
+      0,
+    );
+    expect(movedWire.y + wireEnd[1]).toBeCloseTo(
+      movedCapLeft.y + movedCapLeft.height / 2,
+      0,
+    );
+
+    // 4. Drag an existing unjoined symbol (Inductor 3) onto Capacitor 2's right port -> auto-creates wire on drop
+    const capRightCenter: [number, number] = [
+      movedCapRight.x + movedCapRight.width / 2,
+      movedCapRight.y + movedCapRight.height / 2,
+    ];
+    act(() => {
+      h.app.engineering.insertDraggedElectricalSymbol(
+        "inductor",
+        [680, 420],
+        [820, 420],
+      );
+    });
+    const indEls = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    const indLeftPort = indEls[indEls.length - 2];
+    const indLeftCenter: [number, number] = [
+      indLeftPort.x + indLeftPort.width / 2,
+      indLeftPort.y + indLeftPort.height / 2,
+    ];
+
+    // Drag Inductor 3 so its left port lands on Capacitor 2's right port
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    mouse.downAt(750, 420);
+    mouse.moveTo(
+      750 + (capRightCenter[0] - indLeftCenter[0]),
+      420 + (capRightCenter[1] - indLeftCenter[1]),
+    );
+    mouse.upAt(
+      750 + (capRightCenter[0] - indLeftCenter[0]),
+      420 + (capRightCenter[1] - indLeftCenter[1]),
+    );
+
+    const wiresAfterMoveJoin = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(wiresAfterMoveJoin).toHaveLength(2);
+    const joinWire2 = wiresAfterMoveJoin[1];
+    expect(joinWire2.startBinding?.elementId).toBe(movedCapRight.id);
+    expect(joinWire2.endBinding?.elementId).toBe(indLeftPort.id);
+
+    // Moving Inductor 3 away stretches wire 2 cleanly without disconnecting
+    const indPosX =
+      h.app.scene.getNonDeletedElementsMap().get(indLeftPort.id)!.x +
+      indLeftPort.width / 2 +
+      70;
+    const indPosY =
+      h.app.scene.getNonDeletedElementsMap().get(indLeftPort.id)!.y +
+      indLeftPort.height / 2;
+    mouse.downAt(indPosX, indPosY);
+    mouse.moveTo(indPosX + 40, indPosY - 50);
+    mouse.upAt(indPosX + 40, indPosY - 50);
+
+    const latestMapAfterDrag = h.app.scene.getNonDeletedElementsMap();
+    const movedIndLeft = latestMapAfterDrag.get(indLeftPort.id)!;
+    const stretchedWire2 = latestMapAfterDrag.get(joinWire2.id) as any;
+    const wire2End = stretchedWire2.points[stretchedWire2.points.length - 1];
+    expect(stretchedWire2.x + wire2End[0]).toBeCloseTo(
+      movedIndLeft.x + movedIndLeft.width / 2,
+      0,
+    );
+    expect(stretchedWire2.y + wire2End[1]).toBeCloseTo(
+      movedIndLeft.y + movedIndLeft.height / 2,
+      0,
+    );
+
+    // 5. Moving Capacitor 2 right back onto Resistor 1's right port (coincident zero-length) does not crash or duplicate wires
+    const backCapLeft = latestMapAfterDrag.get(capLeftPort.id)!;
+    const backCapX = backCapLeft.x + backCapLeft.width / 2 + 80;
+    const backCapY = backCapLeft.y + backCapLeft.height / 2;
+    const capGroupId = backCapLeft.groupIds[0];
+    act(() => {
+      const capGroupEls = h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.groupIds.includes(capGroupId));
+      API.setSelectedElements(capGroupEls);
+    });
+    mouse.downAt(backCapX, backCapY);
+    mouse.moveTo(backCapX - 80, backCapY - 60);
+    mouse.upAt(backCapX - 80, backCapY - 60);
+
+    expect(
+      h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.customData?.engineering?.kind === "wire"),
+    ).toHaveLength(2);
+
+    // 6. Selecting both joined symbols (Resistor 1 & Capacitor 2) and dragging them together works cleanly
+    act(() => {
+      const bothGroupIds = new Set([
+        resRightPort.groupIds[0],
+        capLeftPort.groupIds[0],
+      ]);
+      API.setSelectedElements(
+        h.app.scene
+          .getNonDeletedElements()
+          .filter((el) => el.groupIds.some((gid) => bothGroupIds.has(gid))),
+      );
+    });
+    mouse.downAt(200, 200);
+    mouse.moveTo(220, 230);
+    mouse.upAt(220, 230);
+
+    const finalResRight = h.app.scene
+      .getNonDeletedElementsMap()
+      .get(resRightPort.id)!;
+    expect(finalResRight.x + finalResRight.width / 2).toBeCloseTo(320, 0);
+    expect(finalResRight.y + finalResRight.height / 2).toBeCloseTo(230, 0);
+  });
 });

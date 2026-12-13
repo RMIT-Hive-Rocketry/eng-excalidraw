@@ -6,6 +6,7 @@ import {
   KEYS,
   matchKey,
   randomId,
+  ROUNDNESS,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
   FONT_FAMILY,
@@ -81,7 +82,11 @@ import {
 
 import type {
   Arrowhead,
+  ExcalidrawArrowElement,
+  ExcalidrawBindableElement,
   ExcalidrawElement,
+  NonDeleted,
+  NonDeletedSceneElementsMap,
   ToolType,
 } from "@excalidraw/element/types";
 
@@ -1568,17 +1573,23 @@ export class AppEngineering {
     if (drag.tool === "electrical_symbol") {
       const symbolId = this.pendingElectricalSymbolId;
       if (symbolId) {
+        const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
         const dragSpan = Math.hypot(
           drag.current[0] - drag.start[0],
           drag.current[1] - drag.start[1],
         );
         if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
-          this.insertElectricalSymbol(symbolId, drag.rawStart);
+          this.insertElectricalSymbol(
+            symbolId,
+            drag.rawStart,
+            autoConnectPorts,
+          );
         } else {
           this.insertDraggedElectricalSymbol(
             symbolId,
             drag.start,
             drag.current,
+            autoConnectPorts,
           );
         }
       }
@@ -1589,14 +1600,20 @@ export class AppEngineering {
     if (drag.tool === "pid_symbol") {
       const symbolId = this.pendingPidSymbolId;
       if (symbolId) {
+        const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
         const dragSpan = Math.hypot(
           drag.current[0] - drag.start[0],
           drag.current[1] - drag.start[1],
         );
         if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
-          this.insertPidSymbol(symbolId, drag.rawStart);
+          this.insertPidSymbol(symbolId, drag.rawStart, autoConnectPorts);
         } else {
-          this.insertDraggedPidSymbol(symbolId, drag.start, drag.current);
+          this.insertDraggedPidSymbol(
+            symbolId,
+            drag.start,
+            drag.current,
+            autoConnectPorts,
+          );
         }
       }
       this.notify();
@@ -2061,13 +2078,19 @@ export class AppEngineering {
   public insertElectricalSymbol = (
     symbolId: ElectricalSymbolId,
     centerPoint?: [number, number],
+    autoConnectPorts = true,
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
       this.getElectricalStandard(),
     );
     if (symbol) {
-      this.insertSchematicSymbol(symbol, centerPoint);
+      this.insertSchematicSymbol(
+        symbol,
+        centerPoint,
+        undefined,
+        autoConnectPorts,
+      );
     }
   };
 
@@ -2075,6 +2098,7 @@ export class AppEngineering {
     symbolId: ElectricalSymbolId,
     start: [number, number],
     end: [number, number],
+    autoConnectPorts = true,
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
@@ -2085,6 +2109,8 @@ export class AppEngineering {
         computeDraggedSchematicLayout(symbol, start, end),
         false,
         symbol.id,
+        undefined,
+        autoConnectPorts,
       );
     }
   };
@@ -2092,13 +2118,19 @@ export class AppEngineering {
   public insertPidSymbol = (
     symbolId: PidSymbolId,
     centerPoint?: [number, number],
+    autoConnectPorts = true,
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
       const labelDesignator = this.pidLabelsEnabled
         ? getNextPidDesignator(this.app.scene.getNonDeletedElements(), symbolId)
         : undefined;
-      this.insertSchematicSymbol(symbol, centerPoint, labelDesignator);
+      this.insertSchematicSymbol(
+        symbol,
+        centerPoint,
+        labelDesignator,
+        autoConnectPorts,
+      );
     }
   };
 
@@ -2106,6 +2138,7 @@ export class AppEngineering {
     symbolId: PidSymbolId,
     start: [number, number],
     end: [number, number],
+    autoConnectPorts = true,
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
@@ -2117,6 +2150,7 @@ export class AppEngineering {
         false,
         symbol.id,
         labelDesignator,
+        autoConnectPorts,
       );
     }
   };
@@ -2127,14 +2161,211 @@ export class AppEngineering {
   ): void => {
     const marker = getAerospaceMarkerById(markerId);
     if (marker) {
-      this.insertSchematicSymbol(marker, centerPoint);
+      this.insertSchematicSymbol(marker, centerPoint, undefined, false);
     }
+  };
+
+  private hasDirectPortConnection = (
+    portAId: string,
+    portBId: string,
+    elementsMap: NonDeletedSceneElementsMap,
+  ): boolean => {
+    const portA = elementsMap.get(portAId);
+    if (!portA?.boundElements) {
+      return false;
+    }
+    for (const bound of portA.boundElements) {
+      if (bound.type !== "arrow") {
+        continue;
+      }
+      const arrow = elementsMap.get(bound.id);
+      if (!isArrowElement(arrow)) {
+        continue;
+      }
+      const startId = arrow.startBinding?.elementId;
+      const endId = arrow.endBinding?.elementId;
+      if (
+        (startId === portAId && endId === portBId) ||
+        (startId === portBId && endId === portAId)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  private createPortJoinWire = (
+    portA: NonDeleted<ExcalidrawBindableElement>,
+    portB: NonDeleted<ExcalidrawBindableElement>,
+  ): ExcalidrawArrowElement => {
+    const ax = portA.x + portA.width / 2;
+    const ay = portA.y + portA.height / 2;
+    const bx = portB.x + portB.width / 2;
+    const by = portB.y + portB.height / 2;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const {
+      currentItemArrowType,
+      currentItemStartArrowhead,
+      currentItemEndArrowhead,
+    } = this.wireArrowPrefs;
+    const elbowed = currentItemArrowType === ARROW_TYPE.elbow;
+    const roundness =
+      currentItemArrowType === ARROW_TYPE.round
+        ? { type: ROUNDNESS.PROPORTIONAL_RADIUS }
+        : null;
+    const points: LocalPoint[] =
+      elbowed && Math.abs(dx) >= 1e-3 && Math.abs(dy) >= 1e-3
+        ? [
+            pointFrom<LocalPoint>(0, 0),
+            pointFrom<LocalPoint>(dx, 0),
+            pointFrom<LocalPoint>(dx, dy),
+          ]
+        : [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(dx, dy)];
+
+    const wire = newArrowElement({
+      type: "arrow",
+      x: ax,
+      y: ay,
+      points,
+      ...getSizeFromPoints(points),
+      strokeColor: this.app.state.currentItemStrokeColor,
+      backgroundColor: "transparent",
+      fillStyle: this.app.state.currentItemFillStyle,
+      strokeWidth: this.app.getCurrentItemStrokeWidth("line"),
+      strokeStyle: this.app.state.currentItemStrokeStyle,
+      roughness: this.app.state.currentItemRoughness,
+      opacity: this.app.state.currentItemOpacity,
+      roundness,
+      elbowed,
+      startArrowhead: currentItemStartArrowhead,
+      endArrowhead: currentItemEndArrowhead,
+      groupIds: [],
+      locked: false,
+      customData: {
+        engineering: {
+          kind: "wire",
+        },
+      },
+    });
+
+    this.app.insertNewElement(wire);
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const latestWire = (elementsMap.get(wire.id) ?? wire) as typeof wire;
+    const latestPortA = (elementsMap.get(portA.id) ?? portA) as typeof portA;
+    const latestPortB = (elementsMap.get(portB.id) ?? portB) as typeof portB;
+    bindBindingElementToFixedPoint(
+      latestWire,
+      latestPortA,
+      "start",
+      [0.5001, 0.5001],
+      this.app.scene,
+      "inside",
+    );
+    bindBindingElementToFixedPoint(
+      latestWire,
+      latestPortB,
+      "end",
+      [0.5001, 0.5001],
+      this.app.scene,
+      "inside",
+    );
+    return latestWire;
+  };
+
+  private connectSymbolPortsToExisting = (
+    ports: readonly ExcalidrawElement[],
+    excludedIds?: ReadonlySet<string>,
+  ): number => {
+    const threshold = Math.min(
+      12,
+      10 / Math.max(this.app.state.zoom.value, 0.25),
+    );
+    const portIds = new Set(ports.map((p) => p.id));
+    let elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const candidatePorts = this.app.scene
+      .getNonDeletedElements()
+      .filter(
+        (el) =>
+          isBindableElement(el) &&
+          getEngineeringData(el)?.kind === "symbol_port" &&
+          !portIds.has(el.id) &&
+          !excludedIds?.has(el.id),
+      );
+    if (candidatePorts.length === 0) {
+      return 0;
+    }
+
+    let createdCount = 0;
+    for (const rawPort of ports) {
+      const port = elementsMap.get(rawPort.id);
+      if (!port || !isBindableElement(port)) {
+        continue;
+      }
+      const px = port.x + port.width / 2;
+      const py = port.y + port.height / 2;
+      const portGroups = new Set(port.groupIds);
+
+      let bestCandidate: NonDeleted<ExcalidrawBindableElement> | null = null;
+      let bestDist = threshold;
+      for (const rawCandidate of candidatePorts) {
+        const candidate = elementsMap.get(rawCandidate.id);
+        if (
+          !candidate ||
+          !isBindableElement(candidate) ||
+          candidate.groupIds.some((gid) => portGroups.has(gid))
+        ) {
+          continue;
+        }
+        const cx = candidate.x + candidate.width / 2;
+        const cy = candidate.y + candidate.height / 2;
+        const dist = Math.hypot(cx - px, cy - py);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          bestCandidate = candidate;
+        }
+      }
+
+      if (
+        bestCandidate &&
+        !this.hasDirectPortConnection(bestCandidate.id, port.id, elementsMap)
+      ) {
+        this.createPortJoinWire(bestCandidate, port);
+        createdCount += 1;
+        elementsMap = this.app.scene.getNonDeletedElementsMap();
+      }
+    }
+
+    return createdCount;
+  };
+
+  public connectMovedSymbolPorts = (
+    movedElements: readonly ExcalidrawElement[],
+  ): number => {
+    const movedPorts = movedElements.filter(
+      (el) =>
+        isBindableElement(el) && getEngineeringData(el)?.kind === "symbol_port",
+    );
+    if (movedPorts.length === 0) {
+      return 0;
+    }
+    const movedIds = new Set(movedElements.map((el) => el.id));
+    const createdCount = this.connectSymbolPortsToExisting(
+      movedPorts,
+      movedIds,
+    );
+    if (createdCount > 0) {
+      this.app.store.scheduleCapture();
+      this.notify();
+    }
+    return createdCount;
   };
 
   private insertSchematicSymbol = (
     symbol: SchematicSymbolDefinition,
     centerPoint?: [number, number],
     pidLabelDesignator?: string,
+    autoConnectPorts = true,
   ): void => {
     let originX: number;
     let originY: number;
@@ -2159,6 +2390,7 @@ export class AppEngineering {
       !centerPoint,
       symbol.id,
       pidLabelDesignator,
+      autoConnectPorts,
     );
   };
 
@@ -2167,6 +2399,7 @@ export class AppEngineering {
     revertToSelection: boolean,
     symbolId?: string,
     pidLabelDesignator?: string,
+    autoConnectPorts = true,
   ): void => {
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
@@ -2321,32 +2554,33 @@ export class AppEngineering {
     }
 
     const SYMBOL_PORT_SIZE = 10;
+    const createdPorts: ExcalidrawElement[] = [];
 
     for (const [px, py] of layout.ports) {
-      created.push(
-        newElement({
-          type: "ellipse",
-          x: px - SYMBOL_PORT_SIZE / 2,
-          y: py - SYMBOL_PORT_SIZE / 2,
-          width: SYMBOL_PORT_SIZE,
-          height: SYMBOL_PORT_SIZE,
-          strokeColor: "transparent",
-          backgroundColor: "transparent",
-          fillStyle: "solid",
-          strokeWidth: 1,
-          strokeStyle: "solid",
-          roughness: 0,
-          opacity: 100,
-          roundness: null,
-          groupIds: [groupId],
-          locked: false,
-          customData: {
-            engineering: {
-              kind: "symbol_port",
-            },
+      const portEl = newElement({
+        type: "ellipse",
+        x: px - SYMBOL_PORT_SIZE / 2,
+        y: py - SYMBOL_PORT_SIZE / 2,
+        width: SYMBOL_PORT_SIZE,
+        height: SYMBOL_PORT_SIZE,
+        strokeColor: "transparent",
+        backgroundColor: "transparent",
+        fillStyle: "solid",
+        strokeWidth: 1,
+        strokeStyle: "solid",
+        roughness: 0,
+        opacity: 100,
+        roundness: null,
+        groupIds: [groupId],
+        locked: false,
+        customData: {
+          engineering: {
+            kind: "symbol_port",
           },
-        }),
-      );
+        },
+      });
+      created.push(portEl);
+      createdPorts.push(portEl);
     }
 
     if (created.length === 0) {
@@ -2415,6 +2649,12 @@ export class AppEngineering {
     this.app.insertNewElements(created);
     if (boundLabelRect && labelText) {
       redrawTextBoundingBox(labelText, boundLabelRect, this.app.scene);
+    }
+    if (autoConnectPorts && createdPorts.length > 0) {
+      this.connectSymbolPortsToExisting(
+        createdPorts,
+        new Set(created.map((el) => el.id)),
+      );
     }
     if (revertToSelection) {
       this.app.setActiveTool({ type: "selection" });

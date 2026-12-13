@@ -1000,18 +1000,33 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(arrow?.endBinding?.elementId).toBe(hxPorts[0].id);
   });
 
-  it("centers PT, TT, and FT P&ID instrument text primitives inside their circles", async () => {
+  it("centers PT, TT, FT, TC, and LC P&ID instrument text primitives inside their circles and shows menu items", async () => {
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    expect(await screen.findByTestId("toolbar-pid-thermocouple")).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-load_cell")).toBeTruthy();
+
     const cases: Array<{
-      id: "pressure_sensor" | "temp_sensor" | "flow_meter";
+      id:
+        | "pressure_sensor"
+        | "temp_sensor"
+        | "flow_meter"
+        | "thermocouple"
+        | "load_cell";
       label: string;
       center: [number, number];
     }> = [
       { id: "pressure_sensor", label: "PT", center: [200, 200] },
       { id: "temp_sensor", label: "TT", center: [350, 200] },
       { id: "flow_meter", label: "FT", center: [500, 200] },
+      { id: "thermocouple", label: "TC", center: [650, 200] },
+      { id: "load_cell", label: "LC", center: [800, 200] },
     ];
 
     let prevCount = 0;

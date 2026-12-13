@@ -3168,6 +3168,27 @@ export const PidFlowMeterIcon = createIcon(
   tablerIconProps,
 );
 
+export const PidThermocoupleIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M7.8 8h3" />
+    <path d="M9.3 8v4" />
+    <path d="M15.8 8.3a1.8 1.8 0 0 0 -2.8 1.7a1.8 1.8 0 0 0 2.8 1.7" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidLoadCellIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M8.4 8v4h2.2" />
+    <path d="M15.8 8.3a1.8 1.8 0 0 0 -2.8 1.7a1.8 1.8 0 0 0 2.8 1.7" />
+  </g>,
+  tablerIconProps,
+);
+
 export const PidHeatExchangerIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M2 12h4" />

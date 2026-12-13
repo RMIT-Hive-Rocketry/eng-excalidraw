@@ -17,6 +17,8 @@ export type PidSymbolId =
   | "pressure_sensor"
   | "temp_sensor"
   | "flow_meter"
+  | "thermocouple"
+  | "load_cell"
   | "heat_exchanger";
 
 export type PidSymbolPrimitive = SchematicSymbolPrimitive;
@@ -773,6 +775,84 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
         x: 28,
         y: 28,
         text: "FT",
+        fontSize: 16,
+        textAlign: "center",
+        verticalAlign: "middle",
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "thermocouple",
+    label: "Thermocouple (TC)",
+    width: 56,
+    height: 80,
+    ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 28,
+        y: 28,
+        text: "TC",
+        fontSize: 16,
+        textAlign: "center",
+        verticalAlign: "middle",
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "load_cell",
+    label: "Load Cell (LC)",
+    width: 56,
+    height: 80,
+    ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 28,
+        y: 28,
+        text: "LC",
         fontSize: 16,
         textAlign: "center",
         verticalAlign: "middle",

@@ -51,6 +51,7 @@ import {
   PidFilterIcon,
   PidFlowMeterIcon,
   PidHeatExchangerIcon,
+  PidLoadCellIcon,
   PidManualValveIcon,
   PidPressureRegulatorIcon,
   PidPressureSensorIcon,
@@ -60,6 +61,7 @@ import {
   PidSymbolIcon,
   PidTankIcon,
   PidTempSensorIcon,
+  PidThermocoupleIcon,
   PinIcon,
 } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
@@ -166,6 +168,8 @@ export const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
   pressure_sensor: PidPressureSensorIcon,
   temp_sensor: PidTempSensorIcon,
   flow_meter: PidFlowMeterIcon,
+  thermocouple: PidThermocoupleIcon,
+  load_cell: PidLoadCellIcon,
   heat_exchanger: PidHeatExchangerIcon,
 };
 

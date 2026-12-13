@@ -31,6 +31,10 @@ export const AppWelcomeScreen: React.FC = React.memo(() => {
             {t("welcomeScreen.app.center_heading_line2")}
             <br />
             {t("welcomeScreen.app.center_heading_line3")}
+            <br />
+            <br />
+            Conceptual diagramming tool only — not a recommended or certified
+            CAD tool.
           </>
         </WelcomeScreen.Center.Heading>
         <WelcomeScreen.Center.Menu>

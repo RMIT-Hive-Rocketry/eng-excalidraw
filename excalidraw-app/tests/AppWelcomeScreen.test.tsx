@@ -42,6 +42,9 @@ describe("AppWelcomeScreen", () => {
     ).toBeLessThan(
       headingText.indexOf("Your drawings are saved in your browser's storage."),
     );
+    expect(headingText).toContain(
+      "Conceptual diagramming tool only — not a recommended or certified CAD tool.",
+    );
 
     expect(screen.queryByText(/Live collaboration/i)).toBeNull();
     expect(screen.queryByText(/Sign up/i)).toBeNull();

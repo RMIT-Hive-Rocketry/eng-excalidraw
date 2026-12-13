@@ -1,6 +1,6 @@
 # eng-excalidraw
 
-An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted as a static, local-first web app at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com) (no live collaboration, cloud links, or Excalidraw+).
+An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com). Runs locally in the browser (no live collaboration, cloud links, or Excalidraw+), and saves standard `.excalidraw` files that open in regular Excalidraw (symbols, callouts, balloons, and LaTeX render as-is; fork-only dimensions and center/phantom strokes are baked into standard primitives on export, while isometric/polar grids are canvas-only overlays).
 
 ![Engineering workspace with Clean CAD mode, grid, calibrated dimensions, callouts, balloons, LaTeX, and drafting sidebar](docs/images/engineering-workspace.png)
 

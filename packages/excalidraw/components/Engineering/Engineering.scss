@@ -175,24 +175,42 @@
     &__chip {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 0.35rem;
-      padding: 0.2rem 0.5rem;
+      height: 1.75rem;
+      padding: 0 0.55rem;
+      box-sizing: border-box;
       border-radius: var(--border-radius-md);
-      border: 1px solid var(--default-border-color);
-      background: transparent;
-      color: var(--color-on-surface);
-      font-size: 0.75rem;
-      font-weight: 500;
+      border: 1px solid var(--button-border, var(--default-border-color));
+      background: var(--button-bg, var(--color-surface-mid));
+      color: var(--button-color, var(--color-on-surface));
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.2;
       cursor: pointer;
       white-space: nowrap;
 
       &:hover {
         background: var(--button-hover-bg);
+        border-color: var(
+          --button-hover-border,
+          var(--button-border, var(--default-border-color))
+        );
+        color: var(
+          --button-hover-color,
+          var(--button-color, var(--color-on-surface))
+        );
+      }
+
+      &:active {
+        background: var(--button-active-bg, var(--island-bg-color));
+        border-color: var(--button-active-border, var(--color-primary-darkest));
       }
 
       &.is-active {
-        background: var(--color-primary);
-        color: var(--color-surface-lowest);
+        background: var(--color-surface-primary-container);
+        color: var(--color-on-primary-container);
         border-color: var(--color-primary);
       }
 
@@ -326,8 +344,8 @@
   @keyframes engineering-scale-flash {
     0%,
     100% {
-      background: transparent;
-      border-color: var(--default-border-color);
+      background: var(--button-bg, var(--color-surface-mid));
+      border-color: var(--button-border, var(--default-border-color));
       box-shadow: none;
     }
 

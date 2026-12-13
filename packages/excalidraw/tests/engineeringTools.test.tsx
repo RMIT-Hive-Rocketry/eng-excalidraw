@@ -1609,4 +1609,135 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(getBalloons()).toHaveLength(0);
     expect(h.state.engineeringBalloonCounter).toBe(1);
   });
+
+  it("places CG and CP markers under Electrical and P&ID symbols, cancels on Escape, and snap-connects arrows to their datum ports", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const elecTrigger = await screen.findByTestId(
+      "toolbar-electrical-symbols-trigger",
+    );
+    const pidTrigger = await screen.findByTestId("toolbar-pid-symbols-trigger");
+    const cgItem = await screen.findByTestId("toolbar-cg_marker");
+    const cpItem = await screen.findByTestId("toolbar-cp_marker");
+
+    expect(
+      elecTrigger.compareDocumentPosition(pidTrigger) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      pidTrigger.compareDocumentPosition(cgItem) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      cgItem.compareDocumentPosition(cpItem) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Selecting CG arms cg_marker without placing elements until click
+    fireEvent.click(cgItem);
+    expect(h.state.activeTool.type).toBe("cg_marker");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (220, 260) -> places grouped CG marker with port at exact (220, 260) & reverts to selection
+    mouse.clickAt(220, 260);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    const cgEls = h.app.scene.getNonDeletedElements();
+    const cgGroupId = cgEls[0].groupIds[0];
+    expect(cgGroupId).toBeTruthy();
+    expect(cgEls.every((el) => el.groupIds.includes(cgGroupId))).toBe(true);
+
+    const cgFilledWedges = cgEls.filter(
+      (el) =>
+        el.type === "line" &&
+        "polygon" in el &&
+        el.polygon &&
+        el.backgroundColor === el.strokeColor,
+    );
+    expect(cgFilledWedges).toHaveLength(2);
+    expect(
+      cgEls.some(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port" &&
+          el.width === 32 &&
+          el.height === 32,
+      ),
+    ).toBe(true);
+    expect(
+      cgEls.some(
+        (el) =>
+          isTextElement(el) && el.text === "CG" && el.textAlign === "center",
+      ),
+    ).toBe(true);
+
+    const cgPort = cgEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cgPort).toBeTruthy();
+    expect(cgPort && cgPort.x + cgPort.width / 2).toBeCloseTo(220, 1);
+    expect(cgPort && cgPort.y + cgPort.height / 2).toBeCloseTo(260, 1);
+
+    // Selecting CP then pressing Escape cancels cleanly without adding elements
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-cp_marker"));
+    expect(h.state.activeTool.type).toBe("cp_marker");
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(cgEls.length);
+
+    // Select CP again and click (360, 260) -> places grouped CP marker with bullseye dot & port
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-cp_marker"));
+    mouse.clickAt(360, 260);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    const afterCp = h.app.scene.getNonDeletedElements();
+    const cpEls = afterCp.slice(cgEls.length);
+    const cpGroupId = cpEls[0].groupIds[0];
+    expect(cpEls.every((el) => el.groupIds.includes(cpGroupId))).toBe(true);
+    expect(
+      cpEls.some(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port" &&
+          el.width === 10 &&
+          el.height === 10 &&
+          el.backgroundColor === el.strokeColor,
+      ),
+    ).toBe(true);
+    expect(
+      cpEls.some(
+        (el) =>
+          isTextElement(el) && el.text === "CP" && el.textAlign === "center",
+      ),
+    ).toBe(true);
+
+    const cpPort = cpEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cpPort).toBeTruthy();
+    expect(cpPort && cpPort.x + cpPort.width / 2).toBeCloseTo(360, 1);
+    expect(cpPort && cpPort.y + cpPort.height / 2).toBeCloseTo(260, 1);
+
+    // Draw an arrow between CG port (220, 260) and CP port (360, 260) -> snap-binds both ends
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    mouse.downAt(220, 260);
+    mouse.moveTo(360, 260);
+    mouse.upAt(360, 260);
+
+    const arrow = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => isArrowElement(el));
+    expect(arrow).toBeTruthy();
+    expect(arrow?.startBinding?.elementId).toBe(cgPort?.id);
+    expect(arrow?.endBinding?.elementId).toBe(cpPort?.id);
+  });
 });

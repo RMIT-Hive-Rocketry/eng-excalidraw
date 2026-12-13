@@ -2278,6 +2278,9 @@ const _renderInteractiveScene = ({
             }
             if (prim.polygon) {
               context.closePath();
+              if (prim.filled) {
+                context.fill();
+              }
             }
             context.stroke();
           }

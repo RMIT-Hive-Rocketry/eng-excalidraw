@@ -97,6 +97,7 @@ export type SchematicSymbolPrimitive =
       kind: "line";
       points: readonly [number, number][];
       polygon?: boolean;
+      filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
     }
   | {
@@ -159,6 +160,7 @@ export type ResolvedSchematicPrimitive =
       kind: "line";
       points: readonly [number, number][];
       polygon?: boolean;
+      filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
     }
   | {

@@ -257,6 +257,8 @@ export const AllowedExcalidrawActiveTools: Record<
   latex: false,
   electrical_symbol: false,
   pid_symbol: false,
+  cg_marker: false,
+  cp_marker: false,
 };
 
 export type RestoredDataState = {

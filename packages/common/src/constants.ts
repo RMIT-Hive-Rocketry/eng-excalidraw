@@ -707,6 +707,8 @@ export const TOOL_TYPE = {
   latex: "latex",
   electrical_symbol: "electrical_symbol",
   pid_symbol: "pid_symbol",
+  cg_marker: "cg_marker",
+  cp_marker: "cp_marker",
 } as const;
 
 export const EDITOR_LS_KEYS = {

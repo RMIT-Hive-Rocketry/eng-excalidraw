@@ -21,6 +21,8 @@ import DropdownMenu from "../dropdownMenu/DropdownMenu";
 import {
   BalloonIcon,
   CalibrateScaleIcon,
+  CgMarkerIcon,
+  CpMarkerIcon,
   DimensionAngularIcon,
   DimensionLinearIcon,
   DimensionRadialIcon,
@@ -115,6 +117,8 @@ const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   latex: LatexMathIcon,
   electrical_symbol: ElectricalSymbolIcon,
   pid_symbol: PidSymbolIcon,
+  cg_marker: CgMarkerIcon,
+  cp_marker: CpMarkerIcon,
 };
 
 export const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> =
@@ -445,6 +449,23 @@ export const EngineeringToolMenuItems = ({
           onCloseMenu?.();
         }}
       />
+      <DropdownMenu.Separator />
+      {(["cg_marker", "cp_marker"] as const).map((markerType) => (
+        <DropdownMenu.Item
+          key={markerType}
+          onSelect={() => {
+            trackEvent("toolbar", markerType, "ui");
+            app.setActiveTool({ type: markerType });
+            app.focusContainer();
+          }}
+          icon={ENGINEERING_ICON_MAP[markerType]}
+          data-testid={`toolbar-${markerType}`}
+          selected={activeTool.type === markerType}
+          disabled={isToolButtonDisabled(app, markerType)}
+        >
+          {t(`toolBar.${markerType}`)}
+        </DropdownMenu.Item>
+      ))}
     </>
   );
 };

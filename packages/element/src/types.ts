@@ -604,7 +604,9 @@ export type ToolType =
   | "balloon"
   | "latex"
   | "electrical_symbol"
-  | "pid_symbol";
+  | "pid_symbol"
+  | "cg_marker"
+  | "cp_marker";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
 

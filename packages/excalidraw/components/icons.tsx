@@ -3177,3 +3177,26 @@ export const PidHeatExchangerIcon = createIcon(
   </g>,
   tablerIconProps,
 );
+
+export const CgMarkerIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="12" r="7" />
+    <path d="M12 5V12H19A7 7 0 0 0 12 5Z" fill="currentColor" stroke="none" />
+    <path d="M12 19V12H5A7 7 0 0 0 12 19Z" fill="currentColor" stroke="none" />
+    <path d="M2 12h20" />
+    <path d="M12 2v20" />
+  </g>,
+  tablerIconProps,
+);
+
+export const CpMarkerIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+    <path d="M2 12h3" />
+    <path d="M19 12h3" />
+    <path d="M12 2v3" />
+    <path d="M12 19v3" />
+  </g>,
+  tablerIconProps,
+);

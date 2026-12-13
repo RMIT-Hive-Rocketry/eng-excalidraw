@@ -373,7 +373,9 @@
     "calibrate_scale": "Calibrate scale",
     "latex": "LaTeX math",
     "electrical_symbol": "Electrical symbol",
-    "pid_symbol": "P&ID symbol"
+    "pid_symbol": "P&ID symbol",
+    "cg_marker": "Center of Gravity (CG)",
+    "cp_marker": "Center of Pressure (CP)"
   },
   "bucketfill": {
     "noRegion": "Couldn't find an enclosed region to fill here.",

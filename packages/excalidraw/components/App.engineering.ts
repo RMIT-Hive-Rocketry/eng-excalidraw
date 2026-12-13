@@ -39,6 +39,7 @@ import {
   getEngineeringData,
   getNextBalloonNumber,
   getPidSymbolById,
+  getAerospaceMarkerById,
   isDrawingScaleCalibrated,
   parseBalloonLabel,
   parseBalloonTextParts,
@@ -46,6 +47,7 @@ import {
   snapDragEndToOrthogonal,
   snapPointToAngleIncrement,
   worldToPx,
+  type AerospaceMarkerId,
   type ElectricalStandard,
   type ElectricalSymbolId,
   type PidSymbolId,
@@ -89,7 +91,9 @@ export type EngineeringToolType =
   | "balloon"
   | "latex"
   | "electrical_symbol"
-  | "pid_symbol";
+  | "pid_symbol"
+  | "cg_marker"
+  | "cp_marker";
 
 const ENGINEERING_TOOL_SET = new Set<string>([
   "calibrate_scale",
@@ -101,6 +105,8 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "latex",
   "electrical_symbol",
   "pid_symbol",
+  "cg_marker",
+  "cp_marker",
 ]);
 
 export const isEngineeringTool = (
@@ -152,7 +158,9 @@ export class AppEngineering {
       | "balloon"
       | "latex"
       | "electrical_symbol"
-      | "pid_symbol";
+      | "pid_symbol"
+      | "cg_marker"
+      | "cp_marker";
     start: [number, number];
     rawStart: [number, number];
     current: [number, number];
@@ -1052,6 +1060,12 @@ export class AppEngineering {
       return true;
     }
 
+    if (drag.tool === "cg_marker" || drag.tool === "cp_marker") {
+      this.insertAerospaceMarker(drag.tool, drag.current);
+      this.notify();
+      return true;
+    }
+
     const span = Math.hypot(
       drag.current[0] - drag.start[0],
       drag.current[1] - drag.start[1],
@@ -1219,6 +1233,21 @@ export class AppEngineering {
             ports: layout.ports,
             snappedStart: this.dragState.snappedStart ?? null,
             snappedEnd: this.dragState.snappedEnd ?? null,
+          };
+        }
+      }
+      if (tool === "cg_marker" || tool === "cp_marker") {
+        const marker = getAerospaceMarkerById(tool);
+        if (marker) {
+          const layout = computeClickSchematicLayout(
+            marker,
+            current[0] - marker.width / 2,
+            current[1] - marker.height / 2,
+          );
+          return {
+            kind: "schematic_preview",
+            primitives: layout.primitives,
+            ports: layout.ports,
           };
         }
       }
@@ -1424,6 +1453,16 @@ export class AppEngineering {
     }
   };
 
+  public insertAerospaceMarker = (
+    markerId: AerospaceMarkerId,
+    centerPoint?: [number, number],
+  ): void => {
+    const marker = getAerospaceMarkerById(markerId);
+    if (marker) {
+      this.insertSchematicSymbol(marker, centerPoint);
+    }
+  };
+
   private insertSchematicSymbol = (
     symbol: SchematicSymbolDefinition,
     centerPoint?: [number, number],
@@ -1482,8 +1521,8 @@ export class AppEngineering {
             ...getSizeFromPoints(localPts),
             polygon: Boolean(prim.polygon),
             strokeColor,
-            backgroundColor: "transparent",
-            fillStyle,
+            backgroundColor: prim.filled ? strokeColor : "transparent",
+            fillStyle: prim.filled ? "solid" : fillStyle,
             strokeWidth,
             strokeStyle: prim.strokeStyle ?? "solid",
             roughness,

@@ -107,6 +107,7 @@ export const computeClickSchematicLayout = (
           kind: "line",
           points: prim.points.map(([px, py]) => [originX + px, originY + py]),
           polygon: prim.polygon,
+          filled: prim.filled,
           strokeStyle: prim.strokeStyle,
         };
       }
@@ -204,6 +205,7 @@ const transformLayoutRigidly = (
             transformPoint(px, py, localOrigin, worldTarget, theta),
           ),
           polygon: prim.polygon,
+          filled: prim.filled,
           strokeStyle: prim.strokeStyle,
         };
       }
@@ -533,6 +535,7 @@ export const computeDraggedSchematicLayout = (
             kind: "line",
             points: prim.points.map(([px, py]) => [px + deltaX, py + deltaY]),
             polygon: prim.polygon,
+            filled: prim.filled,
             strokeStyle: prim.strokeStyle,
           };
         }

@@ -325,24 +325,34 @@ export class AppEngineering {
     prevToolType: string,
     nextToolType: string,
     currentState: ArrowPrefsSnapshot,
-  ): ArrowPrefsSnapshot => {
-    const currentSnapshot: ArrowPrefsSnapshot = {
+  ): ArrowPrefsSnapshot | null => {
+    const captureSnapshot = (): ArrowPrefsSnapshot => ({
       currentItemArrowType: currentState.currentItemArrowType,
       currentItemStartArrowhead: currentState.currentItemStartArrowhead,
       currentItemEndArrowhead: currentState.currentItemEndArrowhead,
-    };
+    });
     if (prevToolType === "wire" && nextToolType !== "wire") {
-      this.wireArrowPrefs = currentSnapshot;
+      this.wireArrowPrefs = captureSnapshot();
       return this.savedStandardArrowPrefs
         ? { ...this.savedStandardArrowPrefs }
-        : currentSnapshot;
+        : null;
     }
     if (prevToolType !== "wire" && nextToolType === "wire") {
-      this.savedStandardArrowPrefs = currentSnapshot;
+      this.savedStandardArrowPrefs = captureSnapshot();
       return { ...this.wireArrowPrefs };
     }
-    return currentSnapshot;
+    return null;
   };
+
+  public resolveArrowPrefPatch = (
+    prevState: ArrowPrefsSnapshot,
+    patch: ArrowPrefsSnapshot | null,
+  ): ArrowPrefsSnapshot =>
+    patch ?? {
+      currentItemArrowType: prevState.currentItemArrowType,
+      currentItemStartArrowhead: prevState.currentItemStartArrowhead,
+      currentItemEndArrowhead: prevState.currentItemEndArrowhead,
+    };
 
   private ensurePinnedPalettesLoaded(): void {
     if (this.pinnedPalettesLoaded) {

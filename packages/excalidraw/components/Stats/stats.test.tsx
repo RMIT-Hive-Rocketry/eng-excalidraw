@@ -40,6 +40,12 @@ import { getStepSizedValue } from "./utils";
 const { h } = window;
 const mouse = new Pointer("mouse");
 const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
+const PX_ENGINEERING_SCALE = {
+  pixelsPerUnit: 1,
+  unit: "px" as const,
+  precision: 2,
+  showScaleBar: false,
+};
 let stats: HTMLElement | null = null;
 let elementStats: HTMLElement | null | undefined = null;
 
@@ -108,6 +114,7 @@ describe("binding with linear elements", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
 
     API.setElements([]);
+    API.setAppState({ engineeringScale: PX_ENGINEERING_SCALE });
 
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
@@ -172,6 +179,7 @@ describe("stats for a generic element", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
 
     API.setElements([]);
+    API.setAppState({ engineeringScale: PX_ENGINEERING_SCALE });
 
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
@@ -364,6 +372,7 @@ describe("stats for a non-generic element", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
 
     API.setElements([]);
+    API.setAppState({ engineeringScale: PX_ENGINEERING_SCALE });
 
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
@@ -873,6 +882,7 @@ describe("stats for multiple elements", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
 
     API.setElements([]);
+    API.setAppState({ engineeringScale: PX_ENGINEERING_SCALE });
 
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
@@ -1104,6 +1114,7 @@ describe("frame resizing behavior", () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
 
     API.setElements([]);
+    API.setAppState({ engineeringScale: PX_ENGINEERING_SCALE });
 
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,

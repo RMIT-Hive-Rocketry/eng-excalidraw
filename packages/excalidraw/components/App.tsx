@@ -5847,7 +5847,7 @@ class App extends React.Component<AppProps, AppState> {
           ? prevState.selectedLinearElement
           : null,
         frameToHighlight: null,
-        ...arrowPrefPatch,
+        ...this.engineering.resolveArrowPrefPatch(prevState, arrowPrefPatch),
       } as const;
 
       if (nextActiveTool.type === "freedraw") {
@@ -10006,7 +10006,10 @@ class App extends React.Component<AppProps, AppState> {
               (prevState) => ({
                 newElement: null,
                 activeTool: nextTool,
-                ...arrowPrefPatch,
+                ...this.engineering.resolveArrowPrefPatch(
+                  prevState,
+                  arrowPrefPatch,
+                ),
                 selectedElementIds: makeNextSelectedElementIds(
                   {
                     ...prevState.selectedElementIds,
@@ -10477,12 +10480,15 @@ class App extends React.Component<AppProps, AppState> {
           this.state,
         );
         this.setState(
-          {
+          (prevState) => ({
             newElement: null,
             suggestedBinding: null,
             activeTool: nextTool,
-            ...arrowPrefPatch,
-          },
+            ...this.engineering.resolveArrowPrefPatch(
+              prevState,
+              arrowPrefPatch,
+            ),
+          }),
           // reset once the tool revert has settled
           () => {
             this.cursor.reset();

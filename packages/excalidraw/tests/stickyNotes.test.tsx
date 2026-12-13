@@ -1088,6 +1088,14 @@ describe("sticky notes", () => {
     });
 
     const openStats = () => {
+      API.setAppState({
+        engineeringScale: {
+          pixelsPerUnit: 1,
+          unit: "px",
+          precision: 2,
+          showScaleBar: false,
+        },
+      });
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
         button: 2,
         clientX: 1,

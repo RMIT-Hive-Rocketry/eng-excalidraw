@@ -1672,7 +1672,15 @@ describe("arrows in frames", () => {
   it("should take an arrow out of its frame when moving its ends out of it from the stats panel", () => {
     const arrow = createArrowAtFrameEdge();
 
-    API.setAppState({ stats: { ...h.state.stats, open: true } });
+    API.setAppState({
+      stats: { ...h.state.stats, open: true },
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 2,
+        showScaleBar: false,
+      },
+    });
     UI.updateInput(
       UI.queryStatsProperty("X")!.querySelector(".drag-input")!,
       "350",
@@ -1797,7 +1805,15 @@ describe("arrows in frames", () => {
     const [startPoint, endPoint] = getPoints(arrow);
 
     API.setSelectedElements([frameA]);
-    API.setAppState({ stats: { ...h.state.stats, open: true } });
+    API.setAppState({
+      stats: { ...h.state.stats, open: true },
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 2,
+        showScaleBar: false,
+      },
+    });
     UI.updateInput(
       UI.queryStatsProperty("Y")!.querySelector(".drag-input")!,
       "100",

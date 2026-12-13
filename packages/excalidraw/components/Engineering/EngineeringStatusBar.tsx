@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
@@ -26,22 +26,55 @@ import { magnetIcon } from "../icons";
 
 import "./Engineering.scss";
 
+/**
+ * Renders the live cursor (X, Y) coordinate readout in the active scale units.
+ *
+ * Updates the underlying <span>'s textContent imperatively inside a useEffect
+ * instead of subscribing via useSyncExternalStore so every pointermove does not
+ * schedule a React re-render. Writes are skipped when the formatted string is
+ * unchanged, the JSX <span> is kept empty so parent re-renders never overwrite
+ * the imperatively managed DOM text, and changes to `scale` explicitly re-sync
+ * the readout without requiring cursor movement.
+ */
 const CursorCoordsReadout = ({ scale }: { scale: DrawingScaleConfig }) => {
   const app = useApp();
-  const cursorPos = useSyncExternalStore(
-    app.engineering.subscribeCursor,
-    app.engineering.getCursorScenePos,
-    () => null,
-  );
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+  const scaleRef = useRef(scale);
+  const lastTextRef = useRef<string | null>(null);
+  scaleRef.current = scale;
+
+  const syncText = useCallback(() => {
+    const el = spanRef.current;
+    if (!el) {
+      return;
+    }
+    const nextText = formatCursorCoords(
+      app.engineering.getCursorScenePos(),
+      scaleRef.current,
+    );
+    if (nextText !== lastTextRef.current) {
+      lastTextRef.current = nextText;
+      el.textContent = nextText;
+    }
+  }, [app]);
+
+  useEffect(() => {
+    syncText();
+    return app.engineering.subscribeCursor(syncText);
+  }, [app, syncText]);
+
+  useEffect(() => {
+    syncText();
+  }, [scale, syncText]);
+
   return (
     <span
+      ref={spanRef}
       className="engineering-status-bar__coords"
       data-testid="engineering-status-cursor-coords"
       aria-label={t("engineering.cursorCoordsLabel")}
       title={t("engineering.cursorCoordsLabel")}
-    >
-      {formatCursorCoords(cursorPos, scale)}
-    </span>
+    />
   );
 };
 

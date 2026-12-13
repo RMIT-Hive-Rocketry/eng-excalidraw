@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_SIDEBAR,
@@ -501,6 +501,40 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     mouse.moveTo(250, 125);
     expect(readout.textContent).toBe("X: 25.0, Y: 12.5 mm");
 
+    // Repeating pointer move with identical formatted output skips DOM writes,
+    // and parent re-renders preserve the imperatively written readout text
+    const nodeTextDescriptor = Object.getOwnPropertyDescriptor(
+      Node.prototype,
+      "textContent",
+    )!;
+    const textWriteSpy = vi.fn();
+    Object.defineProperty(readout, "textContent", {
+      configurable: true,
+      get() {
+        return nodeTextDescriptor.get!.call(this);
+      },
+      set(val: string) {
+        textWriteSpy(val);
+        nodeTextDescriptor.set!.call(this, val);
+      },
+    });
+    try {
+      mouse.moveTo(250, 125);
+      expect(textWriteSpy).not.toHaveBeenCalled();
+
+      mouse.moveTo(300, 150);
+      expect(textWriteSpy).toHaveBeenCalledTimes(1);
+      expect(readout.textContent).toBe("X: 30.0, Y: 15.0 mm");
+
+      // Trigger a parent EngineeringStatusBar re-render -> text stays intact
+      fireEvent.click(screen.getByTestId("engineering-status-cad-btn"));
+      expect(h.state.engineeringCadPresetActive).toBe(true);
+      expect(readout.textContent).toBe("X: 30.0, Y: 15.0 mm");
+      expect(textWriteSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (readout as { textContent?: string | null }).textContent;
+    }
+
     // Switching units updates the readout immediately without moving the cursor
     API.setAppState({
       engineeringScale: {
@@ -510,7 +544,7 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
         showScaleBar: false,
       },
     });
-    expect(readout.textContent).toBe("X: 2.50, Y: 1.25 in");
+    expect(readout.textContent).toBe("X: 3.00, Y: 1.50 in");
 
     // Switching to 1:1 px rounds to integer px
     API.setAppState({
@@ -521,7 +555,7 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
         showScaleBar: false,
       },
     });
-    expect(readout.textContent).toBe("X: 250, Y: 125 px");
+    expect(readout.textContent).toBe("X: 300, Y: 150 px");
 
     // Clearing hover preview resets readout to placeholder
     act(() => {

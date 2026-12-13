@@ -79,7 +79,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Electrical & P&ID symbols",
         hints: ["Click / Drag", "Shift+R"],
         description:
-          "Open Engineering Tools in the top toolbar and pick an Electrical or P&ID symbol. Press Shift+R to rotate the ghosted preview in 90° steps before clicking to place, or click-and-drag (Falstad-style) to rotate and extend leads.",
+          "Open Engineering Tools in the top toolbar and pick an Electrical or P&ID symbol. The ghost preview anchors at pin 1 / the inlet port (snapping to nearby ports); press Shift+R to rotate around that anchor in 90° steps before clicking to place, or click-and-drag (Falstad-style) to rotate and extend leads.",
       },
       {
         title: "Snap ports & standards",

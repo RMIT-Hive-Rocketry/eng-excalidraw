@@ -389,6 +389,21 @@ export const renderEngineeringInteractiveOverlay = (
       context.arc(px, py, portRadius, 0, Math.PI * 2);
       context.fill();
     }
+    if (
+      engOverlay.isGhost &&
+      !engOverlay.snappedStart &&
+      engOverlay.ports.length > 0
+    ) {
+      context.beginPath();
+      context.arc(
+        engOverlay.ports[0][0],
+        engOverlay.ports[0][1],
+        6 / zoom,
+        0,
+        Math.PI * 2,
+      );
+      context.stroke();
+    }
     if (engOverlay.snappedStart) {
       context.beginPath();
       context.arc(

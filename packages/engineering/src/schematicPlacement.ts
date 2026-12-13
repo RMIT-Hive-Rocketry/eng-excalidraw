@@ -196,6 +196,43 @@ export const computeClickSchematicLayout = (
   return { primitives, ports, labelPlacement };
 };
 
+/**
+ * Returns the EasyEDA-style placement focus anchor in symbol-local coordinates:
+ * `ports[0]` (pin 1 / inlet nozzle / stem terminal / crosshair) or the symbol center.
+ */
+export const getSchematicPlacementAnchor = (
+  symbol: SchematicSymbolDefinition,
+): readonly [number, number] =>
+  symbol.ports.length > 0
+    ? symbol.ports[0]
+    : [symbol.width / 2, symbol.height / 2];
+
+/**
+ * Produces a layout positioned so its placement anchor sits at `anchorWorld`,
+ * rotating rigidly around that anchor point when `rotationRad` is non-zero.
+ */
+export const computeAnchoredSchematicLayout = (
+  symbol: SchematicSymbolDefinition,
+  anchorWorld: readonly [number, number],
+  rotationRad = 0,
+): ResolvedSchematicLayout => {
+  const localAnchor = getSchematicPlacementAnchor(symbol);
+  if (Math.abs(rotationRad) >= 1e-6) {
+    return transformLayoutRigidly(
+      symbol,
+      localAnchor,
+      anchorWorld,
+      rotationRad,
+    );
+  }
+  return computeClickSchematicLayout(
+    symbol,
+    anchorWorld[0] - localAnchor[0],
+    anchorWorld[1] - localAnchor[1],
+    0,
+  );
+};
+
 const getDefaultDragPlacement = (
   symbol: SchematicSymbolDefinition,
 ): SchematicDragPlacement => {

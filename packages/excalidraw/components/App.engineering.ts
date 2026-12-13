@@ -39,6 +39,7 @@ import {
 import {
   SCHEMATIC_DRAG_THRESHOLD,
   applyPidLabelToLayout,
+  computeAnchoredSchematicLayout,
   computeAngularDimensionGeometry,
   computeClickSchematicLayout,
   computeDraggedSchematicLayout,
@@ -261,6 +262,7 @@ export class AppEngineering {
   private hoverSnap: DimensionSnapTarget | null = null;
   private angularHoverPoint: [number, number] | null = null;
   private symbolHoverPoint: [number, number] | null = null;
+  private symbolHoverSnappedPort: [number, number] | null = null;
 
   private angularState: {
     vertex: [number, number];
@@ -1167,11 +1169,15 @@ export class AppEngineering {
 
   public clearHoverPreview = (): void => {
     const hadHover = Boolean(
-      this.hoverSnap || this.angularHoverPoint || this.symbolHoverPoint,
+      this.hoverSnap ||
+        this.angularHoverPoint ||
+        this.symbolHoverPoint ||
+        this.symbolHoverSnappedPort,
     );
     this.hoverSnap = null;
     this.angularHoverPoint = null;
     this.symbolHoverPoint = null;
+    this.symbolHoverSnappedPort = null;
     this.clearCursorScenePos();
     if (hadHover) {
       this.notify();
@@ -1183,7 +1189,8 @@ export class AppEngineering {
       this.hasPendingGesture() ||
         this.hoverSnap ||
         this.angularHoverPoint ||
-        this.symbolHoverPoint,
+        this.symbolHoverPoint ||
+        this.symbolHoverSnappedPort,
     );
     this.dragState = null;
     this.angularState = null;
@@ -1191,6 +1198,7 @@ export class AppEngineering {
     this.hoverSnap = null;
     this.angularHoverPoint = null;
     this.symbolHoverPoint = null;
+    this.symbolHoverSnappedPort = null;
     if (wasActive) {
       this.notify();
     }
@@ -1218,9 +1226,12 @@ export class AppEngineering {
         Math.abs(prevPt[0] - pt[0]) > 0.01 ||
         Math.abs(prevPt[1] - pt[1]) > 0.01;
       const hadOtherHover =
-        this.hoverSnap !== null || this.symbolHoverPoint !== null;
+        this.hoverSnap !== null ||
+        this.symbolHoverPoint !== null ||
+        this.symbolHoverSnappedPort !== null;
       this.hoverSnap = null;
       this.symbolHoverPoint = null;
+      this.symbolHoverSnappedPort = null;
       if (pointChanged) {
         this.angularHoverPoint = pt;
       }
@@ -1236,24 +1247,41 @@ export class AppEngineering {
       !this.app.state.newElement &&
       !this.app.state.multiElement
     ) {
-      const pt = this.snapScenePoint(
-        sceneX,
-        sceneY,
-        Boolean(event[KEYS.CTRL_OR_CMD]),
-      );
+      const ctrlOrCmd = Boolean(event[KEYS.CTRL_OR_CMD]);
+      const pt = this.snapScenePoint(sceneX, sceneY, ctrlOrCmd);
+      const isSchematicTool =
+        activeToolType === "electrical_symbol" ||
+        activeToolType === "pid_symbol";
+      const snappedPort =
+        isSchematicTool && !ctrlOrCmd
+          ? this.findNearestSymbolPort(sceneX, sceneY)
+          : null;
+      const effectivePt = snappedPort ?? pt;
       const prevPt = this.symbolHoverPoint;
       const pointChanged =
         !prevPt ||
-        Math.abs(prevPt[0] - pt[0]) > 0.01 ||
-        Math.abs(prevPt[1] - pt[1]) > 0.01;
+        Math.abs(prevPt[0] - effectivePt[0]) > 0.01 ||
+        Math.abs(prevPt[1] - effectivePt[1]) > 0.01;
+      const prevSnap = this.symbolHoverSnappedPort;
+      const snapChanged =
+        Boolean(prevSnap) !== Boolean(snappedPort) ||
+        Boolean(
+          prevSnap &&
+            snappedPort &&
+            (Math.abs(prevSnap[0] - snappedPort[0]) > 0.01 ||
+              Math.abs(prevSnap[1] - snappedPort[1]) > 0.01),
+        );
       const hadOtherHover =
         this.hoverSnap !== null || this.angularHoverPoint !== null;
       this.hoverSnap = null;
       this.angularHoverPoint = null;
       if (pointChanged) {
-        this.symbolHoverPoint = pt;
+        this.symbolHoverPoint = effectivePt;
       }
-      if (pointChanged || hadOtherHover) {
+      if (snapChanged) {
+        this.symbolHoverSnappedPort = snappedPort;
+      }
+      if (pointChanged || snapChanged || hadOtherHover) {
         this.notify();
       }
       return;
@@ -1264,8 +1292,12 @@ export class AppEngineering {
       this.angularHoverPoint = null;
       hoverCleared = true;
     }
-    if (this.symbolHoverPoint !== null) {
+    if (
+      this.symbolHoverPoint !== null ||
+      this.symbolHoverSnappedPort !== null
+    ) {
       this.symbolHoverPoint = null;
+      this.symbolHoverSnappedPort = null;
       hoverCleared = true;
     }
 
@@ -1449,11 +1481,13 @@ export class AppEngineering {
       if (
         this.hoverSnap !== null ||
         this.angularHoverPoint !== null ||
-        this.symbolHoverPoint !== null
+        this.symbolHoverPoint !== null ||
+        this.symbolHoverSnappedPort !== null
       ) {
         this.hoverSnap = null;
         this.angularHoverPoint = null;
         this.symbolHoverPoint = null;
+        this.symbolHoverSnappedPort = null;
         this.notify();
       }
       return false;
@@ -1461,6 +1495,7 @@ export class AppEngineering {
     this.hoverSnap = null;
     this.angularHoverPoint = null;
     this.symbolHoverPoint = null;
+    this.symbolHoverSnappedPort = null;
 
     const pt = this.snapScenePoint(
       pointerDownState.origin.x,
@@ -1923,8 +1958,9 @@ export class AppEngineering {
         if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
           this.insertElectricalSymbol(
             symbolId,
-            drag.rawStart,
+            drag.start,
             autoConnectPorts,
+            "anchor",
           );
         } else {
           this.insertDraggedElectricalSymbol(
@@ -1948,7 +1984,12 @@ export class AppEngineering {
           drag.current[1] - drag.start[1],
         );
         if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
-          this.insertPidSymbol(symbolId, drag.rawStart, autoConnectPorts);
+          this.insertPidSymbol(
+            symbolId,
+            drag.start,
+            autoConnectPorts,
+            "anchor",
+          );
         } else {
           this.insertDraggedPidSymbol(
             symbolId,
@@ -1963,7 +2004,7 @@ export class AppEngineering {
     }
 
     if (drag.tool === "cg_marker" || drag.tool === "cp_marker") {
-      this.insertAerospaceMarker(drag.tool, drag.current);
+      this.insertAerospaceMarker(drag.tool, drag.current, "anchor");
       this.notify();
       return true;
     }
@@ -2162,10 +2203,7 @@ export class AppEngineering {
           label: formatRadialValue(span, altKey ? "diameter" : "radius", scale),
         };
       }
-      if (
-        (tool === "electrical_symbol" || tool === "pid_symbol") &&
-        span >= SCHEMATIC_DRAG_THRESHOLD
-      ) {
+      if (tool === "electrical_symbol" || tool === "pid_symbol") {
         const symbol =
           tool === "electrical_symbol"
             ? this.pendingElectricalSymbolId
@@ -2178,7 +2216,14 @@ export class AppEngineering {
             ? getPidSymbolById(this.pendingPidSymbolId)
             : undefined;
         if (symbol) {
-          let layout = computeDraggedSchematicLayout(symbol, start, current);
+          const isDragged = span >= SCHEMATIC_DRAG_THRESHOLD;
+          let layout = isDragged
+            ? computeDraggedSchematicLayout(symbol, start, current)
+            : computeAnchoredSchematicLayout(
+                symbol,
+                start,
+                this.getSymbolPlacementRotation(),
+              );
           if (
             tool === "pid_symbol" &&
             this.pidLabelsEnabled &&
@@ -2194,17 +2239,17 @@ export class AppEngineering {
             primitives: layout.primitives,
             ports: layout.ports,
             snappedStart: this.dragState.snappedStart ?? null,
-            snappedEnd: this.dragState.snappedEnd ?? null,
+            snappedEnd: isDragged ? this.dragState.snappedEnd ?? null : null,
+            isGhost: !isDragged,
           };
         }
       }
       if (tool === "cg_marker" || tool === "cp_marker") {
         const marker = getAerospaceMarkerById(tool);
         if (marker) {
-          const layout = computeClickSchematicLayout(
+          const layout = computeAnchoredSchematicLayout(
             marker,
-            current[0] - marker.width / 2,
-            current[1] - marker.height / 2,
+            current,
             this.getSymbolPlacementRotation(),
           );
           return {
@@ -2285,10 +2330,9 @@ export class AppEngineering {
           ? getAerospaceMarkerById(activeToolType)
           : undefined;
       if (symbol) {
-        let layout = computeClickSchematicLayout(
+        let layout = computeAnchoredSchematicLayout(
           symbol,
-          this.symbolHoverPoint[0] - symbol.width / 2,
-          this.symbolHoverPoint[1] - symbol.height / 2,
+          this.symbolHoverPoint,
           this.getSymbolPlacementRotation(),
         );
         if (
@@ -2303,6 +2347,7 @@ export class AppEngineering {
           kind: "schematic_preview",
           primitives: layout.primitives,
           ports: layout.ports,
+          snappedStart: this.symbolHoverSnappedPort,
           isGhost: true,
         };
       }
@@ -2448,8 +2493,9 @@ export class AppEngineering {
 
   public insertElectricalSymbol = (
     symbolId: ElectricalSymbolId,
-    centerPoint?: [number, number],
+    point?: [number, number],
     autoConnectPorts = true,
+    anchorMode: "center" | "anchor" = "center",
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
@@ -2458,9 +2504,10 @@ export class AppEngineering {
     if (symbol) {
       this.insertSchematicSymbol(
         symbol,
-        centerPoint,
+        point,
         undefined,
         autoConnectPorts,
+        anchorMode,
       );
     }
   };
@@ -2488,8 +2535,9 @@ export class AppEngineering {
 
   public insertPidSymbol = (
     symbolId: PidSymbolId,
-    centerPoint?: [number, number],
+    point?: [number, number],
     autoConnectPorts = true,
+    anchorMode: "center" | "anchor" = "center",
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
@@ -2498,9 +2546,10 @@ export class AppEngineering {
         : undefined;
       this.insertSchematicSymbol(
         symbol,
-        centerPoint,
+        point,
         labelDesignator,
         autoConnectPorts,
+        anchorMode,
       );
     }
   };
@@ -2528,11 +2577,12 @@ export class AppEngineering {
 
   public insertAerospaceMarker = (
     markerId: AerospaceMarkerId,
-    centerPoint?: [number, number],
+    point?: [number, number],
+    anchorMode: "center" | "anchor" = "center",
   ): void => {
     const marker = getAerospaceMarkerById(markerId);
     if (marker) {
-      this.insertSchematicSymbol(marker, centerPoint, undefined, false);
+      this.insertSchematicSymbol(marker, point, undefined, false, anchorMode);
     }
   };
 
@@ -2734,15 +2784,26 @@ export class AppEngineering {
 
   private insertSchematicSymbol = (
     symbol: SchematicSymbolDefinition,
-    centerPoint?: [number, number],
+    point?: [number, number],
     pidLabelDesignator?: string,
     autoConnectPorts = true,
+    anchorMode: "center" | "anchor" = "center",
   ): void => {
-    let originX: number;
-    let originY: number;
-    if (centerPoint) {
-      originX = centerPoint[0] - symbol.width / 2;
-      originY = centerPoint[1] - symbol.height / 2;
+    let layout: ResolvedSchematicLayout;
+    if (point) {
+      layout =
+        anchorMode === "anchor"
+          ? computeAnchoredSchematicLayout(
+              symbol,
+              point,
+              this.getSymbolPlacementRotation(),
+            )
+          : computeClickSchematicLayout(
+              symbol,
+              point[0] - symbol.width / 2,
+              point[1] - symbol.height / 2,
+              this.getSymbolPlacementRotation(),
+            );
     } else {
       const center = viewportCoordsToSceneCoords(
         {
@@ -2753,17 +2814,16 @@ export class AppEngineering {
       );
       const stagger = (this.symbolInsertCount % 5) * 18;
       this.symbolInsertCount += 1;
-      originX = center.x - symbol.width / 2 + stagger;
-      originY = center.y - symbol.height / 2 + stagger;
+      layout = computeClickSchematicLayout(
+        symbol,
+        center.x - symbol.width / 2 + stagger,
+        center.y - symbol.height / 2 + stagger,
+        this.getSymbolPlacementRotation(),
+      );
     }
     this.insertSchematicLayout(
-      computeClickSchematicLayout(
-        symbol,
-        originX,
-        originY,
-        this.getSymbolPlacementRotation(),
-      ),
-      !centerPoint,
+      layout,
+      !point,
       symbol.id,
       pidLabelDesignator,
       autoConnectPorts,

@@ -12,8 +12,10 @@ import {
 } from "../src/pidSymbols";
 import {
   applyPidLabelToLayout,
+  computeAnchoredSchematicLayout,
   computeClickSchematicLayout,
   computeDraggedSchematicLayout,
+  getSchematicPlacementAnchor,
 } from "../src/schematicPlacement";
 
 describe("P&ID symbols library", () => {
@@ -268,5 +270,36 @@ describe("P&ID symbols library", () => {
         "solenoid_valve",
       ),
     ).toBe("SV-4");
+  });
+
+  it("computes EasyEDA-style anchored layouts pinned to ports[0] and rotates around the anchor", () => {
+    const svSym = getPidSymbolById("solenoid_valve")!;
+    expect(getSchematicPlacementAnchor(svSym)).toEqual([0, 56]);
+
+    const layout0 = computeAnchoredSchematicLayout(svSym, [200, 300], 0);
+    expect(layout0.ports[0][0]).toBeCloseTo(200, 5);
+    expect(layout0.ports[0][1]).toBeCloseTo(300, 5);
+    expect(layout0.ports[1][0]).toBeCloseTo(300, 5);
+    expect(layout0.ports[1][1]).toBeCloseTo(300, 5);
+
+    const layout90 = computeAnchoredSchematicLayout(
+      svSym,
+      [200, 300],
+      Math.PI / 2,
+    );
+    expect(layout90.ports[0][0]).toBeCloseTo(200, 5);
+    expect(layout90.ports[0][1]).toBeCloseTo(300, 5);
+    expect(layout90.ports[1][0]).toBeCloseTo(200, 5);
+    expect(layout90.ports[1][1]).toBeCloseTo(400, 5);
+
+    // Falls back to symbol center if a symbol defines no ports
+    const customNoPort = {
+      ...svSym,
+      ports: [] as readonly [number, number][],
+    };
+    expect(getSchematicPlacementAnchor(customNoPort)).toEqual([
+      svSym.width / 2,
+      svSym.height / 2,
+    ]);
   });
 });

@@ -73,20 +73,28 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(h.app.engineering.getSelectedElectricalSymbol()).toBe("resistor");
     expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
 
-    // Click at (320, 240) -> resistor placed centered there & tool reverts to selection
+    // Click at (320, 240) -> resistor placed with EasyEDA focus anchor (ports[0]) at (320, 240) & tool reverts to selection
     mouse.clickAt(320, 240);
     const elementsAfterResistor = h.app.scene.getNonDeletedElements();
     expect(elementsAfterResistor).toHaveLength(3);
     expect(elementsAfterResistor[0].type).toBe("line");
+    const resistorPortsAfterClick = elementsAfterResistor.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resistorPortsAfterClick).toHaveLength(2);
     expect(
-      elementsAfterResistor.filter(
-        (el) => el.customData?.engineering?.kind === "symbol_port",
-      ),
-    ).toHaveLength(2);
+      resistorPortsAfterClick[0].x + resistorPortsAfterClick[0].width / 2,
+    ).toBeCloseTo(320, 1);
+    expect(
+      resistorPortsAfterClick[0].y + resistorPortsAfterClick[0].height / 2,
+    ).toBeCloseTo(240, 1);
+    expect(
+      resistorPortsAfterClick[1].x + resistorPortsAfterClick[1].width / 2,
+    ).toBeCloseTo(440, 1);
+    expect(
+      resistorPortsAfterClick[1].y + resistorPortsAfterClick[1].height / 2,
+    ).toBeCloseTo(240, 1);
     expect(elementsAfterResistor[0].groupIds).toHaveLength(1);
-    const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(elementsAfterResistor);
-    expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
-    expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
     expect(h.state.activeTool.type).toBe("selection");
 
     // Selecting Battery then pressing Escape cancels without adding anything
@@ -123,9 +131,13 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(cap1Elements.every((el) => el.groupIds.includes(cap1GroupId))).toBe(
       true,
     );
-    const [c1MinX, c1MinY, c1MaxX, c1MaxY] = getCommonBounds(cap1Elements);
-    expect((c1MinX + c1MaxX) / 2).toBeCloseTo(200, 1);
-    expect((c1MinY + c1MaxY) / 2).toBeCloseTo(300, 1);
+    const cap1Ports = cap1Elements.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cap1Ports[0].x + cap1Ports[0].width / 2).toBeCloseTo(200, 1);
+    expect(cap1Ports[0].y + cap1Ports[0].height / 2).toBeCloseTo(300, 1);
+    expect(cap1Ports[1].x + cap1Ports[1].width / 2).toBeCloseTo(300, 1);
+    expect(cap1Ports[1].y + cap1Ports[1].height / 2).toBeCloseTo(300, 1);
 
     mouse.clickAt(450, 300);
     expect(h.state.activeTool.type).toBe("electrical_symbol");
@@ -134,9 +146,13 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const cap2GroupId = cap2Elements[0].groupIds[0];
     expect(cap2GroupId).toBeTruthy();
     expect(cap2GroupId).not.toBe(cap1GroupId);
-    const [c2MinX, c2MinY, c2MaxX, c2MaxY] = getCommonBounds(cap2Elements);
-    expect((c2MinX + c2MaxX) / 2).toBeCloseTo(450, 1);
-    expect((c2MinY + c2MaxY) / 2).toBeCloseTo(300, 1);
+    const cap2Ports = cap2Elements.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cap2Ports[0].x + cap2Ports[0].width / 2).toBeCloseTo(450, 1);
+    expect(cap2Ports[0].y + cap2Ports[0].height / 2).toBeCloseTo(300, 1);
+    expect(cap2Ports[1].x + cap2Ports[1].width / 2).toBeCloseTo(550, 1);
+    expect(cap2Ports[1].y + cap2Ports[1].height / 2).toBeCloseTo(300, 1);
   });
 
   it("activates pid_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
@@ -161,7 +177,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(h.app.engineering.getSelectedPidSymbol()).toBe("solenoid_valve");
     expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
 
-    // Click at (320, 240) -> solenoid valve placed centered there & tool reverts to selection
+    // Click at (320, 240) -> solenoid valve placed with EasyEDA focus anchor (ports[0]) at (320, 240) & tool reverts to selection
     mouse.clickAt(320, 240);
     const elementsAfterSolenoid = h.app.scene.getNonDeletedElements();
     expect(elementsAfterSolenoid.length).toBeGreaterThanOrEqual(6);
@@ -179,13 +195,21 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       elementsAfterSolenoid.some((el) => el.type === "text" && el.text === "S"),
     ).toBe(true);
     expect(elementsAfterSolenoid.some((el) => el.type === "line")).toBe(true);
-    const [sMinX, sMinY, sMaxX, sMaxY] = getCommonBounds(
-      elementsAfterSolenoid.filter(
-        (el) => el.customData?.engineering?.kind !== "symbol_port",
-      ),
+    const solenoidPortsAfterClick = elementsAfterSolenoid.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
     );
-    expect((sMinX + sMaxX) / 2).toBeCloseTo(320, 1);
-    expect((sMinY + sMaxY) / 2).toBeCloseTo(240, 1);
+    expect(
+      solenoidPortsAfterClick[0].x + solenoidPortsAfterClick[0].width / 2,
+    ).toBeCloseTo(320, 1);
+    expect(
+      solenoidPortsAfterClick[0].y + solenoidPortsAfterClick[0].height / 2,
+    ).toBeCloseTo(240, 1);
+    expect(
+      solenoidPortsAfterClick[1].x + solenoidPortsAfterClick[1].width / 2,
+    ).toBeCloseTo(420, 1);
+    expect(
+      solenoidPortsAfterClick[1].y + solenoidPortsAfterClick[1].height / 2,
+    ).toBeCloseTo(240, 1);
     expect(h.state.activeTool.type).toBe("selection");
 
     // Selecting Relief Valve then pressing Escape cancels without adding anything
@@ -222,9 +246,13 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(
       ball1Elements.every((el) => el.groupIds.includes(ball1GroupId)),
     ).toBe(true);
-    const [b1MinX, b1MinY, b1MaxX, b1MaxY] = getCommonBounds(ball1Elements);
-    expect((b1MinX + b1MaxX) / 2).toBeCloseTo(200, 1);
-    expect((b1MinY + b1MaxY) / 2).toBeCloseTo(300, 1);
+    const ball1Ports = ball1Elements.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(ball1Ports[0].x + ball1Ports[0].width / 2).toBeCloseTo(200, 1);
+    expect(ball1Ports[0].y + ball1Ports[0].height / 2).toBeCloseTo(300, 1);
+    expect(ball1Ports[1].x + ball1Ports[1].width / 2).toBeCloseTo(300, 1);
+    expect(ball1Ports[1].y + ball1Ports[1].height / 2).toBeCloseTo(300, 1);
 
     mouse.clickAt(450, 300);
     expect(h.state.activeTool.type).toBe("pid_symbol");
@@ -233,9 +261,13 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const ball2GroupId = ball2Elements[0].groupIds[0];
     expect(ball2GroupId).toBeTruthy();
     expect(ball2GroupId).not.toBe(ball1GroupId);
-    const [b2MinX, b2MinY, b2MaxX, b2MaxY] = getCommonBounds(ball2Elements);
-    expect((b2MinX + b2MaxX) / 2).toBeCloseTo(450, 1);
-    expect((b2MinY + b2MaxY) / 2).toBeCloseTo(300, 1);
+    const ball2Ports = ball2Elements.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(ball2Ports[0].x + ball2Ports[0].width / 2).toBeCloseTo(450, 1);
+    expect(ball2Ports[0].y + ball2Ports[0].height / 2).toBeCloseTo(300, 1);
+    expect(ball2Ports[1].x + ball2Ports[1].width / 2).toBeCloseTo(550, 1);
+    expect(ball2Ports[1].y + ball2Ports[1].height / 2).toBeCloseTo(300, 1);
   });
 
   it("creates bindable transparent symbol_port ellipses at all Electrical and P&ID symbol ports and snap-connects arrows", async () => {
@@ -560,7 +592,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const [, , gMaxX] = getCommonBounds(gndEls);
     expect(gMaxX).toBeGreaterThanOrEqual(660);
 
-    // 5. Small click/jitter (< 12px) preserves original click-to-place behavior
+    // 5. Small click/jitter (< 12px) places with EasyEDA focus anchor (ports[0]) at click point
     act(() => {
       h.app.engineering.setElectricalStandard("ansi");
       h.app.engineering.selectElectricalSymbol("resistor");
@@ -571,9 +603,14 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
 
     const afterClick = h.app.scene.getNonDeletedElements();
     const clickEls = afterClick.slice(afterGnd.length);
-    const [cMinX, cMinY, cMaxX, cMaxY] = getCommonBounds(clickEls);
-    expect((cMinX + cMaxX) / 2).toBeCloseTo(160, 1);
-    expect((cMinY + cMaxY) / 2).toBeCloseTo(440, 1);
+    const clickPorts = clickEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(clickPorts).toHaveLength(2);
+    expect(clickPorts[0].x + clickPorts[0].width / 2).toBeCloseTo(160, 1);
+    expect(clickPorts[0].y + clickPorts[0].height / 2).toBeCloseTo(440, 1);
+    expect(clickPorts[1].x + clickPorts[1].width / 2).toBeCloseTo(280, 1);
+    expect(clickPorts[1].y + clickPorts[1].height / 2).toBeCloseTo(440, 1);
   });
 
   it("places Falstad-style dragged P&ID symbols (solenoid_valve, tank, pressure_sensor) with upright sensors and extended stems", async () => {
@@ -1404,7 +1441,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       set textBaseline(_v: CanvasTextBaseline) {},
     } as unknown as CanvasRenderingContext2D;
 
-    // 1. Arm resistor -> moving mouse over canvas creates translucent ghost centered on cursor, 0 scene elements placed
+    // 1. Arm resistor -> moving mouse over canvas creates EasyEDA-style translucent ghost anchored at ports[0], 0 scene elements placed
     act(() => {
       h.app.engineering.selectElectricalSymbol("resistor");
     });
@@ -1415,11 +1452,12 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(elecGhost?.kind).toBe("schematic_preview");
     if (elecGhost?.kind === "schematic_preview") {
       expect(elecGhost.isGhost).toBe(true);
+      expect(elecGhost.snappedStart).toBeNull();
       expect(elecGhost.ports).toHaveLength(2);
-      const midX = (elecGhost.ports[0][0] + elecGhost.ports[1][0]) / 2;
-      const midY = (elecGhost.ports[0][1] + elecGhost.ports[1][1]) / 2;
-      expect(midX).toBeCloseTo(240, 1);
-      expect(midY).toBeCloseTo(180, 1);
+      expect(elecGhost.ports[0][0]).toBeCloseTo(240, 1);
+      expect(elecGhost.ports[0][1]).toBeCloseTo(180, 1);
+      expect(elecGhost.ports[1][0]).toBeCloseTo(360, 1);
+      expect(elecGhost.ports[1][1]).toBeCloseTo(180, 1);
     }
     expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
 
@@ -1432,7 +1470,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     });
     expect(observedAlphas).toContain(0.45);
 
-    // 2. Arm P&ID pressure sensor with ISO labels enabled -> ghost includes split bubble + "01"
+    // 2. Arm P&ID pressure sensor with ISO labels enabled -> ghost anchored at stem terminal + split bubble with "01"
     act(() => {
       h.app.engineering.setPidLabelsEnabled(true);
       h.app.engineering.selectPidSymbol("pressure_sensor");
@@ -1442,6 +1480,8 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(pidGhost?.kind).toBe("schematic_preview");
     if (pidGhost?.kind === "schematic_preview") {
       expect(pidGhost.isGhost).toBe(true);
+      expect(pidGhost.ports[0][0]).toBeCloseTo(400, 1);
+      expect(pidGhost.ports[0][1]).toBeCloseTo(260, 1);
       expect(
         pidGhost.primitives.some(
           (prim) => prim.kind === "text" && prim.text === "01",
@@ -1449,7 +1489,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       ).toBe(true);
     }
 
-    // 3. Arm CG marker -> moving cursor shows marker ghost, clearing hides it
+    // 3. Arm CG marker -> moving cursor shows marker ghost anchored at crosshair [24, 24], clearing hides it
     act(() => {
       h.app.setActiveTool({ type: "cg_marker" });
     });
@@ -1458,6 +1498,8 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(cgGhost?.kind).toBe("schematic_preview");
     if (cgGhost?.kind === "schematic_preview") {
       expect(cgGhost.isGhost).toBe(true);
+      expect(cgGhost.ports[0][0]).toBeCloseTo(520, 1);
+      expect(cgGhost.ports[0][1]).toBeCloseTo(300, 1);
       expect(cgGhost.primitives.length).toBeGreaterThan(0);
     }
 
@@ -1505,7 +1547,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     });
     expect(h.state.toast).toBeNull();
 
-    // 2. Ghost resistor starts horizontal (0 deg) and rotates by 90 deg on each Shift+R
+    // 2. Ghost resistor starts horizontal (0 deg) anchored at ports[0] and rotates 90 deg around ports[0] on each Shift+R
     act(() => {
       h.app.engineering.selectElectricalSymbol("resistor");
     });
@@ -1513,11 +1555,10 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const ghost0 = h.app.engineering.getLiveOverlay();
     expect(ghost0?.kind).toBe("schematic_preview");
     if (ghost0?.kind === "schematic_preview") {
-      // Horizontal resistor ports share Y and differ in X
-      expect(ghost0.ports[0][1]).toBeCloseTo(ghost0.ports[1][1], 1);
-      expect(Math.abs(ghost0.ports[1][0] - ghost0.ports[0][0])).toBeGreaterThan(
-        80,
-      );
+      expect(ghost0.ports[0][0]).toBeCloseTo(240, 1);
+      expect(ghost0.ports[0][1]).toBeCloseTo(200, 1);
+      expect(ghost0.ports[1][0]).toBeCloseTo(360, 1);
+      expect(ghost0.ports[1][1]).toBeCloseTo(200, 1);
     }
 
     Keyboard.withModifierKeys({ shift: true }, () => {
@@ -1532,15 +1573,14 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const ghost90 = h.app.engineering.getLiveOverlay();
     expect(ghost90?.kind).toBe("schematic_preview");
     if (ghost90?.kind === "schematic_preview") {
-      // 90 deg rotated resistor ports share X ≈ 240 and differ vertically in Y
+      // 90 deg rotated resistor keeps ports[0] pinned at (240, 200) and swings ports[1] down to (240, 320)
       expect(ghost90.ports[0][0]).toBeCloseTo(240, 1);
+      expect(ghost90.ports[0][1]).toBeCloseTo(200, 1);
       expect(ghost90.ports[1][0]).toBeCloseTo(240, 1);
-      expect(
-        Math.abs(ghost90.ports[1][1] - ghost90.ports[0][1]),
-      ).toBeGreaterThan(80);
+      expect(ghost90.ports[1][1]).toBeCloseTo(320, 1);
     }
 
-    // With tool lock active, placing keeps the 90 deg orientation, then cycling 180 -> 270 -> 0 resets
+    // With tool lock active, clicking places the rotated symbol at the exact ghost location
     act(() => {
       h.app.toggleLock();
     });
@@ -1551,8 +1591,9 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       .filter((el) => el.customData?.engineering?.kind === "symbol_port");
     expect(placedPorts).toHaveLength(2);
     expect(placedPorts[0].x + placedPorts[0].width / 2).toBeCloseTo(240, 1);
+    expect(placedPorts[0].y + placedPorts[0].height / 2).toBeCloseTo(200, 1);
     expect(placedPorts[1].x + placedPorts[1].width / 2).toBeCloseTo(240, 1);
-    expect(Math.abs(placedPorts[1].y - placedPorts[0].y)).toBeGreaterThan(80);
+    expect(placedPorts[1].y + placedPorts[1].height / 2).toBeCloseTo(320, 1);
 
     // Cycle remaining 3 steps: 180 -> 270 -> 0
     for (const expectedStep of [Math.PI, (3 * Math.PI) / 2, 0]) {
@@ -1565,7 +1606,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       );
     }
 
-    // Selecting P&ID symbol with labels ON also rotates ghost + label cleanly
+    // Selecting P&ID symbol with labels ON also rotates ghost + label around anchor cleanly
     act(() => {
       h.app.engineering.setPidLabelsEnabled(true);
       h.app.engineering.selectPidSymbol("solenoid_valve");
@@ -1577,7 +1618,10 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     const pidGhost90 = h.app.engineering.getLiveOverlay();
     expect(pidGhost90?.kind).toBe("schematic_preview");
     if (pidGhost90?.kind === "schematic_preview") {
-      expect(pidGhost90.ports[0][0]).toBeCloseTo(pidGhost90.ports[1][0], 1);
+      expect(pidGhost90.ports[0][0]).toBeCloseTo(420, 1);
+      expect(pidGhost90.ports[0][1]).toBeCloseTo(260, 1);
+      expect(pidGhost90.ports[1][0]).toBeCloseTo(420, 1);
+      expect(pidGhost90.ports[1][1]).toBeCloseTo(360, 1);
       expect(
         pidGhost90.primitives.some(
           (prim) => prim.kind === "text" && prim.text === "SV-1",
@@ -1592,5 +1636,56 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(h.app.engineering.getSymbolPlacementRotation()).toBe(0);
     Keyboard.keyPress(KEYS.R);
     expect(h.state.activeTool.type).toBe("rectangle");
+  });
+
+  it("snaps the EasyEDA hover ghost onto an existing port and connects with a wire on click", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Place Resistor centered at (200, 200) -> right port at (260, 200)
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("resistor", [200, 200]);
+    });
+
+    // Arm Capacitor and hover near Resistor's right port (260, 200)
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("capacitor");
+    });
+    mouse.moveTo(263, 198);
+    const snappedGhost = h.app.engineering.getLiveOverlay();
+    expect(snappedGhost?.kind).toBe("schematic_preview");
+    if (snappedGhost?.kind === "schematic_preview") {
+      expect(snappedGhost.isGhost).toBe(true);
+      expect(snappedGhost.snappedStart).toEqual([260, 200]);
+      expect(snappedGhost.ports[0][0]).toBeCloseTo(260, 1);
+      expect(snappedGhost.ports[0][1]).toBeCloseTo(200, 1);
+      expect(snappedGhost.ports[1][0]).toBeCloseTo(360, 1);
+      expect(snappedGhost.ports[1][1]).toBeCloseTo(200, 1);
+    }
+
+    // Moving away clears snappedStart
+    mouse.moveTo(420, 260);
+    const unsnappedGhost = h.app.engineering.getLiveOverlay();
+    expect(unsnappedGhost?.kind).toBe("schematic_preview");
+    if (unsnappedGhost?.kind === "schematic_preview") {
+      expect(unsnappedGhost.snappedStart).toBeNull();
+      expect(unsnappedGhost.ports[0][0]).toBeCloseTo(420, 1);
+      expect(unsnappedGhost.ports[0][1]).toBeCloseTo(260, 1);
+    }
+
+    // Move back near (260, 200) and click once -> lands at (260, 200) and auto-connects wire
+    mouse.moveTo(263, 198);
+    mouse.clickAt(263, 198);
+    const els = h.app.scene.getNonDeletedElements();
+    const wires = els.filter(
+      (el) => el.customData?.engineering?.kind === "wire",
+    );
+    expect(wires).toHaveLength(1);
+    const ports = els.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(ports).toHaveLength(4);
+    expect(ports[2].x + ports[2].width / 2).toBeCloseTo(260, 1);
+    expect(ports[2].y + ports[2].height / 2).toBeCloseTo(200, 1);
   });
 });

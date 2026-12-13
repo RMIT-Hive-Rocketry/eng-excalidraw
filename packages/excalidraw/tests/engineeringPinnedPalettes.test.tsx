@@ -84,14 +84,15 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
 
     const afterResistor = h.app.scene.getNonDeletedElements();
     expect(afterResistor).toHaveLength(3);
-    expect(
-      afterResistor.filter(
-        (el) => el.customData?.engineering?.kind === "symbol_port",
-      ),
-    ).toHaveLength(2);
-    const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(afterResistor);
-    expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
-    expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
+    const resistorPorts = afterResistor.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resistorPorts).toHaveLength(2);
+    expect(resistorPorts[0].x + resistorPorts[0].width / 2).toBeCloseTo(320, 1);
+    expect(resistorPorts[0].y + resistorPorts[0].height / 2).toBeCloseTo(
+      240,
+      1,
+    );
 
     // 3. Open P&ID symbols submenu and pin it alongside Electrical
     fireEvent.click(trigger);
@@ -114,9 +115,12 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     const afterBallValve = h.app.scene.getNonDeletedElements();
     const ballValveEls = afterBallValve.slice(afterResistor.length);
     expect(ballValveEls.length).toBeGreaterThanOrEqual(4);
-    const [bMinX, bMinY, bMaxX, bMaxY] = getCommonBounds(ballValveEls);
-    expect((bMinX + bMaxX) / 2).toBeCloseTo(480, 1);
-    expect((bMinY + bMaxY) / 2).toBeCloseTo(240, 1);
+    const ballPorts = ballValveEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(ballPorts).toHaveLength(2);
+    expect(ballPorts[0].x + ballPorts[0].width / 2).toBeCloseTo(480, 1);
+    expect(ballPorts[0].y + ballPorts[0].height / 2).toBeCloseTo(240, 1);
 
     // 5. Unpin Electrical first, then P&ID
     fireEvent.click(screen.getByTestId("pinned-palette-electrical-unpin"));

@@ -4,6 +4,57 @@ import { computeScaleBarSpec } from "@excalidraw/engineering";
 import type { EngineeringLiveOverlay } from "../components/App.engineering";
 import type { InteractiveCanvasAppState } from "../types";
 
+const drawOverlayPill = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  centerY: number,
+  zoom: number,
+  bgColor: string,
+  strokeColor: string,
+) => {
+  context.save();
+  context.setLineDash([]);
+  context.font = `${12 / zoom}px monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const measured =
+    typeof context.measureText === "function"
+      ? context.measureText(text).width
+      : 0;
+  const pillW = Math.max(measured, (text.length * 7.5) / zoom) + 14 / zoom;
+  const pillH = 22 / zoom;
+  const left = centerX - pillW / 2;
+  const top = centerY - pillH / 2;
+  const r = Math.min(5 / zoom, pillW / 2, pillH / 2);
+
+  context.beginPath();
+  context.moveTo(left + r, top);
+  context.lineTo(left + pillW - r, top);
+  context.quadraticCurveTo(left + pillW, top, left + pillW, top + r);
+  context.lineTo(left + pillW, top + pillH - r);
+  context.quadraticCurveTo(
+    left + pillW,
+    top + pillH,
+    left + pillW - r,
+    top + pillH,
+  );
+  context.lineTo(left + r, top + pillH);
+  context.quadraticCurveTo(left, top + pillH, left, top + pillH - r);
+  context.lineTo(left, top + r);
+  context.quadraticCurveTo(left, top, left + r, top);
+  context.closePath();
+
+  context.fillStyle = bgColor;
+  context.fill();
+  context.lineWidth = 1 / zoom;
+  context.strokeStyle = strokeColor;
+  context.stroke();
+  context.fillStyle = strokeColor;
+  context.fillText(text, centerX, centerY);
+  context.restore();
+};
+
 export const renderEngineeringInteractiveOverlay = (
   context: CanvasRenderingContext2D,
   engOverlay: EngineeringLiveOverlay,
@@ -119,39 +170,78 @@ export const renderEngineeringInteractiveOverlay = (
       context.stroke();
     }
   } else if (engOverlay.kind === "angular") {
-    context.beginPath();
-    context.moveTo(
-      engOverlay.vertex[0] + appState.scrollX,
-      engOverlay.vertex[1] + appState.scrollY,
-    );
-    context.lineTo(
-      engOverlay.rayA[0] + appState.scrollX,
-      engOverlay.rayA[1] + appState.scrollY,
-    );
-    if (engOverlay.rayB) {
+    const zoom = appState.zoom.value;
+    if (engOverlay.vertex && engOverlay.rayA) {
+      context.beginPath();
       context.moveTo(
         engOverlay.vertex[0] + appState.scrollX,
         engOverlay.vertex[1] + appState.scrollY,
       );
       context.lineTo(
-        engOverlay.rayB[0] + appState.scrollX,
-        engOverlay.rayB[1] + appState.scrollY,
+        engOverlay.rayA[0] + appState.scrollX,
+        engOverlay.rayA[1] + appState.scrollY,
+      );
+      if (engOverlay.rayB) {
+        context.moveTo(
+          engOverlay.vertex[0] + appState.scrollX,
+          engOverlay.vertex[1] + appState.scrollY,
+        );
+        context.lineTo(
+          engOverlay.rayB[0] + appState.scrollX,
+          engOverlay.rayB[1] + appState.scrollY,
+        );
+      }
+      context.stroke();
+    }
+
+    const vertexX = engOverlay.vertex
+      ? engOverlay.vertex[0] + appState.scrollX
+      : null;
+    const vertexY = engOverlay.vertex
+      ? engOverlay.vertex[1] + appState.scrollY
+      : null;
+
+    if (vertexX !== null && vertexY !== null) {
+      context.save();
+      context.setLineDash([]);
+      context.fillStyle = strokeColor;
+      context.beginPath();
+      context.arc(vertexX, vertexY, 3.5 / zoom, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+
+    if (engOverlay.label && vertexX !== null && vertexY !== null) {
+      drawOverlayPill(
+        context,
+        engOverlay.label,
+        vertexX,
+        vertexY - 22 / zoom,
+        zoom,
+        bgColor,
+        strokeColor,
       );
     }
-    context.stroke();
-    context.setLineDash([]);
-    context.font = `${12 / appState.zoom.value}px monospace`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    const labelX = engOverlay.vertex[0] + appState.scrollX;
-    const labelY =
-      engOverlay.vertex[1] + appState.scrollY - 22 / appState.zoom.value;
-    const pillW = (engOverlay.label.length * 7.5 + 12) / appState.zoom.value;
-    const pillH = 20 / appState.zoom.value;
-    context.fillStyle = bgColor;
-    context.fillRect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH);
-    context.fillStyle = strokeColor;
-    context.fillText(engOverlay.label, labelX, labelY);
+
+    const cursorX = engOverlay.cursor[0] + appState.scrollX;
+    const cursorY = engOverlay.cursor[1] + appState.scrollY;
+    const nearVertexLabel =
+      Boolean(engOverlay.label) &&
+      vertexX !== null &&
+      vertexY !== null &&
+      Math.hypot(cursorX - vertexX, cursorY - vertexY) * zoom < 52;
+    const cursorPillY = nearVertexLabel
+      ? cursorY + 26 / zoom
+      : cursorY - 24 / zoom;
+    drawOverlayPill(
+      context,
+      engOverlay.stepLabel,
+      cursorX,
+      cursorPillY,
+      zoom,
+      bgColor,
+      strokeColor,
+    );
   } else if (engOverlay.kind === "leader" && engOverlay.points.length >= 2) {
     context.beginPath();
     context.moveTo(

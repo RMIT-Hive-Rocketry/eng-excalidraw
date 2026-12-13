@@ -172,6 +172,10 @@ export const isEngineeringTool = (
   type: ToolType | "custom",
 ): type is EngineeringToolType => ENGINEERING_TOOL_SET.has(type);
 
+export const ANGULAR_STEP_1_LABEL = "1/3: Click vertex";
+export const ANGULAR_STEP_2_LABEL = "2/3: Click 1st ray";
+export const ANGULAR_STEP_3_LABEL = "3/3: Click 2nd ray (Shift: 10°)";
+
 export type EngineeringLiveOverlay =
   | {
       kind: "line";
@@ -191,10 +195,13 @@ export type EngineeringLiveOverlay =
     }
   | {
       kind: "angular";
-      vertex: [number, number];
-      rayA: [number, number];
+      step: 1 | 2 | 3;
+      stepLabel: string;
+      cursor: [number, number];
+      vertex?: [number, number];
+      rayA?: [number, number];
       rayB?: [number, number];
-      label: string;
+      label?: string;
     }
   | {
       kind: "leader";
@@ -240,6 +247,7 @@ export class AppEngineering {
   } | null = null;
 
   private hoverSnap: DimensionSnapTarget | null = null;
+  private angularHoverPoint: [number, number] | null = null;
 
   private angularState: {
     vertex: [number, number];
@@ -945,11 +953,14 @@ export class AppEngineering {
     Boolean(this.dragState || this.angularState || this.leaderState);
 
   public cancelGesture = () => {
-    const wasActive = Boolean(this.hasPendingGesture() || this.hoverSnap);
+    const wasActive = Boolean(
+      this.hasPendingGesture() || this.hoverSnap || this.angularHoverPoint,
+    );
     this.dragState = null;
     this.angularState = null;
     this.leaderState = null;
     this.hoverSnap = null;
+    this.angularHoverPoint = null;
     if (wasActive) {
       this.notify();
     }
@@ -961,6 +972,38 @@ export class AppEngineering {
     event: { [key: string]: any },
   ): void => {
     const activeToolType = this.app.state.activeTool.type;
+    if (
+      activeToolType === "dimension_angular" &&
+      !this.app.state.newElement &&
+      !this.app.state.multiElement
+    ) {
+      const pt = this.snapScenePoint(
+        sceneX,
+        sceneY,
+        Boolean(event[KEYS.CTRL_OR_CMD]),
+      );
+      const prevPt = this.angularHoverPoint;
+      const pointChanged =
+        !prevPt ||
+        Math.abs(prevPt[0] - pt[0]) > 0.01 ||
+        Math.abs(prevPt[1] - pt[1]) > 0.01;
+      const hadHoverSnap = this.hoverSnap !== null;
+      this.hoverSnap = null;
+      if (pointChanged) {
+        this.angularHoverPoint = pt;
+      }
+      if (pointChanged || hadHoverSnap) {
+        this.notify();
+      }
+      return;
+    }
+
+    let angularCleared = false;
+    if (this.angularHoverPoint !== null) {
+      this.angularHoverPoint = null;
+      angularCleared = true;
+    }
+
     const isSnapTool =
       activeToolType === "dimension_linear" || activeToolType === "wire";
     if (
@@ -968,7 +1011,7 @@ export class AppEngineering {
       Boolean(event[KEYS.CTRL_OR_CMD]) ||
       Boolean(this.app.state.newElement || this.app.state.multiElement)
     ) {
-      if (this.hoverSnap !== null) {
+      if (this.hoverSnap !== null || angularCleared) {
         this.hoverSnap = null;
         this.notify();
       }
@@ -995,7 +1038,7 @@ export class AppEngineering {
           Math.abs(prev.point[0] - nextSnap.point[0]) > 0.01 ||
           Math.abs(prev.point[1] - nextSnap.point[1]) > 0.01));
 
-    if (changed) {
+    if (changed || angularCleared) {
       this.hoverSnap = nextSnap;
       this.notify();
     }
@@ -1044,13 +1087,15 @@ export class AppEngineering {
   ): boolean => {
     const tool = this.app.state.activeTool.type;
     if (!isEngineeringTool(tool) || tool === "wire") {
-      if (this.hoverSnap !== null) {
+      if (this.hoverSnap !== null || this.angularHoverPoint !== null) {
         this.hoverSnap = null;
+        this.angularHoverPoint = null;
         this.notify();
       }
       return false;
     }
     this.hoverSnap = null;
+    this.angularHoverPoint = null;
 
     const pt = this.snapScenePoint(
       pointerDownState.origin.x,
@@ -1822,18 +1867,37 @@ export class AppEngineering {
       if (!rayA) {
         return {
           kind: "angular",
+          step: 2,
+          stepLabel: ANGULAR_STEP_2_LABEL,
+          cursor: hover,
           vertex,
           rayA: hover,
-          label: "Pick 1st ray",
         };
       }
       const geom = computeAngularDimensionGeometry(rayA, vertex, hover, 40);
       return {
         kind: "angular",
+        step: 3,
+        stepLabel: ANGULAR_STEP_3_LABEL,
+        cursor: hover,
         vertex,
         rayA,
         rayB: hover,
         label: formatAngleValue(geom.angleRad, scale.precision),
+      };
+    }
+
+    if (
+      this.angularHoverPoint &&
+      !this.app.state.newElement &&
+      !this.app.state.multiElement &&
+      this.app.state.activeTool.type === "dimension_angular"
+    ) {
+      return {
+        kind: "angular",
+        step: 1,
+        stepLabel: ANGULAR_STEP_1_LABEL,
+        cursor: this.angularHoverPoint,
       };
     }
 

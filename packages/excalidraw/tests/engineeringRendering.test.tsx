@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, queryByTestId, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   getDimensionLabelInfo,
@@ -18,6 +18,7 @@ import {
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
+import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
 import { exportScene } from "../scene/export";
 
 import { API } from "./helpers/api";
@@ -1043,5 +1044,119 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     );
     expect(updatedNeg.points[2][1]).toBeCloseTo(80 * Math.sin(-Math.PI / 6), 3);
     expect(updatedNeg.points[2][1]).toBeLessThan(0);
+  });
+
+  it("shows explicit 3-step progress in the angular dimension live overlay and cursor pill", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const renderedTexts: string[] = [];
+    const mockCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      setLineDash: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
+      fillText: vi.fn((text: string) => {
+        renderedTexts.push(text);
+      }),
+      strokeStyle: "",
+      fillStyle: "",
+      lineWidth: 1,
+      font: "",
+      textAlign: "left",
+      textBaseline: "alphabetic",
+    } as unknown as CanvasRenderingContext2D;
+
+    const renderConfig = {
+      theme: "light" as const,
+      zoom: h.state.zoom,
+      scrollX: h.state.scrollX,
+      scrollY: h.state.scrollY,
+    };
+
+    // Step 1/3: Hovering with angular tool before 1st click
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_angular" });
+    });
+    mouse.moveTo(300, 200);
+
+    const step1Overlay = h.app.engineering.getLiveOverlay();
+    expect(step1Overlay).toEqual({
+      kind: "angular",
+      step: 1,
+      stepLabel: "1/3: Click vertex",
+      cursor: [300, 200],
+    });
+    renderEngineeringInteractiveOverlay(mockCtx, step1Overlay!, renderConfig);
+    expect(renderedTexts).toContain("1/3: Click vertex");
+
+    // Step 2/3: After vertex click, moving to pick 1st ray
+    mouse.clickAt(300, 200);
+    mouse.moveTo(420, 200);
+
+    const step2Overlay = h.app.engineering.getLiveOverlay();
+    expect(step2Overlay).toEqual({
+      kind: "angular",
+      step: 2,
+      stepLabel: "2/3: Click 1st ray",
+      cursor: [420, 200],
+      vertex: [300, 200],
+      rayA: [420, 200],
+    });
+    renderEngineeringInteractiveOverlay(mockCtx, step2Overlay!, renderConfig);
+    expect(renderedTexts).toContain("2/3: Click 1st ray");
+
+    // Step 3/3: After 1st ray click, moving to pick 2nd ray with live angle & Shift hint
+    mouse.clickAt(420, 200);
+    mouse.moveTo(300, 320);
+
+    const step3Overlay = h.app.engineering.getLiveOverlay();
+    expect(step3Overlay).toMatchObject({
+      kind: "angular",
+      step: 3,
+      stepLabel: "3/3: Click 2nd ray (Shift: 10°)",
+      cursor: [300, 320],
+      vertex: [300, 200],
+      rayA: [420, 200],
+      rayB: [300, 320],
+    });
+    expect((step3Overlay as any).label).toContain("90");
+    renderEngineeringInteractiveOverlay(mockCtx, step3Overlay!, renderConfig);
+    expect(renderedTexts).toContain("3/3: Click 2nd ray (Shift: 10°)");
+    expect(renderedTexts).toContain((step3Overlay as any).label);
+
+    // Completing 3rd click creates element and clears overlay
+    mouse.clickAt(300, 320);
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].customData?.engineering?.kind).toBe(
+      "dimension_angular",
+    );
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
+
+    // Re-entering angular tool shows step 1 on hover; switching to selection clears it
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_angular" });
+    });
+    mouse.moveTo(250, 150);
+    expect(h.app.engineering.getLiveOverlay()).toEqual({
+      kind: "angular",
+      step: 1,
+      stepLabel: "1/3: Click vertex",
+      cursor: [250, 150],
+    });
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
   });
 });

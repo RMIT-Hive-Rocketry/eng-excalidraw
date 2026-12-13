@@ -40,6 +40,8 @@ import {
   ElectricalInductorIecIcon,
   ElectricalLedIcon,
   ElectricalLedIecIcon,
+  ElectricalMosfetNIcon,
+  ElectricalMosfetPIcon,
   ElectricalOpAmpIcon,
   ElectricalOpAmpIecIcon,
   ElectricalResistorIcon,
@@ -144,6 +146,8 @@ export const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> =
     ac_source: ElectricalAcSourceIcon,
     switch: ElectricalSwitchIcon,
     opamp: ElectricalOpAmpIcon,
+    mosfet_n: ElectricalMosfetNIcon,
+    mosfet_p: ElectricalMosfetPIcon,
   };
 
 export const ELECTRICAL_SYMBOL_ICONS_IEC: Record<

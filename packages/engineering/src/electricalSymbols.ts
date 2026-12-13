@@ -13,7 +13,9 @@ export type ElectricalSymbolId =
   | "battery"
   | "ac_source"
   | "switch"
-  | "opamp";
+  | "opamp"
+  | "mosfet_n"
+  | "mosfet_p";
 
 export type ElectricalStandard = "ansi" | "iec";
 
@@ -553,6 +555,218 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       },
     ],
   },
+  {
+    id: "mosfet_n",
+    label: "N-MOSFET",
+    width: 80,
+    height: 80,
+    ports: [
+      [0, 40],
+      [60, 0],
+      [60, 80],
+    ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [60, 0],
+      endAnchor: [60, 80],
+      startPortIndices: [1],
+      endPortIndices: [2],
+      minSpan: 80,
+    },
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 14,
+        y: 10,
+        width: 60,
+        height: 60,
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 40],
+          [28, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 20],
+          [28, 60],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 18],
+          [36, 30],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 34],
+          [36, 46],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 50],
+          [36, 62],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 24],
+          [60, 24],
+          [60, 0],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 56],
+          [60, 56],
+          [60, 80],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 40],
+          [60, 40],
+          [60, 56],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 57,
+        y: 53,
+        width: 6,
+        height: 6,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [37, 40],
+          [47, 35],
+          [47, 45],
+          [37, 40],
+        ],
+        polygon: true,
+        filled: true,
+      },
+    ],
+  },
+  {
+    id: "mosfet_p",
+    label: "P-MOSFET",
+    width: 80,
+    height: 80,
+    ports: [
+      [0, 40],
+      [60, 0],
+      [60, 80],
+    ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [60, 0],
+      endAnchor: [60, 80],
+      startPortIndices: [1],
+      endPortIndices: [2],
+      minSpan: 80,
+    },
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 14,
+        y: 10,
+        width: 60,
+        height: 60,
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 40],
+          [28, 40],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 20],
+          [28, 60],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 18],
+          [36, 30],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 34],
+          [36, 46],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 50],
+          [36, 62],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 24],
+          [60, 24],
+          [60, 0],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 56],
+          [60, 56],
+          [60, 80],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 40],
+          [60, 40],
+          [60, 24],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 57,
+        y: 21,
+        width: 6,
+        height: 6,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [52, 40],
+          [42, 35],
+          [42, 45],
+          [52, 40],
+        ],
+        polygon: true,
+        filled: true,
+      },
+    ],
+  },
 ];
 
 const ANSI_BY_ID = Object.fromEntries(
@@ -823,6 +1037,8 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       },
     ],
   },
+  ANSI_BY_ID.mosfet_n,
+  ANSI_BY_ID.mosfet_p,
 ];
 
 export const getElectricalSymbols = (

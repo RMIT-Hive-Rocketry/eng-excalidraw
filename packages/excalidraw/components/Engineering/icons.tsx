@@ -372,6 +372,36 @@ export const ElectricalOpAmpIecIcon = createIcon(
   tablerIconProps,
 );
 
+export const ElectricalMosfetNIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h6" />
+    <path d="M8 6v12" />
+    <path d="M11 5.5v3" />
+    <path d="M11 10.5v3" />
+    <path d="M11 15.5v3" />
+    <path d="M11 7h6v-5" />
+    <path d="M11 17h6v5" />
+    <path d="M11 12h6v5" />
+    <path d="M14.5 10.5l-2.5 1.5l2.5 1.5z" fill="currentColor" stroke="none" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalMosfetPIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h6" />
+    <path d="M8 6v12" />
+    <path d="M11 5.5v3" />
+    <path d="M11 10.5v3" />
+    <path d="M11 15.5v3" />
+    <path d="M11 7h6v-5" />
+    <path d="M11 17h6v5" />
+    <path d="M11 12h6v-5" />
+    <path d="M12.5 10.5l2.5 1.5l-2.5 1.5z" fill="currentColor" stroke="none" />
+  </g>,
+  tablerIconProps,
+);
+
 export const PidSymbolIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M2 15h4" />

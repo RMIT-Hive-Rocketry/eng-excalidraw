@@ -1688,4 +1688,59 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(ports[2].x + ports[2].width / 2).toBeCloseTo(260, 1);
     expect(ports[2].y + ports[2].height / 2).toBeCloseTo(200, 1);
   });
+}
+  it("renders N-MOSFET and P-MOSFET in electrical symbols dropdown and places 3 grid-aligned ports cleanly", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      gridModeEnabled: true,
+      gridSize: 20,
+    });
+
+    fireEvent.click(screen.getByTestId("toolbar-engineering-trigger"));
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+
+    const nMosBtn = await screen.findByTestId("toolbar-electrical-mosfet_n");
+    const pMosBtn = await screen.findByTestId("toolbar-electrical-mosfet_p");
+    expect(nMosBtn.textContent).toContain("N-MOSFET");
+    expect(pMosBtn.textContent).toContain("P-MOSFET");
+
+    // Click N-MOSFET and place Gate at (200, 200) -> Drain at (260, 160), Source at (260, 240)
+    fireEvent.click(nMosBtn);
+    mouse.clickAt(200, 200);
+
+    const nPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(nPorts).toEqual([
+      [200, 200],
+      [260, 160],
+      [260, 240],
+    ]);
+
+    // Select P-MOSFET and drag vertically from (400, 160) to (400, 320) -> extended Source/Drain leads
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("mosfet_p");
+    });
+    mouse.downAt(400, 160);
+    mouse.moveTo(400, 320);
+    mouse.up();
+
+    const pPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-3)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(pPorts[0][0]).toBeCloseTo(340, 1);
+    expect(pPorts[0][1]).toBeCloseTo(240, 1);
+    expect(pPorts[1][0]).toBeCloseTo(400, 1);
+    expect(pPorts[1][1]).toBeCloseTo(160, 1);
+    expect(pPorts[2][0]).toBeCloseTo(400, 1);
+    expect(pPorts[2][1]).toBeCloseTo(320, 1);
+  });
+
 });

@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import {
   getBoundTextElement,
   isArrowElement,
+  newElementWith,
   redrawTextBoundingBox,
   type Scene,
 } from "@excalidraw/element";
@@ -102,13 +103,18 @@ const EngineeringProps = ({
   }, [element.id, eng]);
 
   const updateEngineeringData = (nextEng: EngineeringElementData) => {
-    scene.mutateElement(element, {
-      customData: {
-        ...element.customData,
-        engineering: nextEng,
-      },
-    });
+    const nextElements = scene.getElementsIncludingDeleted().map((el) =>
+      el.id === element.id
+        ? newElementWith(el, {
+            customData: {
+              ...el.customData,
+              engineering: nextEng,
+            },
+          })
+        : el,
+    );
     app.syncActionResult({
+      elements: nextElements,
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
   };

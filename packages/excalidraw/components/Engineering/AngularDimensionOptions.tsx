@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useSyncExternalStore } from "react";
 import { CaptureUpdateAction } from "@excalidraw/history";
+import { newElementWith } from "@excalidraw/element";
 import { getEngineeringData } from "@excalidraw/engineering";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -47,18 +48,25 @@ export const AngularDimensionOptions = ({
 
   const applyUseLargerAngle = (nextUseLarger: boolean) => {
     if (hasSelection) {
-      for (const { element, eng } of selectedAngular) {
-        app.scene.mutateElement(element, {
-          customData: {
-            ...element.customData,
-            engineering: {
-              ...eng,
-              useLargerAngle: nextUseLarger,
-            },
-          },
-        });
-      }
+      const updatesById = new Map(
+        selectedAngular.map(({ element, eng }) => [element.id, eng]),
+      );
+      const nextElements = app.scene.getElementsIncludingDeleted().map((el) => {
+        const eng = updatesById.get(el.id);
+        return eng
+          ? newElementWith(el, {
+              customData: {
+                ...el.customData,
+                engineering: {
+                  ...eng,
+                  useLargerAngle: nextUseLarger,
+                },
+              },
+            })
+          : el;
+      });
       app.syncActionResult({
+        elements: nextElements,
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
     }

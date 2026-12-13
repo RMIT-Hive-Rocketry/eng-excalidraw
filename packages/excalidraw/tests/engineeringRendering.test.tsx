@@ -1259,7 +1259,7 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
       "270.0°",
     );
 
-    // 2. Click Smaller from the side dialog -> updates selected element to 90.0°
+    // 2. Click Smaller from the side dialog -> immediately updates button state & element to 90.0°
     const selectionSmallerBtn = await screen.findByTestId(
       "angular-angle-smaller-btn",
     );
@@ -1267,8 +1267,22 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
       "angular-angle-larger-btn",
     );
     expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionSmallerBtn.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(selectionSmallerBtn);
     expect(getAng().customData?.engineering?.useLargerAngle).toBe(false);
+    expect(selectionSmallerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Larger from the side dialog immediately flips back without clicking off
+    fireEvent.click(selectionLargerBtn);
+    expect(getAng().customData?.engineering?.useLargerAngle).toBe(true);
+    expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionSmallerBtn.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(selectionSmallerBtn);
+    expect(getAng().customData?.engineering?.useLargerAngle).toBe(false);
+    expect(selectionSmallerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("false");
 
     const svgAcute = await exportScene({
       type: "svg",
@@ -1280,7 +1294,7 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     });
     expect(new XMLSerializer().serializeToString(svgAcute)).toContain("90.0°");
 
-    // 3. Open Stats dialog and switch back to Larger -> switches back to 270.0°
+    // 3. Open Stats dialog and switch back to Larger -> switches both panels & element to 270.0°
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: 1,
@@ -1300,6 +1314,8 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     fireEvent.click(statsLargerBtn);
     expect(getAng().customData?.engineering?.useLargerAngle).toBe(true);
     expect(statsLargerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(selectionSmallerBtn.getAttribute("aria-checked")).toBe("false");
 
     // 4. Double-click reflex label to edit to "240" -> preserves larger angle and updates geometry
     const reflexInfo = getDimensionLabelInfo(

@@ -2166,7 +2166,12 @@ const _renderInteractiveScene = ({
 
   const engOverlay = app.engineering?.getLiveOverlay();
   if (engOverlay) {
-    renderEngineeringInteractiveOverlay(context, engOverlay, appState);
+    renderEngineeringInteractiveOverlay(
+      context,
+      engOverlay,
+      appState,
+      renderConfig.selectionColor,
+    );
   }
 
   context.restore();

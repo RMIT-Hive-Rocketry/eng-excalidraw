@@ -62,9 +62,11 @@ export const renderEngineeringInteractiveOverlay = (
     InteractiveCanvasAppState,
     "theme" | "zoom" | "scrollX" | "scrollY"
   >,
+  selectionColor?: string,
 ) => {
   context.save();
-  const strokeColor = appState.theme === THEME.DARK ? "#60a5fa" : "#2563eb";
+  const strokeColor =
+    selectionColor || (appState.theme === THEME.DARK ? "#b4b0ff" : "#6965db");
   const bgColor =
     appState.theme === THEME.DARK
       ? "rgba(24, 24, 27, 0.9)"
@@ -135,16 +137,15 @@ export const renderEngineeringInteractiveOverlay = (
       (engOverlay.start[0] + engOverlay.end[0]) / 2 + appState.scrollX;
     const midY =
       (engOverlay.start[1] + engOverlay.end[1]) / 2 + appState.scrollY;
-    context.setLineDash([]);
-    context.font = `${12 / appState.zoom.value}px monospace`;
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    const pillW = (engOverlay.label.length * 7.5 + 12) / appState.zoom.value;
-    const pillH = 20 / appState.zoom.value;
-    context.fillStyle = bgColor;
-    context.fillRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH);
-    context.fillStyle = strokeColor;
-    context.fillText(engOverlay.label, midX, midY);
+    drawOverlayPill(
+      context,
+      engOverlay.label,
+      midX,
+      midY,
+      appState.zoom.value,
+      bgColor,
+      strokeColor,
+    );
   } else if (engOverlay.kind === "snap_point") {
     const sx = engOverlay.point[0] + appState.scrollX;
     const sy = engOverlay.point[1] + appState.scrollY;

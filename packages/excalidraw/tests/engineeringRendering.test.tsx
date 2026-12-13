@@ -1111,6 +1111,8 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     API.setAppState({ width: 1200, height: 800 });
 
     const renderedTexts: string[] = [];
+    const fillStylesAtText: string[] = [];
+    const strokeStylesAtStroke: string[] = [];
     const mockCtx = {
       save: vi.fn(),
       restore: vi.fn(),
@@ -1122,12 +1124,15 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
       closePath: vi.fn(),
       arc: vi.fn(),
       fill: vi.fn(),
-      stroke: vi.fn(),
+      stroke: vi.fn(() => {
+        strokeStylesAtStroke.push(String(mockCtx.strokeStyle));
+      }),
       fillRect: vi.fn(),
       strokeRect: vi.fn(),
       measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
       fillText: vi.fn((text: string) => {
         renderedTexts.push(text);
+        fillStylesAtText.push(String(mockCtx.fillStyle));
       }),
       strokeStyle: "",
       fillStyle: "",
@@ -1159,6 +1164,49 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     });
     renderEngineeringInteractiveOverlay(mockCtx, step1Overlay!, renderConfig);
     expect(renderedTexts).toContain("1/3: Click vertex");
+    expect(fillStylesAtText).toEqual(["#6965db"]);
+    expect(strokeStylesAtStroke).toEqual(["#6965db"]);
+
+    // Inherits explicit selectionColor and switches dark-mode default to Excalidraw purple
+    fillStylesAtText.length = 0;
+    strokeStylesAtStroke.length = 0;
+    renderEngineeringInteractiveOverlay(mockCtx, step1Overlay!, {
+      ...renderConfig,
+      theme: "dark",
+    });
+    expect(fillStylesAtText).toEqual(["#b4b0ff"]);
+    expect(strokeStylesAtStroke).toEqual(["#b4b0ff"]);
+
+    fillStylesAtText.length = 0;
+    strokeStylesAtStroke.length = 0;
+    renderEngineeringInteractiveOverlay(
+      mockCtx,
+      {
+        kind: "line",
+        start: [100, 100],
+        end: [220, 100],
+        label: "120 px",
+      },
+      renderConfig,
+      "#7c3aed",
+    );
+    expect(fillStylesAtText).toEqual(["#7c3aed"]);
+    expect(strokeStylesAtStroke).toEqual(["#7c3aed", "#7c3aed"]);
+
+    fillStylesAtText.length = 0;
+    strokeStylesAtStroke.length = 0;
+    renderEngineeringInteractiveOverlay(
+      mockCtx,
+      {
+        kind: "line",
+        start: [100, 100],
+        end: [220, 100],
+        label: "120 px",
+      },
+      renderConfig,
+    );
+    expect(fillStylesAtText).toEqual(["#6965db"]);
+    expect(strokeStylesAtStroke).toEqual(["#6965db", "#6965db"]);
 
     // Step 2/3: After vertex click, moving to pick 1st ray
     mouse.clickAt(300, 200);

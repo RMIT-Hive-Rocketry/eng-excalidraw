@@ -74,6 +74,8 @@ import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS,
   ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
   EngineeringPreferencesStore,
   PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX,
@@ -94,6 +96,8 @@ export {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS,
   ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
   isLinearDimensionBoundToObject,
   PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX,
@@ -1259,6 +1263,10 @@ export class AppEngineering {
           this.symbolHoverPoint = drag.current;
           this.symbolHoverSnappedPort = null;
         }
+        this.prefs.recordSymbolPlacement(`electrical_symbol:${symbolId}`, {
+          usedAltPlace,
+          toolLocked: this.app.isToolLocked(),
+        });
       }
       this.notify();
       return true;
@@ -1300,6 +1308,10 @@ export class AppEngineering {
           this.symbolHoverPoint = drag.current;
           this.symbolHoverSnappedPort = null;
         }
+        this.prefs.recordSymbolPlacement(`pid_symbol:${symbolId}`, {
+          usedAltPlace,
+          toolLocked: this.app.isToolLocked(),
+        });
       }
       this.notify();
       return true;
@@ -1319,6 +1331,10 @@ export class AppEngineering {
         this.symbolHoverPoint = drag.current;
         this.symbolHoverSnappedPort = null;
       }
+      this.prefs.recordSymbolPlacement(drag.tool, {
+        usedAltPlace,
+        toolLocked: this.app.isToolLocked(),
+      });
       this.notify();
       return true;
     }

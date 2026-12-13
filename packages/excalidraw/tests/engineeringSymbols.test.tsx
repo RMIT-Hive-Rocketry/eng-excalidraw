@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KEYS } from "@excalidraw/common";
 import {
@@ -24,10 +24,13 @@ import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+  ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS,
   ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
+import { getShortcutKey } from "../shortcut";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -49,6 +52,9 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
     window.localStorage.removeItem(
       ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+    );
+    window.localStorage.removeItem(
+      ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
     );
   });
 
@@ -2134,5 +2140,122 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       afterFirstCgCount,
     );
     expect(Object.keys(h.state.selectedElementIds).length).toBeGreaterThan(0);
+  });
+
+  it("shows a one-time Alt-hold repeat hint toast when placing the same symbol consecutively in quick succession", async () => {
+    window.localStorage.setItem(
+      ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+      "1",
+    );
+    let now = 1_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      await render(<Excalidraw />);
+      API.setAppState({ width: 1200, height: 800 });
+
+      const altLabel = getShortcutKey("Alt");
+
+      // 1. Placing two DIFFERENT symbols in quick succession -> no repeat hint
+      act(() => {
+        h.app.engineering.selectElectricalSymbol("resistor");
+      });
+      mouse.clickAt(160, 200);
+      expect(h.state.toast).toBeNull();
+
+      now += 1_000;
+      act(() => {
+        h.app.engineering.selectElectricalSymbol("capacitor");
+      });
+      mouse.clickAt(320, 200);
+      expect(h.state.toast).toBeNull();
+
+      // 2. Switching to a non-symbol tool (wire) breaks the quick-succession streak
+      now += 1_000;
+      act(() => {
+        h.app.setActiveTool({ type: "wire" });
+        h.app.engineering.selectElectricalSymbol("capacitor");
+      });
+      mouse.clickAt(480, 200);
+      expect(h.state.toast).toBeNull();
+
+      // 3. Placing the same symbol outside the quick-succession window -> no repeat hint
+      now += ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS + 1;
+      act(() => {
+        h.app.engineering.selectElectricalSymbol("capacitor");
+      });
+      mouse.clickAt(160, 340);
+      expect(h.state.toast).toBeNull();
+
+      // 4. Placing the same symbol again within the window -> shows closable hint toast once
+      now += 2_000;
+      act(() => {
+        h.app.engineering.selectElectricalSymbol("capacitor");
+      });
+      mouse.clickAt(320, 340);
+      expect(h.state.toast?.message).toContain(altLabel);
+      expect(h.state.toast?.closable).toBe(true);
+      expect(
+        window.localStorage.getItem(
+          ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+        ),
+      ).toBe("1");
+
+      // 5. Subsequent quick-succession placements do NOT show the hint again
+      API.setAppState({ toast: null });
+      now += 1_000;
+      act(() => {
+        h.app.engineering.selectElectricalSymbol("capacitor");
+      });
+      mouse.clickAt(480, 340);
+      expect(h.state.toast).toBeNull();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("suppresses the repeat hint toast when already using Alt or tool lock and marks the hint seen when Alt is used", async () => {
+    window.localStorage.setItem(
+      ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+      "1",
+    );
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Using tool lock to place the same symbol repeatedly does not trigger the Alt toast
+    act(() => {
+      h.app.toggleLock();
+      h.app.engineering.selectPidSymbol("manual_valve");
+    });
+    mouse.clickAt(200, 220);
+    mouse.clickAt(380, 220);
+    expect(h.state.toast).toBeNull();
+    expect(
+      window.localStorage.getItem(
+        ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+      ),
+    ).toBeNull();
+
+    // 2. Using Alt to multi-place suppresses the toast AND marks it seen for future sessions
+    act(() => {
+      h.app.toggleLock();
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.clickAt(200, 360);
+    });
+    mouse.clickAt(380, 360);
+    expect(h.state.toast).toBeNull();
+    expect(
+      window.localStorage.getItem(
+        ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+      ),
+    ).toBe("1");
+
+    // 3. Re-arming and placing the same symbol twice normally afterwards stays silent
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.clickAt(560, 360);
+    expect(h.state.toast).toBeNull();
   });
 });

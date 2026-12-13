@@ -4,6 +4,7 @@ import type { ElectricalStandard } from "@excalidraw/engineering";
 import type { Arrowhead, ToolType } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
+import { getShortcutKey } from "../../shortcut";
 
 import type App from "../App";
 
@@ -35,6 +36,11 @@ export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
 export const ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY =
   "eng-excalidraw-symbol-rotate-hint-seen";
 
+export const ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY =
+  "eng-excalidraw-symbol-repeat-hint-seen";
+
+export const ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS = 15_000;
+
 /**
  * Manages persisted engineering UI preferences, grid snap overrides,
  * wire/arrow preference swapping, and scale-box flash timing.
@@ -42,6 +48,12 @@ export const ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY =
 export class EngineeringPreferencesStore {
   private symbolRotateHintSeenLoaded = false;
   private symbolRotateHintSeen = false;
+  private symbolRepeatHintSeenLoaded = false;
+  private symbolRepeatHintSeen = false;
+  private lastSingleSymbolPlacement: {
+    itemKey: string;
+    timestamp: number;
+  } | null = null;
   private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
   private pinnedPalettesLoaded = false;
   private pinnedPaletteViewModes: Readonly<
@@ -145,6 +157,76 @@ export class EngineeringPreferencesStore {
       message: t("engineering.symbolRotateHintToast"),
       closable: true,
     });
+  };
+
+  private ensureSymbolRepeatHintSeenLoaded(): void {
+    if (this.symbolRepeatHintSeenLoaded) {
+      return;
+    }
+    this.symbolRepeatHintSeenLoaded = true;
+    try {
+      this.symbolRepeatHintSeen =
+        this.app.ownerWindow?.localStorage?.getItem(
+          ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+        ) === "1";
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  private markSymbolRepeatHintSeen(): void {
+    this.symbolRepeatHintSeenLoaded = true;
+    if (this.symbolRepeatHintSeen) {
+      return;
+    }
+    this.symbolRepeatHintSeen = true;
+    try {
+      this.app.ownerWindow?.localStorage?.setItem(
+        ENGINEERING_SYMBOL_REPEAT_HINT_SEEN_STORAGE_KEY,
+        "1",
+      );
+    } catch {
+      // Ignore storage quota / privacy restrictions
+    }
+  }
+
+  public showSymbolRepeatHintIfUnseen = (): void => {
+    this.ensureSymbolRepeatHintSeenLoaded();
+    if (this.symbolRepeatHintSeen) {
+      return;
+    }
+    this.markSymbolRepeatHintSeen();
+    this.app.setToast({
+      message: t("engineering.symbolRepeatHintToast", {
+        shortcut: getShortcutKey("Alt"),
+      }),
+      closable: true,
+    });
+  };
+
+  public recordSymbolPlacement = (
+    itemKey: string,
+    options: { usedAltPlace: boolean; toolLocked: boolean },
+  ): void => {
+    if (options.usedAltPlace) {
+      this.markSymbolRepeatHintSeen();
+      this.lastSingleSymbolPlacement = null;
+      return;
+    }
+    if (options.toolLocked) {
+      this.lastSingleSymbolPlacement = null;
+      return;
+    }
+    const now = Date.now();
+    const prev = this.lastSingleSymbolPlacement;
+    this.lastSingleSymbolPlacement = { itemKey, timestamp: now };
+    if (
+      prev &&
+      prev.itemKey === itemKey &&
+      now - prev.timestamp <= ENGINEERING_SYMBOL_REPEAT_HINT_WINDOW_MS
+    ) {
+      this.showSymbolRepeatHintIfUnseen();
+    }
   };
 
   public getWireArrowPrefs = (): ArrowPrefsSnapshot => this.wireArrowPrefs;
@@ -426,6 +508,13 @@ export class EngineeringPreferencesStore {
     }
     if (isSymbolTool(nextToolType) && !isSymbolTool(prevToolType)) {
       this.showSymbolRotateHintIfUnseen();
+    }
+    if (
+      nextToolType !== "selection" &&
+      nextToolType !== "hand" &&
+      !isSymbolTool(nextToolType)
+    ) {
+      this.lastSingleSymbolPlacement = null;
     }
   };
 }

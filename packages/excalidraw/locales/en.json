@@ -903,6 +903,7 @@
     "paletteViewGrid": "Compact grid view (icons only)",
     "selectSymbolHint": "Select a symbol",
     "symbolRotateHintToast": "Tip: Press Shift+R to rotate a symbol before placing it.",
+    "symbolRepeatHintToast": "Tip: Hold {{shortcut}} while placing to keep the symbol on your cursor for multiple placements.",
     "latexDialogTitle": "LaTeX math equation",
     "latexFontSize": "Size",
     "latexColor": "Color",

@@ -78,6 +78,11 @@ import {
   LocalData,
   localStorageQuotaExceededAtom,
 } from "./data/LocalData";
+import {
+  parseMermaidHash,
+  resolveMermaidFromHash,
+  saveMermaidDefinitionForDialog,
+} from "./data/mermaidUrl";
 import { isBrowserStorageStateNewer } from "./data/tabSync";
 import { useHandleAppTheme } from "./useHandleAppTheme";
 import { getPreferredLanguage } from "./app-language/language-detector";
@@ -169,7 +174,8 @@ const MermaidChunkCacher = () => {
 const initializeScene = async (): Promise<{
   scene: ExcalidrawInitialDataState | null;
 }> => {
-  const externalUrlMatch = window.location.hash.match(/^#url=(.*)$/);
+  const currentHash = window.location.hash;
+  const externalUrlMatch = currentHash.match(/^#url=(.*)$/);
 
   const localDataState = importFromLocalStorage();
 
@@ -199,6 +205,42 @@ const initializeScene = async (): Promise<{
         scene: {
           appState: {
             errorMessage: t("alerts.invalidSceneUrl"),
+          },
+        },
+      };
+    }
+  } else if (parseMermaidHash(currentHash)) {
+    window.history.replaceState(
+      {},
+      APP_NAME,
+      window.location.origin +
+        window.location.pathname +
+        window.location.search,
+    );
+
+    const mermaidResult = await resolveMermaidFromHash(currentHash);
+    if (mermaidResult?.ok) {
+      saveMermaidDefinitionForDialog(mermaidResult.definition);
+      return {
+        scene: {
+          ...scene,
+          appState: {
+            ...scene.appState,
+            openDialog: {
+              name: "ttd",
+              tab: "mermaid",
+            },
+          },
+        },
+      };
+    }
+    if (mermaidResult && !mermaidResult.ok) {
+      return {
+        scene: {
+          ...scene,
+          appState: {
+            ...scene.appState,
+            errorMessage: mermaidResult.error,
           },
         },
       };
@@ -330,7 +372,11 @@ const ExcalidrawWrapper = () => {
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
       const libraryUrlTokens = parseLibraryTokensFromUrl();
-      if (!libraryUrlTokens && window.location.hash.startsWith("#url=")) {
+      if (libraryUrlTokens) {
+        return;
+      }
+      const nextHash = window.location.hash;
+      if (nextHash.startsWith("#url=")) {
         excalidrawAPI.updateScene({ appState: { isLoading: true } });
 
         initializeScene().then((data) => {
@@ -345,6 +391,43 @@ const ExcalidrawWrapper = () => {
             });
           }
         });
+      } else if (parseMermaidHash(nextHash)) {
+        window.history.replaceState(
+          {},
+          APP_NAME,
+          window.location.origin +
+            window.location.pathname +
+            window.location.search,
+        );
+        const mermaidResult = await resolveMermaidFromHash(nextHash);
+        if (mermaidResult?.ok) {
+          const nextDialog = {
+            name: "ttd",
+            tab: "mermaid",
+          } as const;
+          if (excalidrawAPI.getAppState().openDialog?.name === "ttd") {
+            excalidrawAPI.updateScene({
+              appState: { openDialog: null },
+            });
+            window.setTimeout(() => {
+              if (!cancelled) {
+                // Write after unmount cleanup so MermaidToExcalidraw's
+                // debounced flush on unmount doesn't overwrite the new diagram.
+                saveMermaidDefinitionForDialog(mermaidResult.definition);
+                excalidrawAPI.updateScene({
+                  appState: { openDialog: nextDialog },
+                });
+              }
+            }, 0);
+          } else {
+            saveMermaidDefinitionForDialog(mermaidResult.definition);
+            excalidrawAPI.updateScene({
+              appState: { openDialog: nextDialog },
+            });
+          }
+        } else if (mermaidResult && !mermaidResult.ok) {
+          setErrorMessage(mermaidResult.error);
+        }
       }
     };
 

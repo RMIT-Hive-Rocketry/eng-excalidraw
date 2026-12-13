@@ -26,6 +26,13 @@
 
 {{AEROSPACE_MARKERS}}
 
+## Opening Mermaid Diagrams via URL
+
+Pre-fill and open the Mermaid-to-Excalidraw preview dialog without overwriting your existing canvas using a URL hash parameter:
+
+- **Inline Mermaid**: `{{SITE_URL}}/#mermaid=<URL-encoded or base64 Mermaid>` (supports plain `encodeURIComponent(...)`, `base64:<...>`, or raw URL-safe base64 up to 50 KB)
+- **Remote `.mmd` file**: `{{SITE_URL}}/#mermaidUrl=<URL-encoded https://... .mmd URL>` (requires CORS access from the browser)
+
 ## Links
 
 - [Launch App]({{SITE_URL}})

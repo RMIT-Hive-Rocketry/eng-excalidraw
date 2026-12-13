@@ -91,21 +91,47 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     expect(screen.queryByTestId("engineering-status-layer-btn")).toBeNull();
     expect(screen.queryByText("REDLINE")).toBeNull();
 
-    // Switch grid to Cartesian, Isometric, Polar, then back to Blank (none)
-    fireEvent.click(screen.getByTestId("engineering-grid-cartesian"));
+    // Grid control renders as a segmented radiogroup; switch Blank -> Cartesian -> Isometric -> Polar -> Blank
+    const gridGroup = screen.getByRole("radiogroup", { name: "Grid" });
+    const gridNoneBtn = screen.getByTestId("engineering-grid-none");
+    const gridCartesianBtn = screen.getByTestId("engineering-grid-cartesian");
+    const gridIsometricBtn = screen.getByTestId("engineering-grid-isometric");
+    const gridPolarBtn = screen.getByTestId("engineering-grid-polar");
+
+    expect(gridGroup).toBeTruthy();
+    for (const btn of [
+      gridNoneBtn,
+      gridCartesianBtn,
+      gridIsometricBtn,
+      gridPolarBtn,
+    ]) {
+      expect(btn.getAttribute("role")).toBe("radio");
+    }
+    expect(gridNoneBtn.getAttribute("aria-checked")).toBe("true");
+    expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("false");
+
+    fireEvent.click(gridCartesianBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("cartesian");
+    expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("true");
+    expect(gridNoneBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(screen.getByTestId("engineering-grid-isometric"));
+    fireEvent.click(gridIsometricBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("isometric");
+    expect(gridIsometricBtn.getAttribute("aria-checked")).toBe("true");
+    expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(screen.getByTestId("engineering-grid-polar"));
+    fireEvent.click(gridPolarBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("polar");
+    expect(gridPolarBtn.getAttribute("aria-checked")).toBe("true");
+    expect(gridIsometricBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(screen.getByTestId("engineering-grid-none"));
+    fireEvent.click(gridNoneBtn);
     expect(h.state.gridModeEnabled).toBe(false);
+    expect(gridNoneBtn.getAttribute("aria-checked")).toBe("true");
+    expect(gridPolarBtn.getAttribute("aria-checked")).toBe("false");
   });
 
   it("inserts pure-SVG LaTeX math, intercepts double-click instead of cropping, and rotates fileId on edit", async () => {

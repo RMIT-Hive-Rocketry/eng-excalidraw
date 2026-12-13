@@ -87,33 +87,44 @@ export const EngineeringSidebar = () => {
             </button>
           </div>
         </div>
-        <div className="engineering-sidebar__btn-row">
-          {gridModes.map((mode) => {
-            const isActive =
-              mode.value === "none"
-                ? !appState.gridModeEnabled
-                : appState.gridModeEnabled &&
-                  appState.engineeringGridMode === mode.value;
-            return (
-              <button
-                key={mode.value}
-                type="button"
-                className={clsx("engineering-sidebar__pill-btn", {
-                  "is-active": isActive,
-                })}
-                onClick={() =>
-                  actionManager.executeAction(
-                    actionSetEngineeringGridMode,
-                    "ui",
-                    mode.value,
-                  )
-                }
-                data-testid={`engineering-grid-${mode.value}`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
+        <div className="engineering-sidebar__control-group">
+          <span className="engineering-sidebar__control-label">
+            {t("engineering.gridLabel")}
+          </span>
+          <div
+            className="engineering-segmented-control engineering-segmented-control--full engineering-segmented-control--compact"
+            role="radiogroup"
+            aria-label={t("engineering.gridLabel")}
+          >
+            {gridModes.map((mode) => {
+              const isActive =
+                mode.value === "none"
+                  ? !appState.gridModeEnabled
+                  : appState.gridModeEnabled &&
+                    appState.engineeringGridMode === mode.value;
+              return (
+                <button
+                  key={mode.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  className={clsx("engineering-segmented-control__btn", {
+                    "is-active": isActive,
+                  })}
+                  onClick={() =>
+                    actionManager.executeAction(
+                      actionSetEngineeringGridMode,
+                      "ui",
+                      mode.value,
+                    )
+                  }
+                  data-testid={`engineering-grid-${mode.value}`}
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

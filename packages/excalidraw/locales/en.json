@@ -850,6 +850,7 @@
     "cleanCadBadge": "Clean CAD",
     "sketchyBadge": "Sketchy",
     "toggleCadPreset": "Toggle Clean CAD / Sketchy style preset",
+    "gridLabel": "Grid",
     "gridBlank": "Blank",
     "gridCartesian": "Cartesian",
     "gridIsometric": "Isometric",

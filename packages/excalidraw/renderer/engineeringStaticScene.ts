@@ -214,7 +214,7 @@ export const renderEngineeringGrid = (
  */
 export const renderWireJunctionDots = (
   context: CanvasRenderingContext2D,
-  elements: readonly NonDeletedExcalidrawElement[],
+  elements: Iterable<NonDeletedExcalidrawElement>,
   scrollX: number,
   scrollY: number,
 ): void => {

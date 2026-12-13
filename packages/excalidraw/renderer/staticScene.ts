@@ -610,7 +610,7 @@ const _renderStaticScene = ({
 
   renderWireJunctionDots(
     context,
-    visibleElements,
+    elementsMap.values(),
     appState.scrollX,
     appState.scrollY,
   );

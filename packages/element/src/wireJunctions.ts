@@ -100,15 +100,32 @@ interface JunctionCandidate {
 const computeDotRadius = (strokeWidth: number): number =>
   Math.max(3.5, strokeWidth * 1.5 + 1.5);
 
+interface CachedWireEntry {
+  element: ExcalidrawLinearElement;
+  version: number;
+  versionNonce: number;
+}
+
+const EMPTY_WIRE_JUNCTION_DOTS: readonly WireJunctionDot[] = [];
+
+let lastWireJunctionCache: {
+  wires: readonly CachedWireEntry[];
+  dots: readonly WireJunctionDot[];
+} | null = null;
+
 /**
  * Computes rendered-only junction dot positions where wire/pipe objects form
  * electrical/P&ID connections (T-junctions or 3+ branch nodes).
  * Mid-segment crossings (`+`) and 2-wire elbows/splices are intentionally omitted.
  */
 export const computeWireJunctionDots = (
-  elements: readonly ExcalidrawElement[],
-): WireJunctionDot[] => {
-  const wires: ExtractedWire[] = [];
+  elements: Iterable<ExcalidrawElement>,
+): readonly WireJunctionDot[] => {
+  const prev = lastWireJunctionCache;
+  const prevWires = prev?.wires;
+  let matchesPrev = prevWires !== undefined;
+  let wireCount = 0;
+  let wireElements: ExcalidrawLinearElement[] | null = prevWires ? null : [];
 
   for (const el of elements) {
     if (
@@ -119,6 +136,44 @@ export const computeWireJunctionDots = (
     ) {
       continue;
     }
+
+    if (matchesPrev) {
+      const cached = prevWires![wireCount];
+      if (
+        !cached ||
+        cached.element !== el ||
+        cached.version !== el.version ||
+        cached.versionNonce !== el.versionNonce
+      ) {
+        matchesPrev = false;
+        wireElements = prevWires!
+          .slice(0, wireCount)
+          .map((entry) => entry.element);
+        wireElements.push(el);
+      }
+    } else {
+      wireElements!.push(el);
+    }
+
+    wireCount += 1;
+  }
+
+  if (wireCount < 2) {
+    lastWireJunctionCache = null;
+    return EMPTY_WIRE_JUNCTION_DOTS;
+  }
+
+  if (matchesPrev && prev && wireCount === prevWires!.length) {
+    return prev.dots;
+  }
+
+  const activeWires =
+    wireElements ??
+    prevWires!.slice(0, wireCount).map((entry) => entry.element);
+
+  const wires: ExtractedWire[] = [];
+
+  for (const el of activeWires) {
     const vertices = getWireVerticesGlobal(el);
     if (vertices.length < 2) {
       continue;
@@ -145,9 +200,9 @@ export const computeWireJunctionDots = (
         maxY = vy;
       }
       if (i > 0) {
-        const prev = vertices[i - 1];
-        if (Math.hypot(vx - prev[0], vy - prev[1]) > 1e-3) {
-          segments.push([prev, vertices[i]]);
+        const prevPt = vertices[i - 1];
+        if (Math.hypot(vx - prevPt[0], vy - prevPt[1]) > 1e-3) {
+          segments.push([prevPt, vertices[i]]);
         }
       }
     }
@@ -174,8 +229,22 @@ export const computeWireJunctionDots = (
     });
   }
 
+  const cacheAndReturn = (
+    dots: readonly WireJunctionDot[],
+  ): readonly WireJunctionDot[] => {
+    lastWireJunctionCache = {
+      wires: activeWires.map((element) => ({
+        element,
+        version: element.version,
+        versionNonce: element.versionNonce,
+      })),
+      dots,
+    };
+    return dots;
+  };
+
   if (wires.length < 2) {
-    return [];
+    return cacheAndReturn(EMPTY_WIRE_JUNCTION_DOTS);
   }
 
   const candidates: JunctionCandidate[] = [];
@@ -302,7 +371,7 @@ export const computeWireJunctionDots = (
   }
 
   if (candidates.length === 0) {
-    return [];
+    return cacheAndReturn(EMPTY_WIRE_JUNCTION_DOTS);
   }
 
   // Deduplicate candidates within MERGE_TOLERANCE_PX
@@ -320,11 +389,13 @@ export const computeWireJunctionDots = (
     }
   }
 
-  return merged.map((item) => ({
-    x: item.x,
-    y: item.y,
-    radius: computeDotRadius(item.strokeWidth),
-    strokeColor: item.strokeColor,
-    opacity: item.opacity,
-  }));
+  return cacheAndReturn(
+    merged.map((item) => ({
+      x: item.x,
+      y: item.y,
+      radius: computeDotRadius(item.strokeWidth),
+      strokeColor: item.strokeColor,
+      opacity: item.opacity,
+    })),
+  );
 };

@@ -186,4 +186,73 @@ describe("wire/pipe junction dots", () => {
     expect(rotatedDots[0].x).toBeCloseTo(200, 4);
     expect(rotatedDots[0].y).toBeCloseTo(200, 4);
   });
+
+  it("caches junction dots across equivalent wire signatures and invalidates on wire edits", () => {
+    const bus = makeWire(100, 200, [
+      [0, 0],
+      [200, 0],
+    ]);
+    const branch = makeWire(200, 200, [
+      [0, 0],
+      [0, 80],
+    ]);
+    const nonWire = newArrowElement({
+      type: "arrow",
+      x: 0,
+      y: 0,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(40, 0)],
+    });
+
+    const first = computeWireJunctionDots([bus, branch]);
+    expect(first).toHaveLength(1);
+
+    // Same wire references inside a new array, Iterable (Map.values()), or with non-wire elements added/removed
+    expect(computeWireJunctionDots([bus, nonWire, branch])).toBe(first);
+    expect(
+      computeWireJunctionDots(
+        new Map([
+          [bus.id, bus],
+          [branch.id, branch],
+        ]).values(),
+      ),
+    ).toBe(first);
+
+    // In-place mutation with bumped version/versionNonce invalidates the cache
+    const mutableBranch = branch as typeof branch & {
+      x: number;
+      version: number;
+      versionNonce: number;
+    };
+    mutableBranch.x = 240;
+    mutableBranch.version += 1;
+    mutableBranch.versionNonce += 1;
+
+    const afterMutate = computeWireJunctionDots([bus, branch]);
+    expect(afterMutate).not.toBe(first);
+    expect(afterMutate).toHaveLength(1);
+    expect(afterMutate[0].x).toBeCloseTo(240, 4);
+
+    // Replacing a wire with a shallow clone without bumping version invalidates the cache
+    const clonedBranch = { ...branch, x: 260 };
+    const afterClone = computeWireJunctionDots([bus, clonedBranch]);
+    expect(afterClone).not.toBe(afterMutate);
+    expect(afterClone).toHaveLength(1);
+    expect(afterClone[0].x).toBeCloseTo(260, 4);
+
+    // Removing a trailing wire from a 3-wire list (prefix match with shorter length) invalidates the cache
+    const thirdBranch = makeWire(150, 200, [
+      [0, 0],
+      [0, 60],
+    ]);
+    const withThree = computeWireJunctionDots([bus, clonedBranch, thirdBranch]);
+    expect(withThree).toHaveLength(2);
+    expect(computeWireJunctionDots([bus, clonedBranch, thirdBranch])).toBe(
+      withThree,
+    );
+
+    const afterTrailingRemoved = computeWireJunctionDots([bus, clonedBranch]);
+    expect(afterTrailingRemoved).not.toBe(withThree);
+    expect(afterTrailingRemoved).toHaveLength(1);
+    expect(afterTrailingRemoved[0].x).toBeCloseTo(260, 4);
+  });
 });

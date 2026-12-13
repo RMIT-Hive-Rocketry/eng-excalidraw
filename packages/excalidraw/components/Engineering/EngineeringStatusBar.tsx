@@ -6,15 +6,8 @@ import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
 import { formatCursorCoords } from "@excalidraw/engineering";
 
-import type {
-  DrawingScaleConfig,
-  EngineeringGridMode,
-} from "@excalidraw/engineering";
+import type { DrawingScaleConfig } from "@excalidraw/engineering";
 
-import {
-  actionSetEngineeringGridMode,
-  actionToggleCleanCadPreset,
-} from "../../actions";
 import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import {
@@ -23,6 +16,11 @@ import {
   useExcalidrawSetAppState,
 } from "../App.context";
 import { magnetIcon } from "../icons";
+
+import {
+  EngineeringGridModeControl,
+  EngineeringSloppinessControl,
+} from "./EngineeringControls";
 
 import "./Engineering.scss";
 
@@ -100,13 +98,6 @@ export const EngineeringStatusBar = () => {
     gridSnapOverride ??
     Boolean(app.props.gridModeEnabled ?? appState.gridModeEnabled);
 
-  const gridModes: { value: EngineeringGridMode | "none"; label: string }[] = [
-    { value: "none", label: t("engineering.gridBlank") },
-    { value: "cartesian", label: t("engineering.gridCartesian") },
-    { value: "isometric", label: t("engineering.gridIsometric") },
-    { value: "polar", label: t("engineering.gridPolar") },
-  ];
-
   const scaleLabel =
     appState.engineeringScale.pixelsPerUnit === 1 &&
     appState.engineeringScale.unit === "px"
@@ -148,41 +139,13 @@ export const EngineeringStatusBar = () => {
         <span className="engineering-status-bar__label">
           {t("engineering.gridLabel")}:
         </span>
-        <div
-          className="engineering-segmented-control engineering-segmented-control--compact"
-          role="radiogroup"
-          aria-label={t("engineering.gridLabel")}
-        >
-          {gridModes.map((mode) => {
-            const isActive =
-              mode.value === "none"
-                ? !appState.gridModeEnabled
-                : appState.gridModeEnabled &&
-                  appState.engineeringGridMode === mode.value;
-            return (
-              <button
-                key={mode.value}
-                type="button"
-                role="radio"
-                aria-checked={isActive}
-                className={clsx("engineering-segmented-control__btn", {
-                  "is-active": isActive,
-                })}
-                title={mode.label}
-                onClick={() =>
-                  actionManager.executeAction(
-                    actionSetEngineeringGridMode,
-                    "ui",
-                    mode.value,
-                  )
-                }
-                data-testid={`engineering-status-grid-${mode.value}`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
-        </div>
+        <EngineeringGridModeControl
+          gridModeEnabled={appState.gridModeEnabled}
+          engineeringGridMode={appState.engineeringGridMode}
+          actionManager={actionManager}
+          testIdPrefix="engineering-status-grid"
+          showButtonTitles
+        />
         <button
           type="button"
           className={clsx("engineering-status-bar__icon-btn", {
@@ -211,50 +174,13 @@ export const EngineeringStatusBar = () => {
         <span className="engineering-status-bar__label">
           {t("engineering.defaultSloppinessLabel")}:
         </span>
-        <div
-          className="engineering-segmented-control"
-          role="radiogroup"
-          aria-label={t("engineering.defaultSloppinessLabel")}
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!appState.engineeringCadPresetActive}
-            className={clsx("engineering-segmented-control__btn", {
-              "is-active": !appState.engineeringCadPresetActive,
-            })}
-            title={t("engineering.toggleCadPreset")}
-            onClick={() =>
-              actionManager.executeAction(
-                actionToggleCleanCadPreset,
-                "ui",
-                false,
-              )
-            }
-            data-testid="engineering-status-sketchy-btn"
-          >
-            {t("engineering.sketchyBadge")}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={appState.engineeringCadPresetActive}
-            className={clsx("engineering-segmented-control__btn", {
-              "is-active": appState.engineeringCadPresetActive,
-            })}
-            title={t("engineering.toggleCadPreset")}
-            onClick={() =>
-              actionManager.executeAction(
-                actionToggleCleanCadPreset,
-                "ui",
-                true,
-              )
-            }
-            data-testid="engineering-status-cad-btn"
-          >
-            {t("engineering.cleanCadBadge")}
-          </button>
-        </div>
+        <EngineeringSloppinessControl
+          cadPresetActive={appState.engineeringCadPresetActive}
+          actionManager={actionManager}
+          sketchyTestId="engineering-status-sketchy-btn"
+          cadTestId="engineering-status-cad-btn"
+          buttonTitle={t("engineering.toggleCadPreset")}
+        />
       </div>
       <span className="engineering-status-bar__divider" />
       <CursorCoordsReadout scale={appState.engineeringScale} />

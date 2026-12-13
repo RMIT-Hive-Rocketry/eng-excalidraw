@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 import { ELECTRICAL_SYMBOLS, PID_SYMBOLS } from "@excalidraw/engineering";
 
@@ -16,10 +16,130 @@ import {
 
 import "./Engineering.scss";
 
-import type { JSX } from "react";
+import type { JSX, RefObject } from "react";
 
 import type { AppClassProperties, UIAppState } from "../../types";
 import type { EngineeringSymbolPalette } from "../App.engineering";
+
+export type PinnedPalettesPlacement = "top" | "side";
+
+export const PINNED_PALETTE_WIDTH_PX = 160;
+export const PINNED_PALETTE_GAP_PX = 8;
+export const PINNED_PALETTE_TOOLBAR_GAP_PX = 8;
+export const PINNED_PALETTE_EDGE_CLEARANCE_PX = 12;
+
+export interface LayoutRectLike {
+  left: number;
+  right: number;
+  width: number;
+}
+
+export const shouldDockPinnedPalettesToSide = ({
+  columnsRect,
+  toolbarRect,
+  topRightItemRects,
+  paletteCount,
+  isRTL = false,
+}: {
+  columnsRect: LayoutRectLike;
+  toolbarRect: LayoutRectLike;
+  topRightItemRects: readonly LayoutRectLike[];
+  paletteCount: number;
+  isRTL?: boolean;
+}): boolean => {
+  if (paletteCount <= 0 || columnsRect.width <= 0 || toolbarRect.width <= 0) {
+    return false;
+  }
+
+  const neededWidth =
+    paletteCount * PINNED_PALETTE_WIDTH_PX +
+    Math.max(0, paletteCount - 1) * PINNED_PALETTE_GAP_PX +
+    PINNED_PALETTE_TOOLBAR_GAP_PX +
+    PINNED_PALETTE_EDGE_CLEARANCE_PX;
+
+  const visibleItems = topRightItemRects.filter((rect) => rect.width > 0);
+  const availableSpace = isRTL
+    ? toolbarRect.left -
+      (visibleItems.length > 0
+        ? Math.max(columnsRect.left, ...visibleItems.map((rect) => rect.right))
+        : columnsRect.left)
+    : (visibleItems.length > 0
+        ? Math.min(columnsRect.right, ...visibleItems.map((rect) => rect.left))
+        : columnsRect.right) - toolbarRect.right;
+
+  return availableSpace < neededWidth;
+};
+
+export const usePinnedPalettesPlacement = (
+  columnsRef: RefObject<HTMLElement | null>,
+  paletteCount: number,
+  enabled: boolean,
+  layoutKey: unknown,
+): PinnedPalettesPlacement => {
+  const [placement, setPlacement] = useState<PinnedPalettesPlacement>("top");
+
+  useLayoutEffect(() => {
+    const columns = columnsRef.current;
+    if (!enabled || paletteCount <= 0 || !columns) {
+      setPlacement((prev) => (prev === "top" ? prev : "top"));
+      return;
+    }
+
+    const toolbar = columns.querySelector<HTMLElement>(
+      ".exc-region-top-center .App-toolbar-container",
+    );
+    if (!toolbar) {
+      setPlacement((prev) => (prev === "top" ? prev : "top"));
+      return;
+    }
+
+    const topRightContent = columns.querySelector<HTMLElement>(
+      ".exc-region-top-right-content",
+    );
+    const doc = columns.ownerDocument;
+    const win = doc.defaultView;
+
+    const measure = () => {
+      const topRightItemRects = topRightContent
+        ? Array.from(topRightContent.children).map((child) =>
+            child.getBoundingClientRect(),
+          )
+        : [];
+      const next: PinnedPalettesPlacement = shouldDockPinnedPalettesToSide({
+        columnsRect: columns.getBoundingClientRect(),
+        toolbarRect: toolbar.getBoundingClientRect(),
+        topRightItemRects,
+        paletteCount,
+        isRTL: doc.documentElement.dir === "rtl",
+      })
+        ? "side"
+        : "top";
+
+      setPlacement((prev) => (prev === next ? prev : next));
+    };
+
+    measure();
+
+    const ResizeObserver = win?.ResizeObserver;
+    const observer = ResizeObserver ? new ResizeObserver(measure) : null;
+    if (observer) {
+      observer.observe(columns);
+      observer.observe(toolbar);
+      if (topRightContent) {
+        observer.observe(topRightContent);
+      }
+    }
+
+    win?.addEventListener("resize", measure);
+
+    return () => {
+      observer?.disconnect();
+      win?.removeEventListener("resize", measure);
+    };
+  }, [columnsRef, paletteCount, enabled, layoutKey]);
+
+  return placement;
+};
 
 const PinnedPaletteCard = <TId extends string>({
   palette,
@@ -114,9 +234,11 @@ const PinnedPaletteCard = <TId extends string>({
 export const PinnedSymbolPalettes = ({
   app,
   activeTool,
+  placement = "top",
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
+  placement?: PinnedPalettesPlacement;
 }) => {
   const pinnedPalettes = useSyncExternalStore(
     app.engineering.subscribe,
@@ -137,8 +259,12 @@ export const PinnedSymbolPalettes = ({
 
   return (
     <div
-      className="engineering-pinned-palettes"
+      className={clsx(
+        "engineering-pinned-palettes",
+        `engineering-pinned-palettes--${placement}`,
+      )}
       data-testid="engineering-pinned-palettes"
+      data-placement={placement}
     >
       {pinnedPalettes.map((palette) =>
         palette === "electrical" ? (

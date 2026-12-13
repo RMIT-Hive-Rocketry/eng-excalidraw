@@ -65,7 +65,10 @@ import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
 import { LatexDialog } from "./Engineering/LatexDialog";
-import { PinnedSymbolPalettes } from "./Engineering/PinnedSymbolPalettes";
+import {
+  PinnedSymbolPalettes,
+  usePinnedPalettesPlacement,
+} from "./Engineering/PinnedSymbolPalettes";
 import { ScaleCalibrationModal } from "./Engineering/ScaleCalibrationModal";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
@@ -387,6 +390,11 @@ const LayerUI = ({
       !appState.viewModeEnabled &&
       appState.openDialog?.name !== "elementLinkSelector";
 
+    const shouldRenderPinnedPalettes =
+      shouldRenderToolbar &&
+      !appState.zenModeEnabled &&
+      pinnedPalettes.length > 0;
+
     const shouldRenderCanvasActions =
       defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
 
@@ -516,12 +524,14 @@ const LayerUI = ({
                           )}
                         </Stack.Row>
                       </Stack.Col>
-                      {!appState.zenModeEnabled && (
-                        <PinnedSymbolPalettes
-                          app={app}
-                          activeTool={appState.activeTool}
-                        />
-                      )}
+                      {shouldRenderPinnedPalettes &&
+                        pinnedPalettesPlacement === "top" && (
+                          <PinnedSymbolPalettes
+                            app={app}
+                            activeTool={appState.activeTool}
+                            placement="top"
+                          />
+                        )}
                     </div>
                   )}
                 </Section>
@@ -606,8 +616,8 @@ const LayerUI = ({
               <RegionCluster
                 area="center-right"
                 budget="column"
-                editorItems={
-                  shouldShowStats
+                editorItems={[
+                  ...(shouldShowStats
                     ? [
                         editorItem(
                           "stats",
@@ -627,8 +637,26 @@ const LayerUI = ({
                           },
                         ),
                       ]
-                    : []
-                }
+                    : []),
+                  ...(shouldRenderPinnedPalettes &&
+                  pinnedPalettesPlacement === "side"
+                    ? [
+                        editorItem(
+                          "pinned-symbol-palettes",
+                          10,
+                          <PinnedSymbolPalettes
+                            app={app}
+                            activeTool={appState.activeTool}
+                            placement="side"
+                          />,
+                          {
+                            minHeight: 120,
+                            className: "exc-region-item--self-scrolling",
+                          },
+                        ),
+                      ]
+                    : []),
+                ]}
               />
             </div>
           </div>
@@ -798,6 +826,23 @@ const LayerUI = ({
     appState.openSidebar &&
     isSidebarDocked &&
     editorInterface.canFitSidebar
+  );
+
+  const pinnedPalettes = React.useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPinnedSymbolPalettes,
+  );
+  const pinnedPalettesPlacement = usePinnedPalettesPlacement(
+    regionColumnsRef,
+    pinnedPalettes.length,
+    editorInterface.formFactor !== "phone" &&
+      defaultUIEnabled &&
+      !appState.viewModeEnabled &&
+      !appState.zenModeEnabled &&
+      appState.openDialog?.name !== "elementLinkSelector",
+    `${stylesPanelMode}-${toolbarFoldedCount}-${isSidebarDockedAndFits}-${Boolean(
+      appState.openSidebar,
+    )}`,
   );
 
   const layerUIJSX = (

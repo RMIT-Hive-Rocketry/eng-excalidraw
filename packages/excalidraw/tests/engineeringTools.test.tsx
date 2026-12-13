@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_SIDEBAR,
@@ -11,6 +11,7 @@ import { getBoundTextElement, getCommonBounds } from "@excalidraw/element";
 
 import { ENGINEERING_PINNED_PALETTES_STORAGE_KEY } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
+import { shouldDockPinnedPalettesToSide } from "../components/Engineering/PinnedSymbolPalettes";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -482,6 +483,11 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       "pinned-palette-electrical",
     );
     expect(topCenter?.contains(electricalPalette)).toBe(true);
+    const pinnedContainer = screen.getByTestId("engineering-pinned-palettes");
+    expect(pinnedContainer.getAttribute("data-placement")).toBe("top");
+    expect(
+      pinnedContainer.classList.contains("engineering-pinned-palettes--top"),
+    ).toBe(true);
     expect(
       window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
     ).toBe(JSON.stringify(["electrical"]));
@@ -539,5 +545,227 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(
       window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
     ).toBe(JSON.stringify([]));
+  });
+
+  describe("shouldDockPinnedPalettesToSide", () => {
+    const makeRect = (left: number, right: number) => ({
+      left,
+      right,
+      width: Math.max(0, right - left),
+    });
+
+    it("keeps 1 or 2 palettes along the top on wide viewports", () => {
+      const cols = makeRect(0, 1440);
+      const toolbar = makeRect(390, 1050);
+      const topRight = [makeRect(1400, 1436)];
+
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: cols,
+          toolbarRect: toolbar,
+          topRightItemRects: topRight,
+          paletteCount: 1,
+        }),
+      ).toBe(false);
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: cols,
+          toolbarRect: toolbar,
+          topRightItemRects: topRight,
+          paletteCount: 2,
+        }),
+      ).toBe(false);
+    });
+
+    it("docks the second palette when space fits 1 but not 2, and docks all on narrow viewports", () => {
+      const mediumCols = makeRect(0, 1280);
+      const mediumToolbar = makeRect(310, 970);
+      const mediumTopRight = [makeRect(1240, 1276)];
+
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: mediumCols,
+          toolbarRect: mediumToolbar,
+          topRightItemRects: mediumTopRight,
+          paletteCount: 1,
+        }),
+      ).toBe(false);
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: mediumCols,
+          toolbarRect: mediumToolbar,
+          topRightItemRects: mediumTopRight,
+          paletteCount: 2,
+        }),
+      ).toBe(true);
+
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: makeRect(0, 1020),
+          toolbarRect: makeRect(180, 840),
+          topRightItemRects: [makeRect(980, 1016)],
+          paletteCount: 1,
+        }),
+      ).toBe(true);
+    });
+
+    it("uses columnsRect edge when top-right has no visible items, handles jsdom zero rects, and respects RTL", () => {
+      // No top-right items (e.g., docked sidebar hides trigger)
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: makeRect(0, 1200),
+          toolbarRect: makeRect(270, 930),
+          topRightItemRects: [],
+          paletteCount: 1,
+        }),
+      ).toBe(false);
+
+      // Unmeasurable jsdom zero rects default safely to top
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: makeRect(0, 0),
+          toolbarRect: makeRect(0, 0),
+          topRightItemRects: [],
+          paletteCount: 2,
+        }),
+      ).toBe(false);
+
+      // RTL checks left-hand clearance from top-right cluster
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: makeRect(0, 1440),
+          toolbarRect: makeRect(390, 1050),
+          topRightItemRects: [makeRect(4, 40)],
+          paletteCount: 2,
+          isRTL: true,
+        }),
+      ).toBe(false);
+      expect(
+        shouldDockPinnedPalettesToSide({
+          columnsRect: makeRect(0, 1020),
+          toolbarRect: makeRect(180, 840),
+          topRightItemRects: [makeRect(4, 40)],
+          paletteCount: 1,
+          isRTL: true,
+        }),
+      ).toBe(true);
+    });
+  });
+
+  it("flows pinned palettes horizontally at the top and docks vertically on the right side when window narrows", async () => {
+    let viewportWidth = 1440;
+    const origGetBoundingClientRect =
+      HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (
+          this.classList.contains("excalidraw-container") ||
+          this.classList.contains("exc-region-columns")
+        ) {
+          return {
+            x: 0,
+            y: 0,
+            left: 0,
+            top: 0,
+            right: viewportWidth,
+            bottom: 800,
+            width: viewportWidth,
+            height: 800,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        if (this.classList.contains("App-toolbar-container")) {
+          const toolbarWidth = 660;
+          const left = (viewportWidth - toolbarWidth) / 2;
+          return {
+            x: left,
+            y: 16,
+            left,
+            top: 16,
+            right: left + toolbarWidth,
+            bottom: 60,
+            width: toolbarWidth,
+            height: 44,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        if (
+          this.parentElement?.classList.contains("exc-region-top-right-content")
+        ) {
+          const left = viewportWidth - 40;
+          return {
+            x: left,
+            y: 16,
+            left,
+            top: 16,
+            right: viewportWidth - 4,
+            bottom: 52,
+            width: 36,
+            height: 36,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return origGetBoundingClientRect.call(this);
+      });
+
+    try {
+      window.localStorage.setItem(
+        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+        JSON.stringify(["electrical", "pid"]),
+      );
+
+      await render(<Excalidraw />);
+
+      const topCenter = document.querySelector(".exc-region-top-center");
+      const centerRight = document.querySelector(".exc-region-center-right");
+      expect(topCenter).toBeTruthy();
+      expect(centerRight).toBeTruthy();
+
+      const topContainer = await screen.findByTestId(
+        "engineering-pinned-palettes",
+      );
+      expect(topContainer.getAttribute("data-placement")).toBe("top");
+      expect(topCenter?.contains(topContainer)).toBe(true);
+      expect(centerRight?.contains(topContainer)).toBe(false);
+
+      // Shrink window so palettes cannot fit beside the top toolbar
+      viewportWidth = 1000;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      await waitFor(() => {
+        const sideContainer = screen.getByTestId("engineering-pinned-palettes");
+        expect(sideContainer.getAttribute("data-placement")).toBe("side");
+        expect(
+          sideContainer.classList.contains("engineering-pinned-palettes--side"),
+        ).toBe(true);
+        expect(centerRight?.contains(sideContainer)).toBe(true);
+        expect(topCenter?.contains(sideContainer)).toBe(false);
+      });
+
+      // Clicking a symbol from the side-docked palette still works
+      fireEvent.click(screen.getByTestId("pinned-pid-ball_valve"));
+      expect(h.state.activeTool.type).toBe("pid_symbol");
+      mouse.clickAt(480, 240);
+      expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThanOrEqual(
+        4,
+      );
+
+      // Widen window back so palettes move back along the top
+      viewportWidth = 1440;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      await waitFor(() => {
+        const backAtTop = screen.getByTestId("engineering-pinned-palettes");
+        expect(backAtTop.getAttribute("data-placement")).toBe("top");
+        expect(topCenter?.contains(backAtTop)).toBe(true);
+      });
+    } finally {
+      rectSpy.mockRestore();
+    }
   });
 });

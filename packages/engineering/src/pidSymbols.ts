@@ -1156,5 +1156,54 @@ export const getNextPidDesignator = (
   return `${prefix}-${maxNum + 1}`;
 };
 
+export type PidSymbolCategoryId = "valves" | "safety" | "equipment" | "sensors";
+
+export interface PidSymbolCategory {
+  id: PidSymbolCategoryId;
+  label: string;
+}
+
+export const PID_SYMBOL_CATEGORIES: readonly PidSymbolCategory[] = [
+  { id: "valves", label: "Valves & Flow Control" },
+  { id: "safety", label: "Safety & Relief" },
+  { id: "equipment", label: "Equipment & Vessels" },
+  { id: "sensors", label: "Sensors & Instrumentation" },
+];
+
+export const PID_SYMBOL_CATEGORY_MAP: Record<PidSymbolId, PidSymbolCategoryId> =
+  {
+    manual_valve: "valves",
+    needle_valve: "valves",
+    ball_valve: "valves",
+    solenoid_valve: "valves",
+    check_valve: "valves",
+    pressure_regulator: "valves",
+    relief_valve: "safety",
+    burst_disc: "safety",
+    filter: "equipment",
+    pump: "equipment",
+    tank: "equipment",
+    heat_exchanger: "equipment",
+    pressure_sensor: "sensors",
+    temp_sensor: "sensors",
+    flow_meter: "sensors",
+    thermocouple: "sensors",
+    load_cell: "sensors",
+    capacitive_fill_sensor: "sensors",
+    imu: "sensors",
+  };
+
+export interface PidSymbolGroup extends PidSymbolCategory {
+  symbols: readonly PidSymbolDefinition[];
+}
+
+export const getPidSymbolGroups = (): readonly PidSymbolGroup[] =>
+  PID_SYMBOL_CATEGORIES.map((category) => ({
+    ...category,
+    symbols: PID_SYMBOLS.filter(
+      (sym) => PID_SYMBOL_CATEGORY_MAP[sym.id] === category.id,
+    ),
+  })).filter((group) => group.symbols.length > 0);
+
 export const getPidSymbolById = (id: string): PidSymbolDefinition | undefined =>
   PID_SYMBOLS.find((symbol) => symbol.id === id);

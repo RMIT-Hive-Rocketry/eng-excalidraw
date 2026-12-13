@@ -1,7 +1,11 @@
 import clsx from "clsx";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
-import { getElectricalSymbols, PID_SYMBOLS } from "@excalidraw/engineering";
+import {
+  getElectricalSymbols,
+  getPidSymbolGroups,
+  PID_SYMBOLS,
+} from "@excalidraw/engineering";
 
 import { trackEvent } from "../../analytics";
 import { t } from "../../i18n";
@@ -42,6 +46,8 @@ export const PINNED_PALETTE_LIST_WIDTH_PX = 224;
 export const PINNED_PALETTE_GAP_PX = 8;
 export const PINNED_PALETTE_TOOLBAR_GAP_PX = 8;
 export const PINNED_PALETTE_EDGE_CLEARANCE_PX = 12;
+
+const PID_SYMBOL_GROUPS = getPidSymbolGroups();
 
 export interface LayoutRectLike {
   left: number;
@@ -285,6 +291,7 @@ const PinnedPaletteCard = <TId extends string>({
   headerExtra,
   viewMode,
   symbols,
+  listCategories,
   icons,
   activeTool,
   selectedSymbolId,
@@ -299,6 +306,11 @@ const PinnedPaletteCard = <TId extends string>({
   headerExtra?: JSX.Element;
   viewMode: PinnedPaletteViewMode;
   symbols: readonly { id: TId; label: string }[];
+  listCategories?: readonly {
+    id: string;
+    label: string;
+    symbols: readonly { id: TId; label: string }[];
+  }[];
   icons: Record<TId, JSX.Element>;
   activeTool: UIAppState["activeTool"];
   selectedSymbolId: TId | null;
@@ -312,6 +324,41 @@ const PinnedPaletteCard = <TId extends string>({
       ? symbols.find((s) => s.id === selectedSymbolId)?.label ?? null
       : null;
   const isListMode = viewMode === "list";
+
+  const renderSymbolButton = (sym: { id: TId; label: string }) => {
+    const isSelected = toolIsActive && selectedSymbolId === sym.id;
+    return (
+      <button
+        key={sym.id}
+        type="button"
+        className={clsx("engineering-pinned-palette__item", {
+          "engineering-pinned-palette__item--list": isListMode,
+          "is-selected": isSelected,
+        })}
+        title={sym.label}
+        aria-label={sym.label}
+        aria-pressed={isSelected}
+        data-testid={`pinned-${palette}-${sym.id}`}
+        disabled={disabled}
+        onMouseEnter={() => setHoveredLabel(sym.label)}
+        onMouseLeave={() => setHoveredLabel(null)}
+        onClick={() => onSelectSymbol(sym.id)}
+      >
+        {isListMode ? (
+          <>
+            <span className="engineering-pinned-palette__item-icon">
+              {icons[sym.id]}
+            </span>
+            <span className="engineering-pinned-palette__item-label">
+              {sym.label}
+            </span>
+          </>
+        ) : (
+          icons[sym.id]
+        )}
+      </button>
+    );
+  };
 
   return (
     <Island
@@ -342,40 +389,20 @@ const PinnedPaletteCard = <TId extends string>({
               : "engineering-pinned-palette__grid"
           }
         >
-          {symbols.map((sym) => {
-            const isSelected = toolIsActive && selectedSymbolId === sym.id;
-            return (
-              <button
-                key={sym.id}
-                type="button"
-                className={clsx("engineering-pinned-palette__item", {
-                  "engineering-pinned-palette__item--list": isListMode,
-                  "is-selected": isSelected,
-                })}
-                title={sym.label}
-                aria-label={sym.label}
-                aria-pressed={isSelected}
-                data-testid={`pinned-${palette}-${sym.id}`}
-                disabled={disabled}
-                onMouseEnter={() => setHoveredLabel(sym.label)}
-                onMouseLeave={() => setHoveredLabel(null)}
-                onClick={() => onSelectSymbol(sym.id)}
-              >
-                {isListMode ? (
-                  <>
-                    <span className="engineering-pinned-palette__item-icon">
-                      {icons[sym.id]}
-                    </span>
-                    <span className="engineering-pinned-palette__item-label">
-                      {sym.label}
-                    </span>
-                  </>
-                ) : (
-                  icons[sym.id]
-                )}
-              </button>
-            );
-          })}
+          {isListMode && listCategories && listCategories.length > 0
+            ? listCategories.map((category) => (
+                <div
+                  key={category.id}
+                  className="engineering-pinned-palette__category"
+                  data-testid={`pinned-${palette}-category-${category.id}`}
+                >
+                  <div className="engineering-pinned-palette__category-header">
+                    {category.label}
+                  </div>
+                  {category.symbols.map(renderSymbolButton)}
+                </div>
+              ))
+            : symbols.map(renderSymbolButton)}
         </div>
         {!isListMode && (
           <div
@@ -488,6 +515,7 @@ export const PinnedSymbolPalettes = ({
             headerActions={renderHeaderActions("pid")}
             viewMode={canExpand ? viewModes.pid : "grid"}
             symbols={PID_SYMBOLS}
+            listCategories={PID_SYMBOL_GROUPS}
             icons={PID_SYMBOL_ICONS}
             activeTool={activeTool}
             selectedSymbolId={selectedPidSymbol}

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   getPidSymbolById,
+  getPidSymbolGroups,
+  PID_SYMBOL_CATEGORIES,
+  PID_SYMBOL_CATEGORY_MAP,
   PID_SYMBOL_DESIGNATORS,
   PID_SYMBOLS,
 } from "../src/pidSymbols";
@@ -15,6 +18,11 @@ describe("P&ID symbols library", () => {
       ids.add(sym.id);
       expect(getPidSymbolById(sym.id)).toEqual(sym);
       expect(PID_SYMBOL_DESIGNATORS[sym.id].trim().length).toBeGreaterThan(0);
+      expect(
+        PID_SYMBOL_CATEGORIES.some(
+          (c) => c.id === PID_SYMBOL_CATEGORY_MAP[sym.id],
+        ),
+      ).toBe(true);
       expect(sym.label.trim().length).toBeGreaterThan(0);
       expect(sym.width).toBeGreaterThan(0);
       expect(sym.height).toBeGreaterThan(0);
@@ -44,5 +52,15 @@ describe("P&ID symbols library", () => {
         }
       }
     }
+  });
+
+  it("groups all 19 P&ID symbols cleanly across categories with no duplicates", () => {
+    const groups = getPidSymbolGroups();
+    expect(groups).toHaveLength(PID_SYMBOL_CATEGORIES.length);
+    const groupedIds = groups.flatMap((group) =>
+      group.symbols.map((sym) => sym.id),
+    );
+    expect(groupedIds).toHaveLength(PID_SYMBOLS.length);
+    expect(new Set(groupedIds).size).toBe(PID_SYMBOLS.length);
   });
 });

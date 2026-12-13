@@ -696,6 +696,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     );
     expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
     expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
+    expect(screen.queryByTestId("pinned-pid-category-valves")).toBeNull();
 
     const pinnedPidViewBtn = screen.getByTestId("pinned-palette-pid-view-btn");
     expect(
@@ -718,6 +719,25 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(solenoidListItem.textContent).toContain("Solenoid Valve");
     expect(screen.getByTestId("pinned-pid-needle_valve").textContent).toContain(
       "Needle Valve",
+    );
+
+    const valvesCat = screen.getByTestId("pinned-pid-category-valves");
+    const safetyCat = screen.getByTestId("pinned-pid-category-safety");
+    const equipmentCat = screen.getByTestId("pinned-pid-category-equipment");
+    const sensorsCat = screen.getByTestId("pinned-pid-category-sensors");
+    expect(valvesCat.textContent).toContain("Valves & Flow Control");
+    expect(safetyCat.textContent).toContain("Safety & Relief");
+    expect(equipmentCat.textContent).toContain("Equipment & Vessels");
+    expect(sensorsCat.textContent).toContain("Sensors & Instrumentation");
+    expect(valvesCat.contains(solenoidListItem)).toBe(true);
+    expect(
+      safetyCat.contains(screen.getByTestId("pinned-pid-relief_valve")),
+    ).toBe(true);
+    expect(
+      equipmentCat.contains(screen.getByTestId("pinned-pid-heat_exchanger")),
+    ).toBe(true);
+    expect(sensorsCat.contains(screen.getByTestId("pinned-pid-imu"))).toBe(
+      true,
     );
 
     // Selecting and placing a symbol works cleanly from list view
@@ -748,5 +768,6 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("list");
     fireEvent.click(restoredPidViewBtn);
     expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
+    expect(screen.queryByTestId("pinned-pid-category-valves")).toBeNull();
   });
 });

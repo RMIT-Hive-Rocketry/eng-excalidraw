@@ -184,6 +184,7 @@
       background: var(--default-border-color);
     }
 
+    &__group,
     &__sloppiness {
       display: inline-flex;
       align-items: center;
@@ -195,6 +196,10 @@
       font-size: 0.72rem;
       font-weight: 500;
       white-space: nowrap;
+
+      @media (max-width: 1024px) {
+        display: none;
+      }
     }
   }
 

@@ -4,7 +4,12 @@ import { useSyncExternalStore } from "react";
 
 import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
-import { actionToggleCleanCadPreset } from "../../actions";
+import type { EngineeringGridMode } from "@excalidraw/engineering";
+
+import {
+  actionSetEngineeringGridMode,
+  actionToggleCleanCadPreset,
+} from "../../actions";
 import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import {
@@ -28,6 +33,13 @@ export const EngineeringStatusBar = () => {
     app.engineering.subscribe,
     app.engineering.getScaleFlashToken,
   );
+
+  const gridModes: { value: EngineeringGridMode | "none"; label: string }[] = [
+    { value: "none", label: t("engineering.gridBlank") },
+    { value: "cartesian", label: t("engineering.gridCartesian") },
+    { value: "isometric", label: t("engineering.gridIsometric") },
+    { value: "polar", label: t("engineering.gridPolar") },
+  ];
 
   const scaleLabel =
     appState.engineeringScale.pixelsPerUnit === 1 &&
@@ -62,6 +74,50 @@ export const EngineeringStatusBar = () => {
       >
         {scaleLabel}
       </button>
+      <span className="engineering-status-bar__divider" />
+      <div
+        className="engineering-status-bar__group"
+        data-testid="engineering-status-grid-control"
+      >
+        <span className="engineering-status-bar__label">
+          {t("engineering.gridLabel")}:
+        </span>
+        <div
+          className="engineering-segmented-control engineering-segmented-control--compact"
+          role="radiogroup"
+          aria-label={t("engineering.gridLabel")}
+        >
+          {gridModes.map((mode) => {
+            const isActive =
+              mode.value === "none"
+                ? !appState.gridModeEnabled
+                : appState.gridModeEnabled &&
+                  appState.engineeringGridMode === mode.value;
+            return (
+              <button
+                key={mode.value}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                className={clsx("engineering-segmented-control__btn", {
+                  "is-active": isActive,
+                })}
+                title={mode.label}
+                onClick={() =>
+                  actionManager.executeAction(
+                    actionSetEngineeringGridMode,
+                    "ui",
+                    mode.value,
+                  )
+                }
+                data-testid={`engineering-status-grid-${mode.value}`}
+              >
+                {mode.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <span className="engineering-status-bar__divider" />
       <div
         className="engineering-status-bar__sloppiness"

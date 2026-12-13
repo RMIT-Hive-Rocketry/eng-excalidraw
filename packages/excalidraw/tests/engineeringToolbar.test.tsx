@@ -91,47 +91,85 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     expect(screen.queryByTestId("engineering-status-layer-btn")).toBeNull();
     expect(screen.queryByText("REDLINE")).toBeNull();
 
-    // Grid control renders as a segmented radiogroup; switch Blank -> Cartesian -> Isometric -> Polar -> Blank
-    const gridGroup = screen.getByRole("radiogroup", { name: "Grid" });
+    // Both Engineering sidebar and bottom status bar render segmented Grid radiogroups and stay synced
+    const gridGroups = screen.getAllByRole("radiogroup", { name: "Grid" });
+    expect(gridGroups).toHaveLength(2);
+
+    const statusBar = screen.getByTestId("engineering-status-bar");
+    const statusScaleBtn = screen.getByTestId("engineering-status-scale-btn");
+    const statusGridControl = screen.getByTestId(
+      "engineering-status-grid-control",
+    );
+    expect(
+      statusGridControl.closest('[data-testid="engineering-status-bar"]'),
+    ).toBe(statusBar);
+    expect(statusScaleBtn.nextElementSibling?.nextElementSibling).toBe(
+      statusGridControl,
+    );
+
     const gridNoneBtn = screen.getByTestId("engineering-grid-none");
     const gridCartesianBtn = screen.getByTestId("engineering-grid-cartesian");
     const gridIsometricBtn = screen.getByTestId("engineering-grid-isometric");
     const gridPolarBtn = screen.getByTestId("engineering-grid-polar");
 
-    expect(gridGroup).toBeTruthy();
+    const statusGridNoneBtn = screen.getByTestId(
+      "engineering-status-grid-none",
+    );
+    const statusGridCartesianBtn = screen.getByTestId(
+      "engineering-status-grid-cartesian",
+    );
+    const statusGridIsometricBtn = screen.getByTestId(
+      "engineering-status-grid-isometric",
+    );
+    const statusGridPolarBtn = screen.getByTestId(
+      "engineering-status-grid-polar",
+    );
+
     for (const btn of [
       gridNoneBtn,
       gridCartesianBtn,
       gridIsometricBtn,
       gridPolarBtn,
+      statusGridNoneBtn,
+      statusGridCartesianBtn,
+      statusGridIsometricBtn,
+      statusGridPolarBtn,
     ]) {
       expect(btn.getAttribute("role")).toBe("radio");
     }
     expect(gridNoneBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusGridNoneBtn.getAttribute("aria-checked")).toBe("true");
     expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("false");
+    expect(statusGridCartesianBtn.getAttribute("aria-checked")).toBe("false");
 
+    // Click via sidebar -> status bar updates
     fireEvent.click(gridCartesianBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("cartesian");
     expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("true");
-    expect(gridNoneBtn.getAttribute("aria-checked")).toBe("false");
+    expect(statusGridCartesianBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusGridNoneBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(gridIsometricBtn);
+    // Click via bottom status bar -> sidebar updates
+    fireEvent.click(statusGridIsometricBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("isometric");
+    expect(statusGridIsometricBtn.getAttribute("aria-checked")).toBe("true");
     expect(gridIsometricBtn.getAttribute("aria-checked")).toBe("true");
     expect(gridCartesianBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(gridPolarBtn);
+    fireEvent.click(statusGridPolarBtn);
     expect(h.state.gridModeEnabled).toBe(true);
     expect(h.state.engineeringGridMode).toBe("polar");
+    expect(statusGridPolarBtn.getAttribute("aria-checked")).toBe("true");
     expect(gridPolarBtn.getAttribute("aria-checked")).toBe("true");
-    expect(gridIsometricBtn.getAttribute("aria-checked")).toBe("false");
+    expect(statusGridIsometricBtn.getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(gridNoneBtn);
+    fireEvent.click(statusGridNoneBtn);
     expect(h.state.gridModeEnabled).toBe(false);
+    expect(statusGridNoneBtn.getAttribute("aria-checked")).toBe("true");
     expect(gridNoneBtn.getAttribute("aria-checked")).toBe("true");
-    expect(gridPolarBtn.getAttribute("aria-checked")).toBe("false");
+    expect(statusGridPolarBtn.getAttribute("aria-checked")).toBe("false");
   });
 
   it("inserts pure-SVG LaTeX math, intercepts double-click instead of cropping, and rotates fileId on edit", async () => {

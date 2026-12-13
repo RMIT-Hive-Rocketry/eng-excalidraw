@@ -646,11 +646,11 @@
       "center_heading_line3": "Save your work to a file regularly to avoid losing it.",
       "center_heading_plus": "Did you want to go to the Excalidraw+ instead?",
       "menuHint": "Export, preferences, languages, ...",
-      "sidebarHint": "edit settings"
+      "sidebarHint": "Edit settings"
     },
     "defaults": {
       "menuHint": "Export, preferences, and more...",
-      "sidebarHint": "edit settings",
+      "sidebarHint": "Edit settings",
       "center_heading": "Diagrams. Made. Simple.",
       "toolbarHint": "Pick a tool & Start drawing!",
       "helpHint": "Shortcuts & help"

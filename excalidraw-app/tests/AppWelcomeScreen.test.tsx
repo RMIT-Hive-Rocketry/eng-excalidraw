@@ -57,7 +57,7 @@ describe("AppWelcomeScreen", () => {
       ".welcome-screen-decor-hint--sidebar",
     );
     expect(sidebarHint).not.toBeNull();
-    expect(sidebarHint?.textContent).toContain("edit settings");
+    expect(sidebarHint?.textContent).toContain("Edit settings");
     expect(sidebarHint?.querySelector("svg")).not.toBeNull();
 
     const sidebarButton = topRightRegion?.querySelector(

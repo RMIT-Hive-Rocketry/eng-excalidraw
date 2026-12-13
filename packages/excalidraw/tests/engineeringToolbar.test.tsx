@@ -504,12 +504,12 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
       {
         tool: "cg_marker",
         substring: "center of gravity (CG) marker",
-        expectKbd: false,
+        expectKbd: true,
       },
       {
         tool: "cp_marker",
         substring: "center of pressure (CP) marker",
-        expectKbd: false,
+        expectKbd: true,
       },
       {
         tool: "wire",

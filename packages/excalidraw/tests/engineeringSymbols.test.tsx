@@ -2044,4 +2044,95 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       [260, 500],
     ]);
   });
+
+  it("keeps electrical, P&ID, and aerospace symbol tools armed while holding Alt and reverts to selection on a non-Alt placement", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Electrical symbol: Alt+click places without selecting and keeps ghost active
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.state.activeTool.locked).toBe(false);
+
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.clickAt(160, 200);
+    });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.state.activeTool.locked).toBe(false);
+    expect(h.state.selectedElementIds).toEqual({});
+    expect(h.state.selectedGroupIds).toEqual({});
+    const countAfterFirst = h.app.scene.getNonDeletedElements().length;
+    expect(countAfterFirst).toBe(3);
+
+    const ghostAfterAltClick = h.app.engineering.getLiveOverlay();
+    expect(ghostAfterAltClick?.kind).toBe("schematic_preview");
+
+    // Alt+drag also keeps the tool active and unselected
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.downAt(340, 200);
+      mouse.moveTo(500, 200);
+      mouse.up();
+    });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.state.activeTool.locked).toBe(false);
+    expect(h.state.selectedElementIds).toEqual({});
+    expect(h.state.selectedGroupIds).toEqual({});
+    const countAfterDrag = h.app.scene.getNonDeletedElements().length;
+    expect(countAfterDrag).toBeGreaterThan(countAfterFirst);
+
+    // Final click without Alt places, selects the new symbol, and reverts to selection
+    mouse.clickAt(160, 360);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(Object.keys(h.state.selectedElementIds).length).toBeGreaterThan(0);
+    expect(Object.keys(h.state.selectedGroupIds).length).toBe(1);
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
+
+    // 2. P&ID symbol: Alt+click repeats cleanly, non-Alt click reverts
+    const beforePidCount = h.app.scene.getNonDeletedElements().length;
+    act(() => {
+      h.app.engineering.selectPidSymbol("manual_valve");
+    });
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.clickAt(260, 440);
+    });
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.state.activeTool.locked).toBe(false);
+    expect(h.state.selectedElementIds).toEqual({});
+    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThan(
+      beforePidCount,
+    );
+
+    const afterFirstPidCount = h.app.scene.getNonDeletedElements().length;
+    mouse.clickAt(440, 440);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThan(
+      afterFirstPidCount,
+    );
+    expect(Object.keys(h.state.selectedElementIds).length).toBeGreaterThan(0);
+
+    // 3. Aerospace marker (cg_marker): Alt+click repeats cleanly, non-Alt click reverts
+    const beforeCgCount = h.app.scene.getNonDeletedElements().length;
+    act(() => {
+      h.app.setActiveTool({ type: "cg_marker" });
+    });
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.clickAt(620, 260);
+    });
+    expect(h.state.activeTool.type).toBe("cg_marker");
+    expect(h.state.activeTool.locked).toBe(false);
+    expect(h.state.selectedElementIds).toEqual({});
+    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThan(
+      beforeCgCount,
+    );
+
+    const afterFirstCgCount = h.app.scene.getNonDeletedElements().length;
+    mouse.clickAt(720, 260);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThan(
+      afterFirstCgCount,
+    );
+    expect(Object.keys(h.state.selectedElementIds).length).toBeGreaterThan(0);
+  });
 });

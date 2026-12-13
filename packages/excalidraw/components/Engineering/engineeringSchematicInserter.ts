@@ -68,6 +68,7 @@ export class EngineeringSchematicInserter {
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
@@ -80,6 +81,7 @@ export class EngineeringSchematicInserter {
         undefined,
         autoConnectPorts,
         anchorMode,
+        selectInserted,
       );
     }
   };
@@ -90,6 +92,7 @@ export class EngineeringSchematicInserter {
     end: [number, number],
     autoConnectPorts = true,
     gridSize?: number | null,
+    selectInserted = true,
   ): void => {
     const symbol = getElectricalSymbolById(
       symbolId,
@@ -102,6 +105,7 @@ export class EngineeringSchematicInserter {
         symbol.id,
         undefined,
         autoConnectPorts,
+        selectInserted,
       );
     }
   };
@@ -111,6 +115,7 @@ export class EngineeringSchematicInserter {
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
@@ -123,6 +128,7 @@ export class EngineeringSchematicInserter {
         labelDesignator,
         autoConnectPorts,
         anchorMode,
+        selectInserted,
       );
     }
   };
@@ -133,6 +139,7 @@ export class EngineeringSchematicInserter {
     end: [number, number],
     autoConnectPorts = true,
     gridSize?: number | null,
+    selectInserted = true,
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
@@ -145,6 +152,7 @@ export class EngineeringSchematicInserter {
         symbol.id,
         labelDesignator,
         autoConnectPorts,
+        selectInserted,
       );
     }
   };
@@ -153,10 +161,18 @@ export class EngineeringSchematicInserter {
     markerId: AerospaceMarkerId,
     point?: [number, number],
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void => {
     const marker = getAerospaceMarkerById(markerId);
     if (marker) {
-      this.insertSchematicSymbol(marker, point, undefined, false, anchorMode);
+      this.insertSchematicSymbol(
+        marker,
+        point,
+        undefined,
+        false,
+        anchorMode,
+        selectInserted,
+      );
     }
   };
 
@@ -365,6 +381,7 @@ export class EngineeringSchematicInserter {
     pidLabelDesignator?: string,
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void => {
     let layout: ResolvedSchematicLayout;
     const rotation = this.deps.getSymbolPlacementRotation();
@@ -401,6 +418,7 @@ export class EngineeringSchematicInserter {
       symbol.id,
       pidLabelDesignator,
       autoConnectPorts,
+      selectInserted,
     );
   };
 
@@ -410,6 +428,7 @@ export class EngineeringSchematicInserter {
     symbolId?: string,
     pidLabelDesignator?: string,
     autoConnectPorts = true,
+    selectInserted = true,
   ): void => {
     const effectiveLayout = pidLabelDesignator
       ? applyPidLabelToLayout(layout, pidLabelDesignator)
@@ -452,8 +471,8 @@ export class EngineeringSchematicInserter {
       this.app.setActiveTool({ type: "selection" });
     }
     this.app.setState({
-      selectedElementIds,
-      selectedGroupIds: { [groupId]: true },
+      selectedElementIds: selectInserted ? selectedElementIds : {},
+      selectedGroupIds: selectInserted ? { [groupId]: true } : {},
     });
     this.app.store.scheduleCapture();
     this.deps.notify();

@@ -236,6 +236,7 @@ export class AppEngineering {
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
   private symbolPlacementRotationSteps: 0 | 1 | 2 | 3 = 0;
+  private keepToolActiveOnPointerUp = false;
   private lastBalloonFingerprint = "";
   private lastBalloonElementsRef:
     | readonly NonDeletedExcalidrawElement[]
@@ -512,6 +513,12 @@ export class AppEngineering {
   public hasPendingGesture = (): boolean =>
     Boolean(this.dragState || this.angularState || this.leaderState);
 
+  public consumeKeepToolActiveAfterPointerUp = (): boolean => {
+    const keep = this.keepToolActiveOnPointerUp;
+    this.keepToolActiveOnPointerUp = false;
+    return keep;
+  };
+
   private isSymbolPlacementTool = (tool: ToolType | "custom"): boolean =>
     tool === "electrical_symbol" ||
     tool === "pid_symbol" ||
@@ -572,6 +579,7 @@ export class AppEngineering {
     this.angularHoverPoint = null;
     this.symbolHoverPoint = null;
     this.symbolHoverSnappedPort = null;
+    this.keepToolActiveOnPointerUp = false;
     if (wasActive) {
       this.notify();
     }
@@ -1022,6 +1030,7 @@ export class AppEngineering {
   };
 
   public handlePointerUp = (childEvent: PointerEvent): boolean => {
+    this.keepToolActiveOnPointerUp = false;
     if (this.angularState) {
       // Multi-click angular tool stays open until 3rd point is clicked
       return true;
@@ -1217,6 +1226,8 @@ export class AppEngineering {
     if (drag.tool === "electrical_symbol") {
       const symbolId = this.pendingElectricalSymbolId;
       if (symbolId) {
+        const usedAltPlace = Boolean(childEvent.altKey || drag.altKey);
+        const keepToolActive = this.app.isToolLocked() || usedAltPlace;
         const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
         const gridSize = childEvent[KEYS.CTRL_OR_CMD]
           ? null
@@ -1231,6 +1242,7 @@ export class AppEngineering {
             drag.start,
             autoConnectPorts,
             "anchor",
+            !keepToolActive,
           );
         } else {
           this.insertDraggedElectricalSymbol(
@@ -1239,7 +1251,13 @@ export class AppEngineering {
             drag.current,
             autoConnectPorts,
             gridSize,
+            !keepToolActive,
           );
+        }
+        if (keepToolActive) {
+          this.keepToolActiveOnPointerUp = true;
+          this.symbolHoverPoint = drag.current;
+          this.symbolHoverSnappedPort = null;
         }
       }
       this.notify();
@@ -1249,6 +1267,8 @@ export class AppEngineering {
     if (drag.tool === "pid_symbol") {
       const symbolId = this.pendingPidSymbolId;
       if (symbolId) {
+        const usedAltPlace = Boolean(childEvent.altKey || drag.altKey);
+        const keepToolActive = this.app.isToolLocked() || usedAltPlace;
         const autoConnectPorts = !childEvent[KEYS.CTRL_OR_CMD];
         const gridSize = childEvent[KEYS.CTRL_OR_CMD]
           ? null
@@ -1263,6 +1283,7 @@ export class AppEngineering {
             drag.start,
             autoConnectPorts,
             "anchor",
+            !keepToolActive,
           );
         } else {
           this.insertDraggedPidSymbol(
@@ -1271,7 +1292,13 @@ export class AppEngineering {
             drag.current,
             autoConnectPorts,
             gridSize,
+            !keepToolActive,
           );
+        }
+        if (keepToolActive) {
+          this.keepToolActiveOnPointerUp = true;
+          this.symbolHoverPoint = drag.current;
+          this.symbolHoverSnappedPort = null;
         }
       }
       this.notify();
@@ -1279,7 +1306,19 @@ export class AppEngineering {
     }
 
     if (drag.tool === "cg_marker" || drag.tool === "cp_marker") {
-      this.insertAerospaceMarker(drag.tool, drag.current, "anchor");
+      const usedAltPlace = Boolean(childEvent.altKey || drag.altKey);
+      const keepToolActive = this.app.isToolLocked() || usedAltPlace;
+      this.insertAerospaceMarker(
+        drag.tool,
+        drag.current,
+        "anchor",
+        !keepToolActive,
+      );
+      if (keepToolActive) {
+        this.keepToolActiveOnPointerUp = true;
+        this.symbolHoverPoint = drag.current;
+        this.symbolHoverSnappedPort = null;
+      }
       this.notify();
       return true;
     }
@@ -1778,12 +1817,14 @@ export class AppEngineering {
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void =>
     this.schematicInserter.insertElectricalSymbol(
       symbolId,
       point,
       autoConnectPorts,
       anchorMode,
+      selectInserted,
     );
 
   public insertDraggedElectricalSymbol = (
@@ -1792,6 +1833,7 @@ export class AppEngineering {
     end: [number, number],
     autoConnectPorts = true,
     gridSize?: number | null,
+    selectInserted = true,
   ): void =>
     this.schematicInserter.insertDraggedElectricalSymbol(
       symbolId,
@@ -1799,6 +1841,7 @@ export class AppEngineering {
       end,
       autoConnectPorts,
       gridSize,
+      selectInserted,
     );
 
   public insertPidSymbol = (
@@ -1806,12 +1849,14 @@ export class AppEngineering {
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void =>
     this.schematicInserter.insertPidSymbol(
       symbolId,
       point,
       autoConnectPorts,
       anchorMode,
+      selectInserted,
     );
 
   public insertDraggedPidSymbol = (
@@ -1820,6 +1865,7 @@ export class AppEngineering {
     end: [number, number],
     autoConnectPorts = true,
     gridSize?: number | null,
+    selectInserted = true,
   ): void =>
     this.schematicInserter.insertDraggedPidSymbol(
       symbolId,
@@ -1827,14 +1873,21 @@ export class AppEngineering {
       end,
       autoConnectPorts,
       gridSize,
+      selectInserted,
     );
 
   public insertAerospaceMarker = (
     markerId: AerospaceMarkerId,
     point?: [number, number],
     anchorMode: "center" | "anchor" = "center",
+    selectInserted = true,
   ): void =>
-    this.schematicInserter.insertAerospaceMarker(markerId, point, anchorMode);
+    this.schematicInserter.insertAerospaceMarker(
+      markerId,
+      point,
+      anchorMode,
+      selectInserted,
+    );
 
   public connectMovedSymbolPorts = (
     movedElements: readonly ExcalidrawElement[],

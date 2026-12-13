@@ -7,11 +7,13 @@ export const getEngineeringToolHint = (
   switch (toolType) {
     case "electrical_symbol":
       return t("hints.electricalSymbol", {
-        shortcut: getTaggedShortcutKey("CtrlOrCmd"),
+        shortcut_1: getTaggedShortcutKey("Alt"),
+        shortcut_2: getTaggedShortcutKey("CtrlOrCmd"),
       });
     case "pid_symbol":
       return t("hints.pidSymbol", {
-        shortcut: getTaggedShortcutKey("CtrlOrCmd"),
+        shortcut_1: getTaggedShortcutKey("Alt"),
+        shortcut_2: getTaggedShortcutKey("CtrlOrCmd"),
       });
     case "dimension_linear":
       return t("hints.dimensionLinear", {
@@ -40,9 +42,13 @@ export const getEngineeringToolHint = (
     case "calibrate_scale":
       return t("hints.calibrateScale");
     case "cg_marker":
-      return t("hints.cgMarker");
+      return t("hints.cgMarker", {
+        shortcut: getTaggedShortcutKey("Alt"),
+      });
     case "cp_marker":
-      return t("hints.cpMarker");
+      return t("hints.cpMarker", {
+        shortcut: getTaggedShortcutKey("Alt"),
+      });
     default:
       return null;
   }

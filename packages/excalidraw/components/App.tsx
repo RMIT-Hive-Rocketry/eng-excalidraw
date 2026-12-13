@@ -9760,6 +9760,8 @@ class App extends React.Component<AppProps, AppState> {
         this.bucketFill.cancel();
       }
       const handledEngineering = this.engineering.handlePointerUp(childEvent);
+      const keepEngineeringToolActive =
+        this.engineering.consumeKeepToolActiveAfterPointerUp();
       if (
         handledEngineering &&
         this.state.activeTool.type === "calibrate_scale" &&
@@ -10573,6 +10575,7 @@ class App extends React.Component<AppProps, AppState> {
         // that follows
         childEvent.type === "pointerup" &&
         !this.isToolLocked() &&
+        !keepEngineeringToolActive &&
         activeTool.type !== "freedraw" &&
         // bucket fill and balloon stay active for back-to-back placement
         // regardless of the tool lock (until user presses Escape or switches)

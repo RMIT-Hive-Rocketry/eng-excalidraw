@@ -1,3 +1,4 @@
+import { type NullableGridSize } from "@excalidraw/common";
 import { getEngineeringData } from "@excalidraw/engineering";
 import {
   pointFrom,
@@ -418,4 +419,38 @@ export const computeLinearDimensionOffsetForSnaps = (
     return -defaultMagnitude;
   }
   return defaultMagnitude;
+};
+
+const isAlignedToGrid = (value: number, gridSize: number): boolean =>
+  Math.abs(value - Math.round(value / gridSize) * gridSize) <= 0.01;
+
+/**
+ * Picks a grid-snap anchor for dragged engineering schematic symbols using their
+ * `symbol_port` center instead of the group's bounding box top-left, preferring a
+ * port already aligned to the grid so dragging keeps ports locked onto grid lines.
+ */
+export const getEngineeringDragGridAnchor = (
+  elements: readonly ExcalidrawElement[],
+  gridSize: NullableGridSize,
+): [number, number] | null => {
+  if (!gridSize) {
+    return null;
+  }
+
+  let firstPortCenter: [number, number] | null = null;
+  for (const el of elements) {
+    if (el.isDeleted || getEngineeringData(el)?.kind !== "symbol_port") {
+      continue;
+    }
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    if (isAlignedToGrid(cx, gridSize) && isAlignedToGrid(cy, gridSize)) {
+      return [cx, cy];
+    }
+    if (!firstPortCenter) {
+      firstPortCenter = [cx, cy];
+    }
+  }
+
+  return firstPortCenter;
 };

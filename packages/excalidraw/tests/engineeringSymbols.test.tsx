@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { KEYS } from "@excalidraw/common";
 import {
+  dragSelectedElements,
   getBoundTextElement,
   getCommonBounds,
   getHoveredElementForBinding,
@@ -32,6 +33,8 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
 import { GlobalTestState, render } from "./test-utils";
+
+import type { PointerDownState } from "../types";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -1688,7 +1691,152 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(ports[2].x + ports[2].width / 2).toBeCloseTo(260, 1);
     expect(ports[2].y + ports[2].height / 2).toBeCloseTo(200, 1);
   });
-}
+
+  it("keeps symbol_port centers aligned to grid lines when moving temperature sensors and valves with grid snapping on", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      gridModeEnabled: true,
+      gridSize: 20,
+      objectsSnapModeEnabled: false,
+    });
+
+    const dragWithGrid = (
+      elements: ReturnType<typeof h.app.scene.getNonDeletedElements>,
+      offset: { x: number; y: number },
+    ) => {
+      const pointerDownState = {
+        originalElements: new Map(
+          h.app.scene.getNonDeletedElements().map((el) => [el.id, { ...el }]),
+        ),
+      } as PointerDownState;
+      dragSelectedElements(
+        pointerDownState,
+        [...elements],
+        offset,
+        h.app.scene,
+        { x: 0, y: 0 },
+        h.app.getEffectiveGridSize(),
+      );
+    };
+
+    const getPortCenters = (groupId: string) =>
+      h.app.scene
+        .getNonDeletedElements()
+        .filter(
+          (el) =>
+            el.groupIds.includes(groupId) &&
+            el.customData?.engineering?.kind === "symbol_port",
+        )
+        .map((el) => [el.x + el.width / 2, el.y + el.height / 2] as const);
+
+    // 1. Place upright temperature sensor (TT) on pipe along y = 200 at (200, 200) via pointer click
+    act(() => {
+      h.app.engineering.selectPidSymbol("temp_sensor");
+    });
+    mouse.clickAt(200, 200);
+
+    const uprightGroupId = h.app.scene.getNonDeletedElements()[0].groupIds[0];
+    expect(getPortCenters(uprightGroupId)[0][0]).toBeCloseTo(200, 5);
+    expect(getPortCenters(uprightGroupId)[0][1]).toBeCloseTo(200, 5);
+
+    // Move one grid cell right via real pointer drag (bubble center is around (200, 148))
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    mouse.downAt(200, 148);
+    mouse.moveTo(220, 148);
+    mouse.up();
+    expect(getPortCenters(uprightGroupId)[0][0]).toBeCloseTo(220, 5);
+    expect(getPortCenters(uprightGroupId)[0][1]).toBeCloseTo(200, 5);
+
+    // 2. Rotated 180° temperature sensor placed at (200, 400), moved one grid cell along y = 400
+    act(() => {
+      h.app.engineering.selectPidSymbol("temp_sensor");
+    });
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.R);
+      Keyboard.keyPress(KEYS.R);
+    });
+    mouse.clickAt(200, 400);
+    const rotatedEls = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.groupIds[0] !== uprightGroupId);
+    const rotatedGroupId = rotatedEls[0].groupIds[0];
+    expect(getPortCenters(rotatedGroupId)[0][0]).toBeCloseTo(200, 5);
+    expect(getPortCenters(rotatedGroupId)[0][1]).toBeCloseTo(400, 5);
+
+    dragWithGrid(rotatedEls, { x: 20, y: 0 });
+    expect(getPortCenters(rotatedGroupId)[0][0]).toBeCloseTo(220, 5);
+    expect(getPortCenters(rotatedGroupId)[0][1]).toBeCloseTo(400, 5);
+
+    // 3. Stem-dragged temperature sensor on vertical pipe at x = 600, moved one grid cell vertically
+    act(() => {
+      h.app.engineering.selectPidSymbol("temp_sensor");
+    });
+    mouse.downAt(600, 200);
+    mouse.moveTo(665, 200);
+    mouse.up();
+    const stemEls = h.app.scene
+      .getNonDeletedElements()
+      .filter(
+        (el) =>
+          el.groupIds[0] !== uprightGroupId &&
+          el.groupIds[0] !== rotatedGroupId,
+      );
+    const stemGroupId = stemEls[0].groupIds[0];
+    expect(getPortCenters(stemGroupId)[0][0]).toBeCloseTo(600, 5);
+    expect(getPortCenters(stemGroupId)[0][1]).toBeCloseTo(200, 5);
+
+    dragWithGrid(stemEls, { x: 0, y: 20 });
+    expect(getPortCenters(stemGroupId)[0][0]).toBeCloseTo(600, 5);
+    expect(getPortCenters(stemGroupId)[0][1]).toBeCloseTo(220, 5);
+
+    // 4. 2-port inline ball valve placed at (400, 600), moved one grid cell along y = 600
+    act(() => {
+      h.app.engineering.insertPidSymbol(
+        "ball_valve",
+        [400, 600],
+        false,
+        "anchor",
+      );
+    });
+    const valveGroupId = h.app.scene.getNonDeletedElements().slice(-1)[0]
+      .groupIds[0];
+    const valveEls = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.groupIds.includes(valveGroupId));
+    const initialValvePorts = getPortCenters(valveGroupId);
+    expect(initialValvePorts[0][0]).toBeCloseTo(400, 5);
+    expect(initialValvePorts[0][1]).toBeCloseTo(600, 5);
+
+    dragWithGrid(valveEls, { x: 20, y: 0 });
+    const movedValvePorts = getPortCenters(valveGroupId);
+    expect(movedValvePorts[0][0]).toBeCloseTo(420, 5);
+    expect(movedValvePorts[0][1]).toBeCloseTo(600, 5);
+    expect(movedValvePorts[1][0]).toBeCloseTo(initialValvePorts[1][0] + 20, 5);
+    expect(movedValvePorts[1][1]).toBeCloseTo(600, 5);
+
+    // 5. Regular non-symbol rectangle still snaps its top-left [x, y] to gridSize
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 103,
+      y: 107,
+      width: 40,
+      height: 40,
+    });
+    h.app.scene.replaceAllElements([
+      ...h.app.scene.getNonDeletedElements(),
+      rect,
+    ]);
+    const latestRect = h.app.scene.getNonDeletedElementsMap().get(rect.id)!;
+    dragWithGrid([latestRect], { x: 20, y: 0 });
+    const movedRect = h.app.scene.getNonDeletedElementsMap().get(rect.id)!;
+    expect(movedRect.x).toBe(120);
+    expect(movedRect.y).toBe(100);
+  });
+
   it("renders N-MOSFET and P-MOSFET in electrical symbols dropdown and places 3 grid-aligned ports cleanly", async () => {
     await render(<Excalidraw />);
     API.setAppState({
@@ -1743,7 +1891,6 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(pPorts[2][1]).toBeCloseTo(320, 1);
   });
 
-}
   it("renders Momentary button (NO) and (NC) in electrical symbols dropdown and places 2 grid-aligned ports cleanly", async () => {
     await render(<Excalidraw />);
     API.setAppState({

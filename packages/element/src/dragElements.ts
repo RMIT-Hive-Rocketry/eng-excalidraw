@@ -1,5 +1,4 @@
 import {
-  type Bounds,
   TEXT_AUTOWRAP_THRESHOLD,
   getGridPoint,
   getFontString,
@@ -16,6 +15,7 @@ import {
   updateBoundElements,
 } from "./binding";
 import { getCommonBounds } from "./bounds";
+import { getEngineeringDragGridAnchor } from "./engineeringSnap";
 import { getPerfectElementSize } from "./sizeHelpers";
 import { getBoundTextElement } from "./boundText";
 import { getMinTextElementWidth } from "./textMeasurements";
@@ -102,8 +102,11 @@ export const dragSelectedElements = (
     origElements.push(origElement);
   }
 
+  const gridSnapAnchor = gridSize
+    ? getEngineeringDragGridAnchor(origElements, gridSize)
+    : null;
   const adjustedOffset = calculateOffset(
-    getCommonBounds(origElements),
+    gridSnapAnchor ?? getCommonBounds(origElements),
     offset,
     snapOffset,
     gridSize,
@@ -181,7 +184,7 @@ export const dragSelectedElements = (
 };
 
 const calculateOffset = (
-  commonBounds: Bounds,
+  commonBounds: readonly [number, number, ...number[]],
   dragOffset: { x: number; y: number },
   snapOffset: { x: number; y: number },
   gridSize: NullableGridSize,

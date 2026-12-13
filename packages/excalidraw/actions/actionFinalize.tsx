@@ -411,12 +411,19 @@ export const actionFinalize = register<FormData>({
         }
       : selectedLinearElement;
 
+    const nextActiveTool = keepActiveTool ? appState.activeTool : activeTool;
+
     return {
       elements: newElements,
       appState: {
         ...appState,
         cursorButton: "up",
-        activeTool: keepActiveTool ? appState.activeTool : activeTool,
+        activeTool: nextActiveTool,
+        ...app.engineering.getArrowPrefPatchForToolSwitch(
+          appState.activeTool.type,
+          nextActiveTool.type,
+          appState,
+        ),
         activeEmbeddable: null,
         newElement: null,
         selectionElement: null,

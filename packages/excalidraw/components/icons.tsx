@@ -2783,6 +2783,15 @@ export const EngineeringToolsIcon = createIcon(
   tablerIconProps,
 );
 
+export const WirePipeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="5" cy="17" r="2.2" />
+    <circle cx="19" cy="7" r="2.2" />
+    <path d="M7.2 17h4.8V7h4.8" />
+  </g>,
+  tablerIconProps,
+);
+
 export const LeaderIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M4 17l6 -9h10" />

@@ -28,7 +28,8 @@ export type EngineeringElementKind =
   | "dimension_radial"
   | "latex"
   | "symbol_port"
-  | "symbol_body";
+  | "symbol_body"
+  | "wire";
 
 export type EngineeringElementData =
   | {
@@ -78,6 +79,9 @@ export type EngineeringElementData =
       defaultTextSuffix?: string;
       defaultTextColor?: string;
       defaultTextFontSize?: number;
+    }
+  | {
+      kind: "wire";
     };
 
 export interface SchematicBoundTextDefaults {

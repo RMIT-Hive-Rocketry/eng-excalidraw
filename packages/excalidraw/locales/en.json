@@ -375,7 +375,8 @@
     "electrical_symbol": "Electrical symbol",
     "pid_symbol": "P&ID symbol",
     "cg_marker": "Center of Gravity (CG)",
-    "cp_marker": "Center of Pressure (CP)"
+    "cp_marker": "Center of Pressure (CP)",
+    "wire": "Wire / Pipe"
   },
   "bucketfill": {
     "noRegion": "Couldn't find an enclosed region to fill here.",
@@ -408,6 +409,7 @@
     "canvasPanning": "To move canvas, hold {{shortcut_1}} or {{shortcut_2}} while dragging, or use the hand tool",
     "linearElement": "Click to start multiple points, drag for single line",
     "arrowTool": "Click to start multiple points, drag for single line. Press {{shortcut}} again to change arrow type.",
+    "wire": "Click or drag to route a wire or pipe — snaps to ports, edges & junctions (hold Ctrl/Cmd to disable snap)",
     "arrowBindModifiers": "Hold {{shortcut_1}} to disable binding, or {{shortcut_2}} to bind at a fixed point",
     "freeDraw": "Click and drag, release when you're finished",
     "text": "Tip: you can also add text by double-clicking anywhere with the selection tool",

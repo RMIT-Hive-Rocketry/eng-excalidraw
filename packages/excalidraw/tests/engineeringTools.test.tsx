@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ARROW_TYPE,
   DEFAULT_SIDEBAR,
   ENGINEERING_SIDEBAR_TAB,
   KEYS,
@@ -13,6 +14,7 @@ import {
   getHoveredElementForBinding,
   isArrowElement,
   isTextElement,
+  updateBoundElements,
 } from "@excalidraw/element";
 import {
   ELECTRICAL_SYMBOLS,
@@ -31,6 +33,7 @@ import {
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { shouldDockPinnedPalettesToSide } from "../components/Engineering/PinnedSymbolPalettes";
+import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -1754,5 +1757,207 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(arrow).toBeTruthy();
     expect(arrow?.startBinding?.elementId).toBe(cgPort?.id);
     expect(arrow?.endBinding?.elementId).toBe(cpPort?.id);
+  });
+
+  it("provides a Wire / Pipe tool with identical left-panel options to arrow, isolated defaults, proximity snapping, associative binding, and T-junctions", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Compare left-panel shapeActionPredicates for arrow vs wire
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    const arrowPredicates = getShapeActionPredicates(
+      h.state,
+      [],
+      h.app.scene.getNonDeletedElementsMap(),
+      h.app,
+    );
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+    expect(h.state.currentItemEndArrowhead).toBe("arrow");
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    const wireItem = await screen.findByTestId("toolbar-wire");
+    fireEvent.click(wireItem);
+
+    expect(h.state.activeTool.type).toBe("wire");
+    // Wire defaults to orthogonal elbow routing with no arrowheads
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
+    expect(h.state.currentItemStartArrowhead).toBeNull();
+    expect(h.state.currentItemEndArrowhead).toBeNull();
+
+    const wirePredicates = getShapeActionPredicates(
+      h.state,
+      [],
+      h.app.scene.getNonDeletedElementsMap(),
+      h.app,
+    );
+    expect(wirePredicates).toEqual(arrowPredicates);
+
+    // Customize wire left-panel preference -> switching back to arrow preserves standard arrow prefs
+    API.setAppState({
+      currentItemArrowType: ARROW_TYPE.sharp,
+      currentItemEndArrowhead: "circle",
+    });
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+    expect(h.state.currentItemEndArrowhead).toBe("arrow");
+
+    // Re-activating wire restores user's customized wire preference; reset back to elbow/none for routing tests
+    act(() => {
+      h.app.setActiveTool({ type: "wire" });
+    });
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.sharp);
+    expect(h.state.currentItemEndArrowhead).toBe("circle");
+
+    API.setAppState({
+      currentItemArrowType: ARROW_TYPE.elbow,
+      currentItemStartArrowhead: null,
+      currentItemEndArrowhead: null,
+    });
+
+    // 2. Place two resistors via insertElectricalSymbol and verify hover snap + drag snap + move follow
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("resistor", [160, 200]);
+      h.app.engineering.insertElectricalSymbol("resistor", [420, 320]);
+    });
+    const ports = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(ports).toHaveLength(4);
+    const startPort = ports[1]; // right port of resistor 1
+    const endPort = ports[2]; // left port of resistor 2
+    const pStartCenter: [number, number] = [
+      startPort.x + startPort.width / 2,
+      startPort.y + startPort.height / 2,
+    ];
+    const pEndCenter: [number, number] = [
+      endPort.x + endPort.width / 2,
+      endPort.y + endPort.height / 2,
+    ];
+
+    // Hover near startPort -> snap_point indicator centers on startPort
+    mouse.moveTo(pStartCenter[0] + 5, pStartCenter[1] - 4);
+    expect(h.app.engineering.getLiveOverlay()).toEqual({
+      kind: "snap_point",
+      point: pStartCenter,
+      snapKind: "center",
+    });
+
+    // Drag wire from slightly off startPort to slightly off endPort
+    mouse.downAt(pStartCenter[0] + 5, pStartCenter[1] - 4);
+    mouse.moveTo(pEndCenter[0] - 4, pEndCenter[1] + 5);
+    mouse.upAt(pEndCenter[0] - 4, pEndCenter[1] + 5);
+
+    // Finalizing unlocked wire restores arrow prefs & creates wire element
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+    expect(h.state.currentItemEndArrowhead).toBe("arrow");
+
+    const wires = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(wires).toHaveLength(1);
+    const wire1 = wires[0];
+    expect(wire1.elbowed).toBe(true);
+    expect(wire1.startArrowhead).toBeNull();
+    expect(wire1.endArrowhead).toBeNull();
+    expect(wire1.startBinding).toEqual({
+      elementId: startPort.id,
+      fixedPoint: [0.5001, 0.5001],
+      mode: "inside",
+    });
+    expect(wire1.endBinding).toEqual({
+      elementId: endPort.id,
+      fixedPoint: [0.5001, 0.5001],
+      mode: "inside",
+    });
+    expect(wire1.x).toBeCloseTo(pStartCenter[0], 0);
+    expect(wire1.y).toBeCloseTo(pStartCenter[1], 0);
+    expect(wire1.x + wire1.points[wire1.points.length - 1][0]).toBeCloseTo(
+      pEndCenter[0],
+      0,
+    );
+    expect(wire1.y + wire1.points[wire1.points.length - 1][1]).toBeCloseTo(
+      pEndCenter[1],
+      0,
+    );
+
+    // Move endPort by (+60, +40) -> connected wire updates end endpoint
+    h.app.scene.mutateElement(endPort, {
+      x: endPort.x + 60,
+      y: endPort.y + 40,
+    });
+    updateBoundElements(endPort, h.app.scene);
+    const updatedWire1 = h.app.scene
+      .getNonDeletedElementsMap()
+      .get(wire1.id) as any;
+    expect(
+      updatedWire1.x + updatedWire1.points[updatedWire1.points.length - 1][0],
+    ).toBeCloseTo(pEndCenter[0] + 60, 0);
+    expect(
+      updatedWire1.y + updatedWire1.points[updatedWire1.points.length - 1][1],
+    ).toBeCloseTo(pEndCenter[1] + 40, 0);
+
+    // 3. T-junction snap: start a 2nd wire near the first segment of wire1 and end on resistor 2's right port
+    const endPortRight = ports[3];
+    const seg0Start: [number, number] = [
+      updatedWire1.x + updatedWire1.points[0][0],
+      updatedWire1.y + updatedWire1.points[0][1],
+    ];
+    const seg0End: [number, number] = [
+      updatedWire1.x + updatedWire1.points[1][0],
+      updatedWire1.y + updatedWire1.points[1][1],
+    ];
+    const segMidX = (seg0Start[0] + seg0End[0]) / 2;
+    const segMidY = (seg0Start[1] + seg0End[1]) / 2;
+    const isHorizontalSeg = Math.abs(seg0Start[1] - seg0End[1]) < 1;
+    const clickJunctionX = segMidX + (isHorizontalSeg ? 0 : 4);
+    const clickJunctionY = segMidY + (isHorizontalSeg ? 4 : 0);
+
+    act(() => {
+      h.app.setActiveTool({ type: "wire" });
+    });
+    mouse.downAt(clickJunctionX, clickJunctionY);
+    mouse.moveTo(
+      endPortRight.x + endPortRight.width / 2,
+      endPortRight.y + endPortRight.height / 2,
+    );
+    mouse.upAt(
+      endPortRight.x + endPortRight.width / 2,
+      endPortRight.y + endPortRight.height / 2,
+    );
+
+    const wiresAfterT = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(wiresAfterT).toHaveLength(2);
+    const wire2 = wiresAfterT[1];
+    expect(wire2.x).toBeCloseTo(segMidX, 0);
+    expect(wire2.y).toBeCloseTo(segMidY, 0);
+    expect(wire2.endBinding?.elementId).toBe(endPortRight.id);
+
+    // 4. Holding Ctrl disables proximity snap and binding
+    act(() => {
+      h.app.setActiveTool({ type: "wire" });
+    });
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.downAt(pStartCenter[0] + 5, pStartCenter[1] - 4);
+      mouse.moveTo(pStartCenter[0] + 120, pStartCenter[1] - 4);
+      mouse.upAt(pStartCenter[0] + 120, pStartCenter[1] - 4);
+    });
+    const wiresAfterCtrl = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+    expect(wiresAfterCtrl).toHaveLength(3);
+    const wire3 = wiresAfterCtrl[2];
+    expect(wire3.startBinding).toBeNull();
+    expect(wire3.endBinding).toBeNull();
+    expect(wire3.x).toBe(pStartCenter[0] + 5);
   });
 });

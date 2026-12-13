@@ -94,6 +94,7 @@ import { getEngineeringData } from "@excalidraw/engineering";
 import {
   getCommonBounds,
   bindOrUnbindBindingElements,
+  findDimensionSnapTarget,
   getElbowDragEnclosingIds,
   getHoveredElementForBinding,
   isBindingEnabled,
@@ -5824,6 +5825,12 @@ class App extends React.Component<AppProps, AppState> {
       this.onImageToolbarButtonClick();
     }
 
+    const arrowPrefPatch = this.engineering.getArrowPrefPatchForToolSwitch(
+      this.state.activeTool.type,
+      nextActiveTool.type,
+      this.state,
+    );
+
     this.setState((prevState) => {
       const commonResets = {
         snapLines: prevState.snapLines.length ? [] : prevState.snapLines,
@@ -5833,6 +5840,7 @@ class App extends React.Component<AppProps, AppState> {
           ? prevState.selectedLinearElement
           : null,
         frameToHighlight: null,
+        ...arrowPrefPatch,
       } as const;
 
       if (nextActiveTool.type === "freedraw") {
@@ -7211,7 +7219,10 @@ class App extends React.Component<AppProps, AppState> {
         // Update arrow points
         const elementsMap = this.scene.getNonDeletedElementsMap();
 
-        if (isSimpleArrow(multiElement)) {
+        if (
+          isSimpleArrow(multiElement) &&
+          getEngineeringData(multiElement)?.kind !== "wire"
+        ) {
           const hoveredElement = getHoveredElementForBinding(
             pointFrom<GlobalPoint>(scenePointerX, scenePointerY),
             this.scene.getNonDeletedElements(),
@@ -7952,12 +7963,16 @@ class App extends React.Component<AppProps, AppState> {
       this.textTool.handlePointerDown(event, pointerDownState);
     } else if (
       this.state.activeTool.type === "arrow" ||
-      this.state.activeTool.type === "line"
+      this.state.activeTool.type === "line" ||
+      this.state.activeTool.type === "wire"
     ) {
       this.handleLinearElementOnPointerDown(
         event,
-        this.state.activeTool.type,
+        this.state.activeTool.type === "wire"
+          ? "arrow"
+          : this.state.activeTool.type,
         pointerDownState,
+        this.state.activeTool.type === "wire",
       );
     } else if (this.state.activeTool.type === "freedraw") {
       this.handleFreeDrawElementOnPointerDown(
@@ -8543,6 +8558,7 @@ class App extends React.Component<AppProps, AppState> {
     event: React.PointerEvent<HTMLElement>,
     elementType: ExcalidrawLinearElement["type"],
     pointerDownState: PointerDownState,
+    isWire = false,
   ): void => {
     if (event.ctrlKey) {
       flushSync(() => {
@@ -8623,6 +8639,26 @@ class App extends React.Component<AppProps, AppState> {
           : { end: { mode: undefined } };
 
       const elementsMap = this.scene.getNonDeletedElementsMap();
+      const isWireMulti = getEngineeringData(multiElement)?.kind === "wire";
+      const wireEndSnap =
+        isWireMulti && isBindingEnabled(this.state)
+          ? findDimensionSnapTarget(
+              sceneCoords.x,
+              sceneCoords.y,
+              this.scene.getNonDeletedElements(),
+              elementsMap,
+              this.state.zoom.value,
+              multiElement.id,
+              { includeWireSegments: true },
+            )
+          : null;
+      const snappedWireTarget = Boolean(
+        wireEndSnap &&
+          Math.hypot(
+            wireEndSnap.point[0] - (rx + multiElement.points[0][0]),
+            wireEndSnap.point[1] - (ry + multiElement.points[0][1]),
+          ) >= 4,
+      );
       // Auto-confirm when both ends bind to the SAME element and the end point
       // lands on the outline rather than inside it
       const endOutsideSameElement =
@@ -8645,6 +8681,7 @@ class App extends React.Component<AppProps, AppState> {
 
       // clicking inside commit zone → finalize arrow
       if (
+        snappedWireTarget || // Wire clicked onto a port/shape/junction target: Bind immediately
         boundOutsideFromElsewhere || // Outside -> orbit: Bind immediately
         endOutsideSameElement || // End outside the start's element: Bind immediately
         (multiElement.points.length > 1 && lastCommittedPointIsInsideCommitZone)
@@ -8676,10 +8713,29 @@ class App extends React.Component<AppProps, AppState> {
         pointerDownState.origin.y,
         event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
       );
+      if (isWire) {
+        this.engineering.cancelGesture();
+      }
+      const startSnap =
+        isWire &&
+        !event[KEYS.CTRL_OR_CMD] &&
+        !event.ctrlKey &&
+        isBindingEnabled(this.state)
+          ? findDimensionSnapTarget(
+              pointerDownState.origin.x,
+              pointerDownState.origin.y,
+              this.scene.getNonDeletedElements(),
+              this.scene.getNonDeletedElementsMap(),
+              this.state.zoom.value,
+              undefined,
+              { includeWireSegments: true },
+            )
+          : null;
+      const [startX, startY] = startSnap ? startSnap.point : [gridX, gridY];
 
       const topLayerFrame = this.getTopLayerFrameAtSceneCoords({
-        x: gridX,
-        y: gridY,
+        x: startX,
+        y: startY,
       });
 
       /* If arrow is pre-arrowheads, it will have undefined for both start and end arrowheads.
@@ -8697,8 +8753,8 @@ class App extends React.Component<AppProps, AppState> {
         elementType === "arrow"
           ? newArrowElement({
               type: elementType,
-              x: gridX,
-              y: gridY,
+              x: startX,
+              y: startY,
               strokeColor: this.state.currentItemStrokeColor,
               backgroundColor: this.state.currentItemBackgroundColor,
               fillStyle: this.state.currentItemFillStyle,
@@ -8721,11 +8777,14 @@ class App extends React.Component<AppProps, AppState> {
                 this.state.currentItemArrowType === ARROW_TYPE.elbow
                   ? []
                   : null,
+              ...(isWire
+                ? { customData: { engineering: { kind: "wire" } } }
+                : {}),
             })
           : newLinearElement({
               type: elementType,
-              x: gridX,
-              y: gridY,
+              x: startX,
+              y: startY,
               strokeColor: this.state.currentItemStrokeColor,
               backgroundColor: this.state.currentItemBackgroundColor,
               fillStyle: this.state.currentItemFillStyle,
@@ -8741,12 +8800,11 @@ class App extends React.Component<AppProps, AppState> {
               frameId: topLayerFrame ? topLayerFrame.id : null,
             });
 
-      const point = pointFrom<GlobalPoint>(
-        pointerDownState.origin.x,
-        pointerDownState.origin.y,
-      );
+      const point = pointFrom<GlobalPoint>(startX, startY);
       const elementsMap = this.scene.getNonDeletedElementsMap();
-      const boundElement = isBindingEnabled(this.state)
+      const boundElement = isWire
+        ? startSnap?.element ?? null
+        : isBindingEnabled(this.state)
         ? getHoveredElementForBinding(
             point,
             this.scene.getNonDeletedElements(),
@@ -8821,7 +8879,9 @@ class App extends React.Component<AppProps, AppState> {
               selectedPointsIndices: [endIdx],
               initialState: {
                 ...linearElementEditor.initialState,
-                arrowStartIsInside: event.altKey,
+                arrowStartIsInside:
+                  event.altKey ||
+                  Boolean(isWire && element.startBinding?.mode === "inside"),
                 lastClickedPoint: endIdx,
                 origin: pointFrom<GlobalPoint>(
                   pointerDownState.origin.x,
@@ -8862,7 +8922,11 @@ class App extends React.Component<AppProps, AppState> {
         });
       });
 
-      if (isBindingElement(element) && getFeatureFlag("COMPLEX_BINDINGS")) {
+      if (
+        isBindingElement(element) &&
+        !isWire &&
+        getFeatureFlag("COMPLEX_BINDINGS")
+      ) {
         this.handleDelayedBindModeChange(element, boundElement);
       }
     }
@@ -9922,12 +9986,20 @@ class App extends React.Component<AppProps, AppState> {
           }
           this.setState({ suggestedBinding: null });
           if (!this.isToolLocked()) {
+            const nextTool = updateActiveTool(this.state, {
+              type: this.state.preferredSelectionTool.type,
+            });
+            const arrowPrefPatch =
+              this.engineering.getArrowPrefPatchForToolSwitch(
+                this.state.activeTool.type,
+                nextTool.type,
+                this.state,
+              );
             this.setState(
               (prevState) => ({
                 newElement: null,
-                activeTool: updateActiveTool(this.state, {
-                  type: this.state.preferredSelectionTool.type,
-                }),
+                activeTool: nextTool,
+                ...arrowPrefPatch,
                 selectedElementIds: makeNextSelectedElementIds(
                   {
                     ...prevState.selectedElementIds,
@@ -10389,13 +10461,20 @@ class App extends React.Component<AppProps, AppState> {
           // if lasso is turned on but from selection => reset to selection
           (activeTool.type === "lasso" && activeTool.fromSelection))
       ) {
+        const nextTool = updateActiveTool(this.state, {
+          type: this.state.preferredSelectionTool.type,
+        });
+        const arrowPrefPatch = this.engineering.getArrowPrefPatchForToolSwitch(
+          this.state.activeTool.type,
+          nextTool.type,
+          this.state,
+        );
         this.setState(
           {
             newElement: null,
             suggestedBinding: null,
-            activeTool: updateActiveTool(this.state, {
-              type: this.state.preferredSelectionTool.type,
-            }),
+            activeTool: nextTool,
+            ...arrowPrefPatch,
           },
           // reset once the tool revert has settled
           () => {

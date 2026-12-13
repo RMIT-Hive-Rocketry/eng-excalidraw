@@ -35,7 +35,8 @@ export const hasStrokeColor = (type: ElementOrToolType) =>
   type === "electrical_symbol" ||
   type === "pid_symbol" ||
   type === "cg_marker" ||
-  type === "cp_marker";
+  type === "cp_marker" ||
+  type === "wire";
 
 export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -55,7 +56,8 @@ export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "electrical_symbol" ||
   type === "pid_symbol" ||
   type === "cg_marker" ||
-  type === "cp_marker";
+  type === "cp_marker" ||
+  type === "wire";
 
 export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -74,7 +76,8 @@ export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "electrical_symbol" ||
   type === "pid_symbol" ||
   type === "cg_marker" ||
-  type === "cp_marker";
+  type === "cp_marker" ||
+  type === "wire";
 
 export const hasRoughness = (type: ElementOrToolType) =>
   hasStrokeStyle(type) || type === "stickynote";
@@ -90,6 +93,8 @@ export const canChangeRoundness = (type: ElementOrToolType) =>
   type === "stickynote" ||
   type === "image";
 
-export const toolIsArrow = (type: ElementOrToolType) => type === "arrow";
+export const toolIsArrow = (type: ElementOrToolType) =>
+  type === "arrow" || type === "wire";
 
-export const canHaveArrowheads = (type: ElementOrToolType) => type === "arrow";
+export const canHaveArrowheads = (type: ElementOrToolType) =>
+  type === "arrow" || type === "wire";

@@ -709,6 +709,7 @@ export const TOOL_TYPE = {
   pid_symbol: "pid_symbol",
   cg_marker: "cg_marker",
   cp_marker: "cp_marker",
+  wire: "wire",
 } as const;
 
 export const EDITOR_LS_KEYS = {

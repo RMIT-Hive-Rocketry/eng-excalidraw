@@ -606,7 +606,8 @@ export type ToolType =
   | "electrical_symbol"
   | "pid_symbol"
   | "cg_marker"
-  | "cp_marker";
+  | "cp_marker"
+  | "wire";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
 

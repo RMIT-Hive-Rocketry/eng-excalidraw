@@ -81,7 +81,11 @@ const getHints = ({
     });
   }
 
-  if (activeTool.type === "arrow" || activeTool.type === "line") {
+  if (
+    activeTool.type === "arrow" ||
+    activeTool.type === "line" ||
+    activeTool.type === "wire"
+  ) {
     if (multiMode) {
       return t("hints.linearElementMulti", {
         shortcut_1: getTaggedShortcutKey("Escape"),
@@ -92,6 +96,9 @@ const getHints = ({
       return t("hints.arrowTool", {
         shortcut: getTaggedShortcutKey("A"),
       });
+    }
+    if (activeTool.type === "wire") {
+      return t("hints.wire");
     }
     return t("hints.linearElement");
   }

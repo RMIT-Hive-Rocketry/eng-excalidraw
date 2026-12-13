@@ -68,7 +68,7 @@ const getBindableAnchors = (
   priority: number;
 }[] => {
   if (getEngineeringData(el)?.kind === "symbol_port") {
-    return [{ ratio: [0.5, 0.5], kind: "center", priority: 0 }];
+    return [{ ratio: [0.5, 0.5], kind: "center", priority: -1 }];
   }
   if (el.type === "diamond") {
     return [
@@ -161,13 +161,18 @@ const closestPointOnBindableOutlineLocal = (
   return bestPt;
 };
 
-const getLinearEndpointsGlobal = (
+const getLinearPointsGlobal = (
   el: ExcalidrawLinearElement,
+  allVertices: boolean,
 ): readonly [number, number][] => {
   if (el.points.length === 0) {
     return [];
   }
-  const indices = el.points.length === 1 ? [0] : [0, el.points.length - 1];
+  const indices = allVertices
+    ? el.points.map((_, idx) => idx)
+    : el.points.length === 1
+    ? [0]
+    : [0, el.points.length - 1];
   if (!el.angle) {
     return indices.map((idx) => [
       el.x + el.points[idx][0],
@@ -211,7 +216,7 @@ const getLinearEndpointsGlobal = (
 
 /**
  * Finds the closest proximity snap target (shape corner, midpoint, center,
- * outline edge, or line endpoint) near `(sceneX, sceneY)`.
+ * outline edge, symbol port, or line/wire vertex & segment) near `(sceneX, sceneY)`.
  */
 export const findDimensionSnapTarget = (
   sceneX: number,
@@ -220,6 +225,9 @@ export const findDimensionSnapTarget = (
   _elementsMap: ElementsMap,
   zoom: number,
   excludeElementId?: string,
+  opts?: {
+    includeWireSegments?: boolean;
+  },
 ): DimensionSnapTarget | null => {
   const safeZoom = Math.max(zoom, 0.05);
   const anchorThreshold = 14 / safeZoom;
@@ -327,7 +335,9 @@ export const findDimensionSnapTarget = (
     }
 
     if (isLinearElement(el)) {
-      for (const pt of getLinearEndpointsGlobal(el)) {
+      const includeSegments = Boolean(opts?.includeWireSegments);
+      const pts = getLinearPointsGlobal(el, includeSegments);
+      for (const pt of pts) {
         const dist = Math.hypot(pt[0] - sceneX, pt[1] - sceneY);
         if (dist <= anchorThreshold) {
           const score = dist + 2 * (2 / safeZoom);
@@ -341,6 +351,32 @@ export const findDimensionSnapTarget = (
                 kind: "vertex",
                 distance: dist,
               },
+            };
+          }
+        }
+      }
+
+      if (includeSegments && pts.length >= 2) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const segPt = closestPointOnSegment(
+            sceneX,
+            sceneY,
+            pts[i][0],
+            pts[i][1],
+            pts[i + 1][0],
+            pts[i + 1][1],
+          );
+          const dist = Math.hypot(segPt[0] - sceneX, segPt[1] - sceneY);
+          if (
+            dist <= edgeThreshold &&
+            (!bestEdge || dist < bestEdge.distance)
+          ) {
+            bestEdge = {
+              point: segPt,
+              element: null,
+              fixedPoint: null,
+              kind: "edge",
+              distance: dist,
             };
           }
         }

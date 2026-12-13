@@ -1,4 +1,5 @@
 import {
+  ARROW_TYPE,
   getGridPoint,
   getLineHeight,
   getSizeFromPoints,
@@ -8,6 +9,7 @@ import {
   VERTICAL_ALIGN,
   FONT_FAMILY,
   viewportCoordsToSceneCoords,
+  type ArrowType,
 } from "@excalidraw/common";
 import {
   bindBindingElementToFixedPoint,
@@ -73,7 +75,11 @@ import {
   type Radians,
 } from "@excalidraw/math";
 
-import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
+import type {
+  Arrowhead,
+  ExcalidrawElement,
+  ToolType,
+} from "@excalidraw/element/types";
 
 import { t } from "../i18n";
 
@@ -91,6 +97,7 @@ export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
   "eng-excalidraw-electrical-standard";
 
 export type EngineeringToolType =
+  | "wire"
   | "calibrate_scale"
   | "dimension_linear"
   | "dimension_angular"
@@ -104,6 +111,7 @@ export type EngineeringToolType =
   | "cp_marker";
 
 const ENGINEERING_TOOL_SET = new Set<string>([
+  "wire",
   "calibrate_scale",
   "dimension_linear",
   "dimension_angular",
@@ -116,6 +124,12 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "cg_marker",
   "cp_marker",
 ]);
+
+interface ArrowPrefsSnapshot {
+  currentItemArrowType: ArrowType;
+  currentItemStartArrowhead: Arrowhead | null;
+  currentItemEndArrowhead: Arrowhead | null;
+}
 
 export const isEngineeringTool = (
   type: ToolType | "custom",
@@ -213,8 +227,37 @@ export class AppEngineering {
   private editingDimensionId: string | null = null;
   private lastBalloonFingerprint = "";
   private pendingSyncedBalloonCounter: number | null = null;
+  private wireArrowPrefs: ArrowPrefsSnapshot = {
+    currentItemArrowType: ARROW_TYPE.elbow,
+    currentItemStartArrowhead: null,
+    currentItemEndArrowhead: null,
+  };
+  private savedStandardArrowPrefs: ArrowPrefsSnapshot | null = null;
 
   constructor(private app: App) {}
+
+  public getArrowPrefPatchForToolSwitch = (
+    prevToolType: string,
+    nextToolType: string,
+    currentState: ArrowPrefsSnapshot,
+  ): ArrowPrefsSnapshot => {
+    const currentSnapshot: ArrowPrefsSnapshot = {
+      currentItemArrowType: currentState.currentItemArrowType,
+      currentItemStartArrowhead: currentState.currentItemStartArrowhead,
+      currentItemEndArrowhead: currentState.currentItemEndArrowhead,
+    };
+    if (prevToolType === "wire" && nextToolType !== "wire") {
+      this.wireArrowPrefs = currentSnapshot;
+      return this.savedStandardArrowPrefs
+        ? { ...this.savedStandardArrowPrefs }
+        : currentSnapshot;
+    }
+    if (prevToolType !== "wire" && nextToolType === "wire") {
+      this.savedStandardArrowPrefs = currentSnapshot;
+      return { ...this.wireArrowPrefs };
+    }
+    return currentSnapshot;
+  };
 
   private ensurePinnedPalettesLoaded(): void {
     if (this.pinnedPalettesLoaded) {
@@ -612,9 +655,13 @@ export class AppEngineering {
     sceneY: number,
     event: { [key: string]: any },
   ): void => {
+    const activeToolType = this.app.state.activeTool.type;
+    const isSnapTool =
+      activeToolType === "dimension_linear" || activeToolType === "wire";
     if (
-      this.app.state.activeTool.type !== "dimension_linear" ||
-      Boolean(event[KEYS.CTRL_OR_CMD])
+      !isSnapTool ||
+      Boolean(event[KEYS.CTRL_OR_CMD]) ||
+      Boolean(this.app.state.newElement || this.app.state.multiElement)
     ) {
       if (this.hoverSnap !== null) {
         this.hoverSnap = null;
@@ -629,6 +676,8 @@ export class AppEngineering {
       this.app.scene.getNonDeletedElements(),
       this.app.scene.getNonDeletedElementsMap(),
       this.app.state.zoom.value,
+      undefined,
+      { includeWireSegments: activeToolType === "wire" },
     );
 
     const prev = this.hoverSnap;
@@ -689,7 +738,7 @@ export class AppEngineering {
     pointerDownState: PointerDownState,
   ): boolean => {
     const tool = this.app.state.activeTool.type;
-    if (!isEngineeringTool(tool)) {
+    if (!isEngineeringTool(tool) || tool === "wire") {
       if (this.hoverSnap !== null) {
         this.hoverSnap = null;
         this.notify();
@@ -1460,7 +1509,10 @@ export class AppEngineering {
 
     if (
       this.hoverSnap &&
-      this.app.state.activeTool.type === "dimension_linear"
+      !this.app.state.newElement &&
+      !this.app.state.multiElement &&
+      (this.app.state.activeTool.type === "dimension_linear" ||
+        this.app.state.activeTool.type === "wire")
     ) {
       return {
         kind: "snap_point",

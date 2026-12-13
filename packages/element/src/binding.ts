@@ -166,11 +166,12 @@ export const isBindingEnabled = (appState: {
   return appState.isBindingEnabled;
 };
 
-const bindOrUnbindLinearDimension = (
+const bindOrUnbindEngineeringSnapArrow = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
   draggingPoints: PointsPositionUpdates,
   scene: Scene,
   appState: Pick<ElementsState, "isBindingEnabled" | "zoom">,
+  includeWireSegments: boolean,
 ): void => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const elements = scene.getNonDeletedElements();
@@ -229,6 +230,7 @@ const bindOrUnbindLinearDimension = (
       elementsMap,
       appState.zoom.value,
       arrow.id,
+      { includeWireSegments },
     );
 
     if (snap?.element && snap.fixedPoint) {
@@ -294,8 +296,15 @@ export const bindOrUnbindBindingElement = (
     gridSize?: NullableGridSize;
   },
 ) => {
-  if (getEngineeringData(arrow)?.kind === "dimension_linear") {
-    bindOrUnbindLinearDimension(arrow, draggingPoints, scene, appState);
+  const engKind = getEngineeringData(arrow)?.kind;
+  if (engKind === "dimension_linear" || engKind === "wire") {
+    bindOrUnbindEngineeringSnapArrow(
+      arrow,
+      draggingPoints,
+      scene,
+      appState,
+      engKind === "wire",
+    );
     return;
   }
 
@@ -2066,7 +2075,8 @@ const updateArrowBindings = (
       threshold: maxBindingDistance_simple(appState.zoom),
     });
   const strategyName = startOrEnd === "startBinding" ? "start" : "end";
-  if (getEngineeringData(latestElement)?.kind === "dimension_linear") {
+  const latestEngKind = getEngineeringData(latestElement)?.kind;
+  if (latestEngKind === "dimension_linear" || latestEngKind === "wire") {
     if (!hit) {
       unbindBindingElement(latestElement, strategyName, scene);
     }

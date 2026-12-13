@@ -63,6 +63,7 @@ import {
   PidTempSensorIcon,
   PidThermocoupleIcon,
   PinIcon,
+  WirePipeIcon,
 } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
@@ -90,6 +91,7 @@ export const ENGINEERING_TOOL_GROUPS: readonly EngineeringToolGroup[] = [
   {
     labelKey: "engineering.groupAnnotations",
     items: [
+      { type: "wire", icon: WirePipeIcon },
       { type: "leader", icon: LeaderIcon },
       { type: "balloon", icon: BalloonIcon },
     ],
@@ -110,6 +112,7 @@ export const ENGINEERING_TOOL_GROUPS: readonly EngineeringToolGroup[] = [
 ];
 
 const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
+  wire: WirePipeIcon,
   leader: LeaderIcon,
   balloon: BalloonIcon,
   dimension_linear: DimensionLinearIcon,

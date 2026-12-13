@@ -2586,8 +2586,9 @@ const pointDraggingUpdates = (
     element.points.length - 1,
   );
 
+  const engKind = getEngineeringData(element)?.kind;
   if (
-    getEngineeringData(element)?.kind === "dimension_linear" &&
+    (engKind === "dimension_linear" || engKind === "wire") &&
     startIsDragged !== endIsDragged
   ) {
     const draggedIndex = startIsDragged ? 0 : element.points.length - 1;
@@ -2607,8 +2608,15 @@ const pointDraggingUpdates = (
           elementsMap,
           app.state.zoom.value,
           element.id,
+          { includeWireSegments: engKind === "wire" },
         )
       : null;
+
+    const elbowInside = isElbowArrow(element)
+      ? startIsDragged
+        ? { startInside: Boolean(snap?.element) }
+        : { endInside: Boolean(snap?.element) }
+      : undefined;
 
     if (snap) {
       const snappedLocal = LinearElementEditor.createPointAt(
@@ -2642,6 +2650,7 @@ const pointDraggingUpdates = (
               }
             : null,
         },
+        inside: elbowInside,
         hit: snap.element ?? null,
       };
     }
@@ -2652,6 +2661,7 @@ const pointDraggingUpdates = (
         [bindingProp]: null,
         suggestedBinding: null,
       },
+      inside: elbowInside,
       hit: null,
     };
   }

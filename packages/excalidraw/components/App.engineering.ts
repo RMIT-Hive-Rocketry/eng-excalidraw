@@ -733,6 +733,7 @@ export class AppEngineering {
   public commitLinearDimensionLength = (
     elementId: string,
     rawInput: string,
+    options?: { focusCanvas?: boolean },
   ): boolean => {
     const element = this.app.scene.getElement(elementId);
     if (!element || element.isDeleted || !isLinearElement(element)) {
@@ -779,13 +780,21 @@ export class AppEngineering {
       pointFrom<LocalPoint>(ux * targetPx, uy * targetPx),
     ];
 
-    this.finalizeDimensionPointsEdit(element, eng, p0, newPoints, true);
+    this.finalizeDimensionPointsEdit(
+      element,
+      eng,
+      p0,
+      newPoints,
+      true,
+      options?.focusCanvas ?? true,
+    );
     return true;
   };
 
   public commitAngularDimensionAngle = (
     elementId: string,
     rawInput: string,
+    options?: { focusCanvas?: boolean },
   ): boolean => {
     const element = this.app.scene.getElement(elementId);
     if (!element || element.isDeleted || !isLinearElement(element)) {
@@ -833,7 +842,14 @@ export class AppEngineering {
       ),
     ];
 
-    this.finalizeDimensionPointsEdit(element, eng, p0, newPoints, false);
+    this.finalizeDimensionPointsEdit(
+      element,
+      eng,
+      p0,
+      newPoints,
+      false,
+      options?.focusCanvas ?? true,
+    );
     return true;
   };
 
@@ -843,6 +859,7 @@ export class AppEngineering {
     p0: LocalPoint,
     newPoints: LocalPoint[],
     unbindEnd: boolean,
+    focusCanvas = true,
   ): void => {
     if (!isLinearElement(element)) {
       return;
@@ -935,7 +952,9 @@ export class AppEngineering {
 
     this.editingDimensionId = null;
     this.notify();
-    this.app.focusContainer();
+    if (focusCanvas) {
+      this.app.focusContainer();
+    }
   };
 
   public subscribe = (cb: () => void): (() => void) => {

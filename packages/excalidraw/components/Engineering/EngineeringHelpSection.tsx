@@ -55,13 +55,13 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Edit calibrated length",
         hints: ["Double-click", "Enter"],
         description:
-          "Double-click an unbound, calibrated linear dimension to enter a new real-world length and press Enter to resize it. Dimensions connected to an object follow the object's size instead; uncalibrated dimensions prompt you to calibrate scale first.",
+          "Double-click an unbound, calibrated linear dimension to enter a new real-world length and press Enter or click away to resize it. Dimensions connected to an object follow the object's size instead; uncalibrated dimensions prompt you to calibrate scale first.",
       },
       {
         title: "Angular & radial dimensions",
         hints: ["Double-click", "Shift 10°"],
         description:
-          "Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter. Configure offset, tolerance, arc radius, or label override in the left panel.",
+          "Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter or click away. Configure offset, tolerance, arc radius, or label override in the left panel.",
       },
       {
         title: "Wire / Pipe tool",

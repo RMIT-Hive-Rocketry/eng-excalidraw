@@ -555,6 +555,47 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     fireEvent.keyDown(input3, { key: "Escape" });
     expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
     expect(getLinear().points[1][0]).toBeCloseTo(200, 5);
+
+    // 6. Entering a valid length ("125") and clicking off onto the canvas commits and closes
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(200, 152);
+    const input4 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input4, { target: { value: "125" } });
+    mouse.clickAt(20, 20);
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    expect(getLinear().points[1][0]).toBeCloseTo(250, 5);
+
+    // 7. Entering a valid length ("12 cm") and blurring commits and closes
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(225, 152);
+    const input5 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input5, { target: { value: "12 cm" } });
+    fireEvent.blur(input5);
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    expect(getLinear().points[1][0]).toBeCloseTo(240, 5);
+
+    // 8. Entering an invalid value ("bad") and clicking off dismisses without mutating
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(220, 152);
+    const input6 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input6, { target: { value: "bad" } });
+    mouse.clickAt(20, 20);
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    expect(getLinear().points[1][0]).toBeCloseTo(240, 5);
+
+    // 9. Leaving the value unchanged and clicking off dismisses cleanly without mutating
+    API.setSelectedElements([getLinear()]);
+    mouse.doubleClickAt(220, 152);
+    await screen.findByTestId("engineering-dim-label-input");
+    mouse.clickAt(20, 20);
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    expect(getLinear().points[1][0]).toBeCloseTo(240, 5);
   });
 
   it("snaps linear dimensions to nearby object features and keeps them associatively bound on move, resize, and rotate", async () => {
@@ -1044,6 +1085,23 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     );
     expect(updatedNeg.points[2][1]).toBeCloseTo(80 * Math.sin(-Math.PI / 6), 3);
     expect(updatedNeg.points[2][1]).toBeLessThan(0);
+
+    // 5. Clicking off after editing angular dimension applies the angle change
+    API.setSelectedElements([updatedNeg]);
+    const info30 = getDimensionLabelInfo(updatedNeg, h.state.engineeringScale)!;
+    mouse.doubleClickAt(updatedNeg.x + info30.x, updatedNeg.y + info30.y);
+    const negInput2 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(negInput2, { target: { value: "45" } });
+    mouse.clickAt(20, 20);
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    const updated45 = h.app.scene.getNonDeletedElements()[0] as any;
+    expect(updated45.points[2][0]).toBeCloseTo(
+      -80 + 80 * Math.cos(-Math.PI / 4),
+      3,
+    );
+    expect(updated45.points[2][1]).toBeCloseTo(80 * Math.sin(-Math.PI / 4), 3);
   });
 
   it("shows explicit 3-step progress in the angular dimension live overlay and cursor pill", async () => {

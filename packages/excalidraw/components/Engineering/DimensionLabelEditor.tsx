@@ -1,5 +1,11 @@
 import clsx from "clsx";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { sceneCoordsToViewportCoords } from "@excalidraw/common";
 import { getDimensionLabelInfo, isLinearElement } from "@excalidraw/element";
@@ -29,7 +35,12 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
 
   const [draftValue, setDraftValue] = useState("");
   const [isInvalid, setIsInvalid] = useState(false);
+  const editorRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const draftValueRef = useRef("");
+  const initialValueRef = useRef("");
+  const handledRef = useRef(false);
+  const commitOnDismissRef = useRef<() => void>(() => {});
 
   const element = editingDimensionId
     ? app.scene.getElement(editingDimensionId)
@@ -67,6 +78,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
       return;
     }
 
+    let nextDraft = "";
     if (eng?.kind === "dimension_linear") {
       const geom = computeLinearDimensionGeometry(
         element.points[0],
@@ -75,7 +87,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
         eng.extGap,
         eng.extOvershoot,
       );
-      setDraftValue(pxToWorld(geom.lengthPx, scale).toFixed(scale.precision));
+      nextDraft = pxToWorld(geom.lengthPx, scale).toFixed(scale.precision);
     } else if (eng?.kind === "dimension_angular") {
       const geom = computeAngularDimensionGeometry(
         element.points[0],
@@ -83,12 +95,14 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
         element.points[2],
         eng.arcRadius,
       );
-      setDraftValue(
-        ((Math.abs(geom.angleRad) * 180) / Math.PI).toFixed(
-          clamp(scale.precision, 0, 2),
-        ),
+      nextDraft = ((Math.abs(geom.angleRad) * 180) / Math.PI).toFixed(
+        clamp(scale.precision, 0, 2),
       );
     }
+    initialValueRef.current = nextDraft;
+    draftValueRef.current = nextDraft;
+    handledRef.current = false;
+    setDraftValue(nextDraft);
     setIsInvalid(false);
 
     const input = inputRef.current;
@@ -97,6 +111,62 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
       input.select();
     }
   }, [editingDimensionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const attemptCommit = (rawValue: string, focusCanvas: boolean): boolean => {
+    if (
+      !element ||
+      !isLinearElement(element) ||
+      (!isLinearDim && !isAngularDim)
+    ) {
+      return false;
+    }
+    return isAngularDim
+      ? app.engineering.commitAngularDimensionAngle(element.id, rawValue, {
+          focusCanvas,
+        })
+      : app.engineering.commitLinearDimensionLength(element.id, rawValue, {
+          focusCanvas,
+        });
+  };
+
+  commitOnDismissRef.current = () => {
+    if (handledRef.current) {
+      return;
+    }
+    handledRef.current = true;
+    const currentValue = draftValueRef.current;
+    if (currentValue.trim() === initialValueRef.current.trim()) {
+      app.engineering.stopEditingDimension();
+      return;
+    }
+    const ok = attemptCommit(currentValue, false);
+    if (!ok) {
+      app.engineering.stopEditingDimension();
+    }
+  };
+
+  useEffect(() => {
+    if (!isVisible || !editingDimensionId) {
+      return;
+    }
+    const ownerWindow = app.ownerWindow;
+    const handlePointerDownOutside = (event: PointerEvent) => {
+      const editorEl = editorRef.current;
+      const target = event.target as Node | null;
+      if (editorEl && target && editorEl.contains(target)) {
+        return;
+      }
+      commitOnDismissRef.current();
+    };
+    ownerWindow.addEventListener("pointerdown", handlePointerDownOutside, true);
+    return () => {
+      ownerWindow.removeEventListener(
+        "pointerdown",
+        handlePointerDownOutside,
+        true,
+      );
+    };
+  }, [app.ownerWindow, isVisible, editingDimensionId]);
 
   if (!isVisible || !element || !isLinearElement(element)) {
     return null;
@@ -148,6 +218,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
 
   return (
     <div
+      ref={editorRef}
       className={clsx("engineering-dim-editor", { "is-invalid": isInvalid })}
       data-testid="engineering-dim-label-editor"
       style={{
@@ -171,6 +242,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
         value={draftValue}
         style={{ width: `${Math.max(4, draftValue.length + 1)}ch` }}
         onChange={(e) => {
+          draftValueRef.current = e.target.value;
           setDraftValue(e.target.value);
           if (isInvalid) {
             setIsInvalid(false);
@@ -180,26 +252,21 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
           e.stopPropagation();
           if (e.key === "Enter") {
             e.preventDefault();
-            const ok = isAngularDim
-              ? app.engineering.commitAngularDimensionAngle(
-                  element.id,
-                  draftValue,
-                )
-              : app.engineering.commitLinearDimensionLength(
-                  element.id,
-                  draftValue,
-                );
+            handledRef.current = true;
+            const ok = attemptCommit(draftValue, true);
             if (!ok) {
+              handledRef.current = false;
               setIsInvalid(true);
             }
           } else if (e.key === "Escape") {
             e.preventDefault();
+            handledRef.current = true;
             app.engineering.stopEditingDimension();
             app.focusContainer();
           }
         }}
         onBlur={() => {
-          app.engineering.stopEditingDimension();
+          commitOnDismissRef.current();
         }}
       />
       <span className="engineering-dim-editor__unit">

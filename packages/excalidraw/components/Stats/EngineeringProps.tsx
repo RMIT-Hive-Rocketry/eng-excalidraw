@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { pointFrom, type LocalPoint } from "@excalidraw/math";
 import { round } from "@excalidraw/math";
 import { CaptureUpdateAction } from "@excalidraw/history";
@@ -368,25 +369,49 @@ const EngineeringProps = ({
                   />
                 </div>
                 <div className="exc-stats__eng-row">
-                  <label
-                    className="exc-stats__eng-label"
-                    htmlFor="exc-stats-angular-use-larger-angle"
+                  <span className="exc-stats__eng-label">
+                    {t("engineering.angleSpanLabel")}
+                  </span>
+                  <div
+                    className="exc-stats__eng-segmented"
+                    role="radiogroup"
+                    aria-label={t("engineering.angleSpanLabel")}
                   >
-                    {t("engineering.useLargerAngleLabel")}
-                  </label>
-                  <input
-                    id="exc-stats-angular-use-larger-angle"
-                    type="checkbox"
-                    className="exc-stats__eng-checkbox"
-                    aria-label={t("engineering.useLargerAngleLabel")}
-                    checked={Boolean(eng.useLargerAngle)}
-                    onChange={(e) => {
-                      updateEngineeringData({
-                        ...eng,
-                        useLargerAngle: e.target.checked,
-                      });
-                    }}
-                  />
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!eng.useLargerAngle}
+                      className={clsx("exc-stats__eng-segmented-btn", {
+                        "is-active": !eng.useLargerAngle,
+                      })}
+                      onClick={() =>
+                        updateEngineeringData({
+                          ...eng,
+                          useLargerAngle: false,
+                        })
+                      }
+                      data-testid="stats-angular-smaller-btn"
+                    >
+                      {t("engineering.angleSmaller")}
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={Boolean(eng.useLargerAngle)}
+                      className={clsx("exc-stats__eng-segmented-btn", {
+                        "is-active": Boolean(eng.useLargerAngle),
+                      })}
+                      onClick={() =>
+                        updateEngineeringData({
+                          ...eng,
+                          useLargerAngle: true,
+                        })
+                      }
+                      data-testid="stats-angular-larger-btn"
+                    >
+                      {t("engineering.angleLarger")}
+                    </button>
+                  </div>
                 </div>
               </>
             )}

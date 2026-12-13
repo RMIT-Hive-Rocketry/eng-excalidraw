@@ -1,10 +1,13 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import clsx from "clsx";
+import { useSyncExternalStore } from "react";
 import { CaptureUpdateAction } from "@excalidraw/history";
 import { getEngineeringData } from "@excalidraw/engineering";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
+
+import "./Engineering.scss";
 
 import type { AppClassProperties, UIAppState } from "../../types";
 
@@ -17,7 +20,6 @@ export const AngularDimensionOptions = ({
   appState: UIAppState;
   targetElements: readonly ExcalidrawElement[];
 }) => {
-  const inputRef = useRef<HTMLInputElement>(null);
   const toolUseLargerAngle = useSyncExternalStore(
     app.engineering.subscribe,
     app.engineering.isAngularUseLargerAngle,
@@ -31,59 +33,74 @@ export const AngularDimensionOptions = ({
   const isToolActive = appState.activeTool.type === "dimension_angular";
   const hasSelection = selectedAngular.length > 0;
 
-  const allChecked =
-    hasSelection &&
-    selectedAngular.every(({ eng }) => Boolean(eng.useLargerAngle));
-  const someChecked =
-    hasSelection &&
-    selectedAngular.some(({ eng }) => Boolean(eng.useLargerAngle));
-  const isMixed = hasSelection && someChecked && !allChecked;
-  const checked = hasSelection ? allChecked : toolUseLargerAngle;
-
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.indeterminate = isMixed;
-    }
-  }, [isMixed]);
-
   if (!isToolActive && !hasSelection) {
     return null;
   }
 
+  const allLarger =
+    hasSelection &&
+    selectedAngular.every(({ eng }) => Boolean(eng.useLargerAngle));
+  const allSmaller =
+    hasSelection && selectedAngular.every(({ eng }) => !eng.useLargerAngle);
+  const isSmallerActive = hasSelection ? allSmaller : !toolUseLargerAngle;
+  const isLargerActive = hasSelection ? allLarger : toolUseLargerAngle;
+
+  const applyUseLargerAngle = (nextUseLarger: boolean) => {
+    if (hasSelection) {
+      for (const { element, eng } of selectedAngular) {
+        app.scene.mutateElement(element, {
+          customData: {
+            ...element.customData,
+            engineering: {
+              ...eng,
+              useLargerAngle: nextUseLarger,
+            },
+          },
+        });
+      }
+      app.syncActionResult({
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    }
+    if (isToolActive) {
+      app.engineering.setAngularUseLargerAngle(nextUseLarger);
+    }
+  };
+
   return (
     <fieldset className="engineering-angular-options">
-      <legend>{t("toolBar.dimension_angular")}</legend>
-      <label className="engineering-angular-options__checkbox">
-        <input
-          ref={inputRef}
-          type="checkbox"
-          data-testid="angular-use-larger-angle-checkbox"
-          checked={checked}
-          onChange={(e) => {
-            const nextChecked = e.target.checked;
-            if (hasSelection) {
-              for (const { element, eng } of selectedAngular) {
-                app.scene.mutateElement(element, {
-                  customData: {
-                    ...element.customData,
-                    engineering: {
-                      ...eng,
-                      useLargerAngle: nextChecked,
-                    },
-                  },
-                });
-              }
-              app.syncActionResult({
-                captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-              });
-            }
-            if (isToolActive) {
-              app.engineering.setAngularUseLargerAngle(nextChecked);
-            }
-          }}
-        />
-        <span>{t("engineering.useLargerAngleLabel")}</span>
-      </label>
+      <legend>{t("engineering.angleSpanLabel")}</legend>
+      <div
+        className="engineering-segmented-control engineering-segmented-control--full"
+        role="radiogroup"
+        aria-label={t("engineering.angleSpanLabel")}
+        data-testid="angular-angle-mode-group"
+      >
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isSmallerActive}
+          className={clsx("engineering-segmented-control__btn", {
+            "is-active": isSmallerActive,
+          })}
+          onClick={() => applyUseLargerAngle(false)}
+          data-testid="angular-angle-smaller-btn"
+        >
+          {t("engineering.angleSmaller")}
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isLargerActive}
+          className={clsx("engineering-segmented-control__btn", {
+            "is-active": isLargerActive,
+          })}
+          onClick={() => applyUseLargerAngle(true)}
+          data-testid="angular-angle-larger-btn"
+        >
+          {t("engineering.angleLarger")}
+        </button>
+      </div>
     </fieldset>
   );
 };

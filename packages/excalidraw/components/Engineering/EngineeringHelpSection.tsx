@@ -61,7 +61,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Angular & radial dimensions",
         hints: ["Double-click", "Shift 10°"],
         description:
-          'Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter or click away. Toggle "Use larger angle" in the left panel or Stats to measure reflex (> 180°) angles, and configure offset, tolerance, arc radius, or label override.',
+          "Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter or click away. Switch between Smaller and Larger angles in the left panel or Stats to measure reflex (> 180°) angles, and configure offset, tolerance, arc radius, or label override.",
       },
       {
         title: "Wire / Pipe tool",

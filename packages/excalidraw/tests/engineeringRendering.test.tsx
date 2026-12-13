@@ -1220,22 +1220,23 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     expect(h.app.engineering.getLiveOverlay()).toBeNull();
   });
 
-  it("supports Use larger angle checkbox in tool/selection side dialog and Stats, plus reflex inline editing", async () => {
-    const { container } = await render(<Excalidraw />);
+  it("supports Smaller/Larger angle segmented buttons in side dialog and Stats, defaulting to Smaller, plus reflex inline editing", async () => {
+    await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
-    // 1. Selecting dimension_angular tool exposes "Use larger angle" in the left side dialog
+    // 1. Selecting dimension_angular tool exposes Smaller/Larger button group in the left side dialog, defaulting to Smaller
     act(() => {
       h.app.setActiveTool({ type: "dimension_angular" });
     });
-    const toolCheckbox = await screen.findByTestId(
-      "angular-use-larger-angle-checkbox",
-    );
-    expect((toolCheckbox as HTMLInputElement).checked).toBe(false);
+    const smallerBtn = await screen.findByTestId("angular-angle-smaller-btn");
+    const largerBtn = await screen.findByTestId("angular-angle-larger-btn");
+    expect(smallerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(largerBtn.getAttribute("aria-checked")).toBe("false");
 
-    // Check it before placing a 90° corner -> live overlay & created element measure 270.0°
-    fireEvent.click(toolCheckbox);
-    expect((toolCheckbox as HTMLInputElement).checked).toBe(true);
+    // Select Larger before placing a 90° corner -> live overlay & created element measure 270.0°
+    fireEvent.click(largerBtn);
+    expect(smallerBtn.getAttribute("aria-checked")).toBe("false");
+    expect(largerBtn.getAttribute("aria-checked")).toBe("true");
 
     mouse.clickAt(300, 200); // vertex
     mouse.clickAt(400, 200); // 1st ray (right)
@@ -1258,12 +1259,15 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
       "270.0°",
     );
 
-    // 2. Toggle off from the side dialog -> updates selected element to 90.0°
-    const selectionCheckbox = container.querySelector(
-      '[data-testid="angular-use-larger-angle-checkbox"]',
-    ) as HTMLInputElement;
-    expect(selectionCheckbox.checked).toBe(true);
-    fireEvent.click(selectionCheckbox);
+    // 2. Click Smaller from the side dialog -> updates selected element to 90.0°
+    const selectionSmallerBtn = await screen.findByTestId(
+      "angular-angle-smaller-btn",
+    );
+    const selectionLargerBtn = await screen.findByTestId(
+      "angular-angle-larger-btn",
+    );
+    expect(selectionLargerBtn.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(selectionSmallerBtn);
     expect(getAng().customData?.engineering?.useLargerAngle).toBe(false);
 
     const svgAcute = await exportScene({
@@ -1276,7 +1280,7 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     });
     expect(new XMLSerializer().serializeToString(svgAcute)).toContain("90.0°");
 
-    // 3. Open Stats dialog and toggle "Use larger angle" back on -> switches back to 270.0°
+    // 3. Open Stats dialog and switch back to Larger -> switches back to 270.0°
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: 1,
@@ -1285,13 +1289,17 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     const contextMenu = UI.queryContextMenu();
     fireEvent.click(queryByTestId(contextMenu!, "stats")!);
     const stats = UI.queryStats()!;
-    const statsCheckbox = stats.querySelector(
-      'input[aria-label="Use larger angle"]',
-    ) as HTMLInputElement;
-    expect(statsCheckbox).toBeTruthy();
-    expect(statsCheckbox.checked).toBe(false);
-    fireEvent.click(statsCheckbox);
+    const statsSmallerBtn = stats.querySelector(
+      '[data-testid="stats-angular-smaller-btn"]',
+    ) as HTMLButtonElement;
+    const statsLargerBtn = stats.querySelector(
+      '[data-testid="stats-angular-larger-btn"]',
+    ) as HTMLButtonElement;
+    expect(statsSmallerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statsLargerBtn.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(statsLargerBtn);
     expect(getAng().customData?.engineering?.useLargerAngle).toBe(true);
+    expect(statsLargerBtn.getAttribute("aria-checked")).toBe("true");
 
     // 4. Double-click reflex label to edit to "240" -> preserves larger angle and updates geometry
     const reflexInfo = getDimensionLabelInfo(

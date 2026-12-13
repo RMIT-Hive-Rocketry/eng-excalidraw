@@ -121,11 +121,32 @@
     font-weight: 500;
   }
 
-  &__eng-checkbox {
-    width: 14px;
-    height: 14px;
-    margin: 0;
-    accent-color: var(--color-primary);
+  &__eng-segmented {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px;
+    width: 92px;
+    height: 24px;
+    padding: 2px;
+    border-radius: var(--border-radius-sm);
+    border: 1px solid var(--default-border-color);
+    background: var(--input-bg-color);
+    box-sizing: border-box;
+  }
+
+  &__eng-segmented-btn {
+    border: none;
+    border-radius: calc(var(--border-radius-sm) - 1px);
+    background: transparent;
+    color: var(--text-primary-color);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 0 2px;
     cursor: pointer;
+
+    &.is-active {
+      background: var(--color-primary);
+      color: var(--color-surface-lowest);
+    }
   }
 }

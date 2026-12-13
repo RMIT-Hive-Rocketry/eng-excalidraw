@@ -133,13 +133,86 @@ export const needsEngineeringExportBaking = (
   return false;
 };
 
+export interface EngineeringBakedSource {
+  /**
+   * Synthetic groupId added during baking to group all fallback primitives
+   * for one live engineering element. Omitted for single-element normalizations
+   * (e.g., center/phantom stroke styles).
+   */
+  bakedGroupId?: string;
+  /**
+   * Original live eng-excalidraw element JSON (with any nested
+   * `customData.engineeringSource` stripped so repeated save/load cycles
+   * never nest or bloat).
+   */
+  element: ExcalidrawElement;
+}
+
+const stripEngineeringSourceFromCustomData = (
+  customData: Record<string, any> | undefined,
+): Record<string, any> | undefined => {
+  if (!customData || !("engineeringSource" in customData)) {
+    return customData;
+  }
+  const { engineeringSource: _removed, ...rest } = customData;
+  return Object.keys(rest).length > 0 ? rest : undefined;
+};
+
+const stripEngineeringSourceFromElement = <T extends ExcalidrawElement>(
+  element: T,
+): T => {
+  if (!element.customData || !("engineeringSource" in element.customData)) {
+    return element;
+  }
+  const nextCustomData = stripEngineeringSourceFromCustomData(
+    element.customData,
+  );
+  if (nextCustomData !== undefined) {
+    return { ...element, customData: nextCustomData };
+  }
+  const { customData: _removed, ...rest } = element;
+  return rest as T;
+};
+
+const withEngineeringSource = <T extends ExcalidrawElement>(
+  element: T,
+  source: EngineeringBakedSource,
+): T => ({
+  ...element,
+  customData: {
+    ...(element.customData ?? {}),
+    engineeringSource: source,
+  },
+});
+
+const attachEngineeringSourceToFirst = (
+  baked: ExcalidrawElement[],
+  startIndex: number,
+  originalElement: ExcalidrawElement,
+  bakedGroupId: string,
+) => {
+  if (startIndex < baked.length) {
+    baked[startIndex] = withEngineeringSource(baked[startIndex], {
+      bakedGroupId,
+      element: stripEngineeringSourceFromElement(originalElement),
+    });
+  }
+};
+
 const stripEngineeringCustomData = (
   customData: Record<string, any> | undefined,
 ): Record<string, any> | undefined => {
-  if (!customData || !("engineering" in customData)) {
+  if (
+    !customData ||
+    (!("engineering" in customData) && !("engineeringSource" in customData))
+  ) {
     return customData;
   }
-  const { engineering: _removed, ...rest } = customData;
+  const {
+    engineering: _removedEng,
+    engineeringSource: _removedSource,
+    ...rest
+  } = customData;
   return Object.keys(rest).length > 0 ? rest : undefined;
 };
 
@@ -403,7 +476,9 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
       INCOMPATIBLE_ENGINEERING_KINDS.has(eng.kind)
     ) {
       const toScenePoint = makeToScenePoint(element);
-      const groupIds = [...element.groupIds, randomId()];
+      const bakedGroupId = randomId();
+      const groupIds = [...element.groupIds, bakedGroupId];
+      const groupStartIndex = baked.length;
       const base: BakedStyleBase = {
         strokeColor: element.strokeColor,
         strokeWidth: element.strokeWidth,
@@ -512,6 +587,12 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
             ),
           );
         }
+        attachEngineeringSourceToFirst(
+          baked,
+          groupStartIndex,
+          element,
+          bakedGroupId,
+        );
         continue;
       }
 
@@ -586,6 +667,12 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
             ),
           );
         }
+        attachEngineeringSourceToFirst(
+          baked,
+          groupStartIndex,
+          element,
+          bakedGroupId,
+        );
         continue;
       }
 
@@ -682,6 +769,12 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
             ),
           );
         }
+        attachEngineeringSourceToFirst(
+          baked,
+          groupStartIndex,
+          element,
+          bakedGroupId,
+        );
         continue;
       }
     }
@@ -694,7 +787,9 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
         element.endArrowhead === "arch_tick")
     ) {
       const toScenePoint = makeToScenePoint(element);
-      const groupIds = [...element.groupIds, randomId()];
+      const bakedGroupId = randomId();
+      const groupIds = [...element.groupIds, bakedGroupId];
+      const groupStartIndex = baked.length;
       const base: BakedStyleBase = {
         strokeColor: element.strokeColor,
         strokeWidth: element.strokeWidth,
@@ -728,12 +823,157 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
           baked.push(tick);
         }
       }
+      attachEngineeringSourceToFirst(
+        baked,
+        groupStartIndex,
+        element,
+        bakedGroupId,
+      );
       continue;
     }
 
-    baked.push(cloneNormalizedElement(element));
+    const normalized = cloneNormalizedElement(element);
+    baked.push(
+      element.isDeleted
+        ? normalized
+        : withEngineeringSource(normalized, {
+            element: stripEngineeringSourceFromElement(element),
+          }),
+    );
   }
 
   const synced = syncInvalidIndicesImmutable(baked);
   return synced ? Array.from(synced.values()) : baked;
+};
+
+const isValidEngineeringBakedSource = (
+  raw: unknown,
+): raw is EngineeringBakedSource => {
+  if (!raw || typeof raw !== "object") {
+    return false;
+  }
+  const candidate = raw as {
+    bakedGroupId?: unknown;
+    element?: unknown;
+  };
+  if (
+    candidate.bakedGroupId !== undefined &&
+    (typeof candidate.bakedGroupId !== "string" ||
+      candidate.bakedGroupId.length === 0)
+  ) {
+    return false;
+  }
+  if (!candidate.element || typeof candidate.element !== "object") {
+    return false;
+  }
+  const el = candidate.element as { id?: unknown; type?: unknown };
+  return (
+    typeof el.id === "string" &&
+    el.id.length > 0 &&
+    typeof el.type === "string" &&
+    el.type.length > 0
+  );
+};
+
+/**
+ * Restores live `eng-excalidraw` elements from `customData.engineeringSource`
+ * embedded during `.excalidraw` export baking, collapsing each baked group back
+ * into its original single editable engineering element.
+ */
+export const unbakeEngineeringElementsForRestore = <
+  T extends ExcalidrawElement,
+>(
+  elements: readonly T[] | undefined | null,
+): readonly T[] | undefined | null => {
+  if (
+    !elements ||
+    elements.length === 0 ||
+    !elements.some(
+      (el) =>
+        el.customData &&
+        typeof el.customData === "object" &&
+        "engineeringSource" in el.customData,
+    )
+  ) {
+    return elements;
+  }
+
+  const groupSources = new Map<
+    string,
+    { sourceElement: ExcalidrawElement; hasNonDeletedMember: boolean }
+  >();
+
+  for (const el of elements) {
+    const rawSource = el.customData?.engineeringSource;
+    if (!isValidEngineeringBakedSource(rawSource) || !rawSource.bakedGroupId) {
+      continue;
+    }
+    if (
+      !Array.isArray(el.groupIds) ||
+      !el.groupIds.includes(rawSource.bakedGroupId)
+    ) {
+      continue;
+    }
+    if (!groupSources.has(rawSource.bakedGroupId)) {
+      groupSources.set(rawSource.bakedGroupId, {
+        sourceElement: stripEngineeringSourceFromElement(rawSource.element),
+        hasNonDeletedMember: false,
+      });
+    }
+  }
+
+  if (groupSources.size > 0) {
+    for (const el of elements) {
+      if (el.isDeleted || !Array.isArray(el.groupIds)) {
+        continue;
+      }
+      for (const gid of el.groupIds) {
+        const entry = groupSources.get(gid);
+        if (entry) {
+          entry.hasNonDeletedMember = true;
+        }
+      }
+    }
+  }
+
+  const emittedGroupIds = new Set<string>();
+  const unbaked: T[] = [];
+
+  for (const el of elements) {
+    let matchedGid: string | null = null;
+    if (groupSources.size > 0 && Array.isArray(el.groupIds)) {
+      for (let i = el.groupIds.length - 1; i >= 0; i--) {
+        if (groupSources.has(el.groupIds[i])) {
+          matchedGid = el.groupIds[i];
+          break;
+        }
+      }
+    }
+
+    if (matchedGid) {
+      if (!emittedGroupIds.has(matchedGid)) {
+        emittedGroupIds.add(matchedGid);
+        const entry = groupSources.get(matchedGid)!;
+        unbaked.push(
+          (entry.hasNonDeletedMember
+            ? entry.sourceElement
+            : { ...entry.sourceElement, isDeleted: true }) as T,
+        );
+      }
+      continue;
+    }
+
+    const rawSource = el.customData?.engineeringSource;
+    if (isValidEngineeringBakedSource(rawSource) && !rawSource.bakedGroupId) {
+      const restored = stripEngineeringSourceFromElement(rawSource.element);
+      unbaked.push(
+        (el.isDeleted ? { ...restored, isDeleted: true } : restored) as T,
+      );
+      continue;
+    }
+
+    unbaked.push(stripEngineeringSourceFromElement(el));
+  }
+
+  return unbaked;
 };

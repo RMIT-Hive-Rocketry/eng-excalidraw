@@ -25,6 +25,7 @@ import {
   bakeEngineeringElementsForStandardExcalidraw,
 } from "../data/engineeringCompat";
 import { serializeAsJSON } from "../data/json";
+import { restoreElements } from "../data/restore";
 import { isValidExcalidrawData } from "../data/validate";
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
@@ -378,14 +379,42 @@ describe("Regular Excalidraw import compatibility", () => {
       standaloneGroup.filter((el) => el.type === "line").length,
     ).toBeGreaterThanOrEqual(2);
 
-    // Strip all eng-excalidraw appState properties to simulate regular Excalidraw import
+    // engineeringSource is stored once per baked element (7 non-deleted baked elements),
+    // never duplicated across every primitive in a baked group
+    expect(
+      exportedElements.filter((el) => el.customData?.engineeringSource).length,
+    ).toBe(7);
+
+    // Strip eng-excalidraw appState properties and customData.engineeringSource
+    // to simulate regular upstream Excalidraw (which ignores customData.engineeringSource)
     const strippedAppState = Object.fromEntries(
       Object.entries(parsed.appState).filter(
         ([key]) => !key.startsWith("engineering"),
       ),
     );
+    const strippedElements = parsed.elements.map((el: ExcalidrawElement) => {
+      if (!el.customData || !("engineeringSource" in el.customData)) {
+        return el;
+      }
+      const { engineeringSource: _removed, ...restCustomData } = el.customData;
+      return {
+        ...el,
+        customData:
+          Object.keys(restCustomData).length > 0 ? restCustomData : undefined,
+      };
+    });
     const regularExcalidrawBlob = new File(
-      [JSON.stringify({ ...parsed, appState: strippedAppState }, null, 2)],
+      [
+        JSON.stringify(
+          {
+            ...parsed,
+            elements: strippedElements,
+            appState: strippedAppState,
+          },
+          null,
+          2,
+        ),
+      ],
       "exported-from-eng.excalidraw",
       { type: MIME_TYPES.excalidraw },
     );
@@ -524,5 +553,451 @@ describe("Regular Excalidraw import compatibility", () => {
       "dimension_linear",
     );
     expect(dbSerialized.elements[0].strokeStyle).toBe("center");
+  });
+
+  it("losslessly unbakes customData.engineeringSource back into live editable elements on eng-excalidraw load", async () => {
+    await render(<Excalidraw />);
+
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      viewBackgroundColor: "#ffffff",
+      engineeringScale: {
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: true,
+      },
+      engineeringGridMode: "polar",
+      gridModeEnabled: true,
+    });
+
+    h.app.engineering.insertElectricalSymbol("resistor", [140, 120]);
+    h.app.engineering.insertPidSymbol("ball_valve", [300, 120]);
+
+    const userGroupId = randomId();
+    const centerRect = API.createElement({
+      type: "rectangle",
+      x: 40,
+      y: 200,
+      width: 120,
+      height: 60,
+      strokeStyle: "center",
+      groupIds: [userGroupId],
+    });
+    const phantomEllipse = API.createElement({
+      type: "ellipse",
+      x: 200,
+      y: 200,
+      width: 90,
+      height: 60,
+      strokeStyle: "phantom",
+    });
+    const archArrow = API.createElement({
+      type: "arrow",
+      x: 340,
+      y: 220,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(110, 0)],
+      startArrowhead: "arch_tick",
+      endArrowhead: "arch_tick",
+      strokeStyle: "center",
+    });
+    const linearDim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 60,
+        y: 340,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+        startArrowhead: "arch_tick",
+        endArrowhead: "arch_tick",
+        groupIds: [userGroupId],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: 32,
+            extGap: 6,
+            extOvershoot: 6,
+            tolerance: "±0.2",
+          },
+        },
+      },
+    );
+    const angularDim = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 340,
+        y: 340,
+        points: [
+          pointFrom<LocalPoint>(80, 0),
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(0, 80),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+          },
+        },
+      },
+    );
+    const radialDim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 520,
+        y: 360,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(50, 0)],
+        startArrowhead: "arrow",
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_radial",
+            mode: "diameter",
+          },
+        },
+      },
+    );
+    const balloonEllipse = newElementWith(
+      API.createElement({
+        type: "ellipse",
+        x: 260,
+        y: 460,
+        width: 40,
+        height: 40,
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "balloon",
+            number: 1,
+            prefix: "B-",
+            style: "numeric",
+          },
+        },
+      },
+    );
+
+    const originalElements = [
+      ...h.app.scene.getNonDeletedElements(),
+      centerRect,
+      phantomEllipse,
+      archArrow,
+      linearDim,
+      angularDim,
+      radialDim,
+      balloonEllipse,
+    ];
+    API.setElements(originalElements);
+
+    const json = serializeAsJSON(
+      h.app.scene.getElementsIncludingDeleted(),
+      h.state,
+      {},
+      "local",
+    );
+    const nativeBlob = new File([json], "native-eng.excalidraw", {
+      type: MIME_TYPES.excalidraw,
+    });
+
+    const restored = await loadFromBlob(nativeBlob, null, null);
+    const restoredNonDeleted = getNonDeletedElements(restored.elements);
+
+    // Exact element count restored: no leftover baked witness/arc/tick/pill primitives
+    expect(restoredNonDeleted).toHaveLength(originalElements.length);
+
+    // No restored live element keeps engineeringSource metadata
+    for (const el of restoredNonDeleted) {
+      expect(el.customData?.engineeringSource).toBeUndefined();
+    }
+
+    const restoredLinear = restoredNonDeleted.find(
+      (el) => el.id === linearDim.id,
+    ) as any;
+    expect(restoredLinear).toBeTruthy();
+    expect(restoredLinear.customData?.engineering).toEqual(
+      linearDim.customData?.engineering,
+    );
+    expect(restoredLinear.startArrowhead).toBe("arch_tick");
+    expect(restoredLinear.endArrowhead).toBe("arch_tick");
+    expect(restoredLinear.groupIds).toEqual([userGroupId]);
+
+    const restoredAngular = restoredNonDeleted.find(
+      (el) => el.id === angularDim.id,
+    ) as any;
+    expect(restoredAngular?.customData?.engineering).toEqual(
+      angularDim.customData?.engineering,
+    );
+    expect(restoredAngular?.points).toHaveLength(3);
+
+    const restoredRadial = restoredNonDeleted.find(
+      (el) => el.id === radialDim.id,
+    ) as any;
+    expect(restoredRadial?.customData?.engineering).toEqual(
+      radialDim.customData?.engineering,
+    );
+
+    const restoredArchArrow = restoredNonDeleted.find(
+      (el) => el.id === archArrow.id,
+    ) as any;
+    expect(restoredArchArrow?.startArrowhead).toBe("arch_tick");
+    expect(restoredArchArrow?.endArrowhead).toBe("arch_tick");
+    expect(restoredArchArrow?.strokeStyle).toBe("center");
+    expect(restoredArchArrow?.groupIds).toEqual([]);
+
+    const restoredCenter = restoredNonDeleted.find(
+      (el) => el.id === centerRect.id,
+    );
+    expect(restoredCenter?.strokeStyle).toBe("center");
+    expect(restoredCenter?.groupIds).toEqual([userGroupId]);
+
+    const restoredPhantom = restoredNonDeleted.find(
+      (el) => el.id === phantomEllipse.id,
+    );
+    expect(restoredPhantom?.strokeStyle).toBe("phantom");
+
+    expect(restored.appState.engineeringScale).toEqual({
+      pixelsPerUnit: 2,
+      unit: "mm",
+      precision: 1,
+      showScaleBar: true,
+    });
+    expect(restored.appState.engineeringGridMode).toBe("polar");
+
+    // Edge cases via restoreElements:
+    // 1. Deleted baked group stays deleted instead of resurrecting
+    const parsedExport = JSON.parse(json);
+    const linearCarrier = parsedExport.elements.find(
+      (el: ExcalidrawElement) =>
+        el.customData?.engineeringSource?.element?.id === linearDim.id,
+    );
+    const linearBakedGid =
+      linearCarrier.customData.engineeringSource.bakedGroupId;
+    const withDeletedGroup = parsedExport.elements.map(
+      (el: ExcalidrawElement) =>
+        el.groupIds.includes(linearBakedGid) ? { ...el, isDeleted: true } : el,
+    );
+    const unbakedDeleted = restoreElements(withDeletedGroup, null);
+    const deletedLinearResult = unbakedDeleted.find(
+      (el) => el.id === linearDim.id,
+    );
+    expect(deletedLinearResult?.isDeleted).toBe(true);
+
+    // 2. Ungrouped/mismatched baked primitives (where bakedGroupId was removed) stay
+    // as standard primitives and get stale engineeringSource stripped
+    const withBrokenGroup = parsedExport.elements.map((el: ExcalidrawElement) =>
+      el.groupIds.includes(linearBakedGid)
+        ? { ...el, groupIds: [userGroupId] }
+        : el,
+    );
+    const unbakedBroken = restoreElements(withBrokenGroup, null);
+    expect(unbakedBroken.some((el) => el.id === linearDim.id)).toBe(false);
+    expect(
+      unbakedBroken.every(
+        (el) => el.customData?.engineeringSource === undefined,
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps exported file size compact and stable across repeated save/load round-trips", async () => {
+    await render(<Excalidraw />);
+
+    const elements: ExcalidrawElement[] = [];
+
+    for (let i = 0; i < 10; i++) {
+      elements.push(
+        newElementWith(
+          API.createElement({
+            type: "arrow",
+            x: 50,
+            y: 60 + i * 80,
+            points: [
+              pointFrom<LocalPoint>(0, 0),
+              pointFrom<LocalPoint>(160, 0),
+            ],
+            startArrowhead: "arch_tick",
+            endArrowhead: "arch_tick",
+          }),
+          {
+            customData: {
+              engineering: {
+                kind: "dimension_linear",
+                offset: 24,
+                extGap: 6,
+                extOvershoot: 6,
+              },
+            },
+          },
+        ),
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      elements.push(
+        newElementWith(
+          API.createElement({
+            type: "line",
+            x: 280,
+            y: 60 + i * 100,
+            points: [
+              pointFrom<LocalPoint>(60, 0),
+              pointFrom<LocalPoint>(0, 0),
+              pointFrom<LocalPoint>(0, 60),
+            ],
+          }),
+          {
+            customData: {
+              engineering: {
+                kind: "dimension_angular",
+                arcRadius: 32,
+              },
+            },
+          },
+        ),
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      elements.push(
+        newElementWith(
+          API.createElement({
+            type: "arrow",
+            x: 440,
+            y: 60 + i * 80,
+            points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(50, 0)],
+            startArrowhead: "arrow",
+            endArrowhead: "arrow",
+          }),
+          {
+            customData: {
+              engineering: {
+                kind: "dimension_radial",
+                mode: "diameter",
+              },
+            },
+          },
+        ),
+      );
+    }
+    for (let i = 0; i < 10; i++) {
+      elements.push(
+        API.createElement({
+          type: i % 2 === 0 ? "rectangle" : "ellipse",
+          x: 560,
+          y: 60 + i * 70,
+          width: 80,
+          height: 45,
+          strokeStyle: i % 2 === 0 ? "center" : "phantom",
+        }),
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      elements.push(
+        API.createElement({
+          type: "arrow",
+          x: 700,
+          y: 60 + i * 70,
+          points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(90, 0)],
+          startArrowhead: "arch_tick",
+          endArrowhead: "arch_tick",
+        }),
+      );
+    }
+    for (let i = 0; i < 10; i++) {
+      elements.push(
+        API.createElement({
+          type: "rectangle",
+          x: 840,
+          y: 60 + i * 70,
+          width: 70,
+          height: 40,
+        }),
+      );
+    }
+
+    API.setElements(elements);
+
+    const json1 = serializeAsJSON(
+      h.app.scene.getElementsIncludingDeleted(),
+      h.state,
+      {},
+      "local",
+    );
+    const parsed1 = JSON.parse(json1);
+
+    // Exactly 35 baked elements -> 35 engineeringSource entries (10+5+5+10+5), 0 for plain rects
+    const carriers = parsed1.elements.filter(
+      (el: ExcalidrawElement) => el.customData?.engineeringSource !== undefined,
+    );
+    expect(carriers).toHaveLength(35);
+
+    // Compute baseline size with engineeringSource stripped
+    const stripped1 = JSON.stringify(
+      {
+        ...parsed1,
+        elements: parsed1.elements.map((el: ExcalidrawElement) => {
+          if (!el.customData || !("engineeringSource" in el.customData)) {
+            return el;
+          }
+          const { engineeringSource: _removed, ...rest } = el.customData;
+          return Object.keys(rest).length > 0
+            ? { ...el, customData: rest }
+            : (({ customData: _c, ...elementRest }) => elementRest)(el);
+        }),
+      },
+      null,
+      2,
+    );
+    expect(json1.length).toBeLessThan(300_000);
+    expect(json1.length / stripped1.length).toBeLessThan(1.6);
+
+    // Round-trip 1 -> 2 -> 3
+    const loaded1 = await loadFromBlob(
+      new File([json1], "size-test-1.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    expect(loaded1.elements).toHaveLength(elements.length);
+    expect(
+      loaded1.elements.every(
+        (el) => el.customData?.engineeringSource === undefined,
+      ),
+    ).toBe(true);
+
+    const json2 = serializeAsJSON(
+      loaded1.elements,
+      loaded1.appState,
+      loaded1.files,
+      "local",
+    );
+    const parsed2 = JSON.parse(json2);
+    for (const el of parsed2.elements) {
+      if (el.customData?.engineeringSource) {
+        expect(
+          el.customData.engineeringSource.element.customData?.engineeringSource,
+        ).toBeUndefined();
+      }
+    }
+
+    const loaded2 = await loadFromBlob(
+      new File([json2], "size-test-2.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    const json3 = serializeAsJSON(
+      loaded2.elements,
+      loaded2.appState,
+      loaded2.files,
+      "local",
+    );
+
+    expect(Math.abs(json2.length - json1.length)).toBeLessThan(256);
+    expect(Math.abs(json3.length - json1.length)).toBeLessThan(256);
   });
 });

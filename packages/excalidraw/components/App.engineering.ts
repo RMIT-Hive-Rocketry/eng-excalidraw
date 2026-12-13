@@ -181,6 +181,10 @@ export const ANGULAR_STEP_1_LABEL = "1/3: Click vertex";
 export const ANGULAR_STEP_2_LABEL = "2/3: Click 1st ray";
 export const ANGULAR_STEP_3_LABEL = "3/3: Click 2nd ray (Shift: 10°)";
 
+const SYMBOL_PORT_GRID_CELL_SIZE = 64;
+
+const getSymbolPortCellKey = (cx: number, cy: number): string => `${cx},${cy}`;
+
 export type EngineeringLiveOverlay =
   | {
       kind: "line";
@@ -274,6 +278,15 @@ export class AppEngineering {
   private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
+  private symbolPortGridCache: {
+    nonce: number;
+    ports: readonly [number, number][];
+    cells: Map<string, [number, number][]>;
+  } | null = null;
+  private pidDesignatorCache: {
+    nonce: number;
+    values: Map<PidSymbolId, string>;
+  } | null = null;
   private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
   private pinnedPalettesLoaded = false;
   private pinnedPaletteViewModes: Readonly<
@@ -1225,13 +1238,17 @@ export class AppEngineering {
     return [gx, gy];
   };
 
-  private findNearestSymbolPort = (
-    x: number,
-    y: number,
-  ): [number, number] | null => {
-    const threshold = 14 / this.app.state.zoom.value;
-    let bestPort: [number, number] | null = null;
-    let bestDist = threshold;
+  private getSymbolPortGrid = (): {
+    ports: readonly [number, number][];
+    cells: Map<string, [number, number][]>;
+  } => {
+    const nonce = this.app.scene.getSceneNonce();
+    if (nonce !== undefined && this.symbolPortGridCache?.nonce === nonce) {
+      return this.symbolPortGridCache;
+    }
+
+    const ports: [number, number][] = [];
+    const cells = new Map<string, [number, number][]>();
 
     for (const el of this.app.scene.getNonDeletedElements()) {
       if (getEngineeringData(el)?.kind !== "symbol_port") {
@@ -1239,14 +1256,104 @@ export class AppEngineering {
       }
       const px = el.x + el.width / 2;
       const py = el.y + el.height / 2;
-      const dist = Math.hypot(px - x, py - y);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        bestPort = [px, py];
+      const point: [number, number] = [px, py];
+      ports.push(point);
+
+      const cx = Math.floor(px / SYMBOL_PORT_GRID_CELL_SIZE);
+      const cy = Math.floor(py / SYMBOL_PORT_GRID_CELL_SIZE);
+      const key = getSymbolPortCellKey(cx, cy);
+      const bucket = cells.get(key);
+      if (bucket) {
+        bucket.push(point);
+      } else {
+        cells.set(key, [point]);
+      }
+    }
+
+    const result = { ports, cells };
+    if (nonce !== undefined) {
+      this.symbolPortGridCache = { nonce, ...result };
+    }
+    return result;
+  };
+
+  public findNearestSymbolPort = (
+    x: number,
+    y: number,
+  ): [number, number] | null => {
+    const { ports, cells } = this.getSymbolPortGrid();
+    if (ports.length === 0) {
+      return null;
+    }
+
+    const threshold = 14 / this.app.state.zoom.value;
+    let bestPort: [number, number] | null = null;
+    let bestDistSq = threshold * threshold;
+
+    const minCx = Math.floor((x - threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
+    const maxCx = Math.floor((x + threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
+    const minCy = Math.floor((y - threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
+    const maxCy = Math.floor((y + threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
+    const cellCount = (maxCx - minCx + 1) * (maxCy - minCy + 1);
+
+    if (cellCount > ports.length) {
+      for (const point of ports) {
+        const dx = point[0] - x;
+        const dy = point[1] - y;
+        const distSq = dx * dx + dy * dy;
+        if (distSq <= bestDistSq) {
+          bestDistSq = distSq;
+          bestPort = point;
+        }
+      }
+      return bestPort;
+    }
+
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        const bucket = cells.get(getSymbolPortCellKey(cx, cy));
+        if (!bucket) {
+          continue;
+        }
+        for (const point of bucket) {
+          const dx = point[0] - x;
+          const dy = point[1] - y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq <= bestDistSq) {
+            bestDistSq = distSq;
+            bestPort = point;
+          }
+        }
       }
     }
 
     return bestPort;
+  };
+
+  public getNextPidDesignator = (symbolId: PidSymbolId): string => {
+    const nonce = this.app.scene.getSceneNonce();
+    if (nonce === undefined) {
+      return getNextPidDesignator(
+        this.app.scene.getNonDeletedElements(),
+        symbolId,
+      );
+    }
+
+    if (this.pidDesignatorCache?.nonce === nonce) {
+      const cached = this.pidDesignatorCache.values.get(symbolId);
+      if (cached !== undefined) {
+        return cached;
+      }
+    } else {
+      this.pidDesignatorCache = { nonce, values: new Map() };
+    }
+
+    const designator = getNextPidDesignator(
+      this.app.scene.getNonDeletedElements(),
+      symbolId,
+    );
+    this.pidDesignatorCache.values.set(symbolId, designator);
+    return designator;
   };
 
   public handlePointerDown = (
@@ -1993,8 +2100,7 @@ export class AppEngineering {
             this.pidLabelsEnabled &&
             this.pendingPidSymbolId
           ) {
-            const designator = getNextPidDesignator(
-              this.app.scene.getNonDeletedElements(),
+            const designator = this.getNextPidDesignator(
               this.pendingPidSymbolId,
             );
             layout = applyPidLabelToLayout(layout, designator);
@@ -2104,10 +2210,7 @@ export class AppEngineering {
           this.pidLabelsEnabled &&
           this.pendingPidSymbolId
         ) {
-          const designator = getNextPidDesignator(
-            this.app.scene.getNonDeletedElements(),
-            this.pendingPidSymbolId,
-          );
+          const designator = this.getNextPidDesignator(this.pendingPidSymbolId);
           layout = applyPidLabelToLayout(layout, designator);
         }
         return {
@@ -2305,7 +2408,7 @@ export class AppEngineering {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
       const labelDesignator = this.pidLabelsEnabled
-        ? getNextPidDesignator(this.app.scene.getNonDeletedElements(), symbolId)
+        ? this.getNextPidDesignator(symbolId)
         : undefined;
       this.insertSchematicSymbol(
         symbol,
@@ -2325,7 +2428,7 @@ export class AppEngineering {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
       const labelDesignator = this.pidLabelsEnabled
-        ? getNextPidDesignator(this.app.scene.getNonDeletedElements(), symbolId)
+        ? this.getNextPidDesignator(symbolId)
         : undefined;
       this.insertSchematicLayout(
         computeDraggedSchematicLayout(symbol, start, end),

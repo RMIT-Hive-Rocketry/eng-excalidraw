@@ -19,6 +19,9 @@ import {
   ELECTRICAL_SYMBOLS_IEC,
   PID_SYMBOLS,
   computeDraggedSchematicLayout,
+  fromAlphaSequence,
+  getNextBalloonNumber,
+  parseBalloonLabel,
 } from "@excalidraw/engineering";
 import { pointFrom, type GlobalPoint } from "@excalidraw/math";
 
@@ -1409,5 +1412,201 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(boundInductorText?.originalText).toBe("10mH");
     expect(boundInductorText?.strokeColor).toBe("#ffffff");
     expect(inductorRect?.height).toBe(20);
+  });
+
+  it("parses balloon labels cleanly and tracks highest balloon across deletions, renames, manual overrides, and prefix switches", async () => {
+    // Unit checks for parsing helpers & getNextBalloonNumber
+    expect(fromAlphaSequence("A")).toBe(1);
+    expect(fromAlphaSequence("Z")).toBe(26);
+    expect(fromAlphaSequence("AA")).toBe(27);
+    expect(fromAlphaSequence("B-1")).toBeNull();
+
+    expect(parseBalloonLabel("12", "", "numeric")).toBe(12);
+    expect(parseBalloonLabel("B-04", "B-", "numeric")).toBe(4);
+    expect(parseBalloonLabel("D-AB", "D-", "alpha")).toBe(28);
+    expect(parseBalloonLabel("4", "B-", "numeric")).toBeNull();
+
+    expect(
+      getNextBalloonNumber(
+        [
+          {
+            id: "b1",
+            type: "ellipse",
+            customData: {
+              engineering: {
+                kind: "balloon",
+                number: 1,
+                prefix: "",
+                style: "numeric",
+              },
+            },
+            boundElements: [{ type: "text", id: "t1" }],
+          },
+          {
+            id: "t1",
+            type: "text",
+            containerId: "b1",
+            originalText: "9",
+            text: "9",
+          },
+          {
+            id: "b2",
+            type: "ellipse",
+            isDeleted: true,
+            customData: {
+              engineering: {
+                kind: "balloon",
+                number: 42,
+                prefix: "",
+                style: "numeric",
+              },
+            },
+          },
+        ],
+        "",
+        "numeric",
+      ),
+    ).toBe(10);
+
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const getBalloons = () =>
+      h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.customData?.engineering?.kind === "balloon");
+
+    // 1. Place balloons 1, 2, 3 -> counter becomes 4
+    act(() => {
+      h.app.setActiveTool({ type: "balloon" });
+    });
+    mouse.clickAt(100, 120);
+    mouse.clickAt(180, 120);
+    mouse.clickAt(260, 120);
+    expect(getBalloons()).toHaveLength(3);
+    expect(h.state.engineeringBalloonCounter).toBe(4);
+
+    // 2. Delete balloon 3 -> counter drops to 3, placing next creates "3"
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    const balloon3 = getBalloons()[2];
+    API.setSelectedElements([balloon3]);
+    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
+    expect(getBalloons()).toHaveLength(2);
+    expect(h.state.engineeringBalloonCounter).toBe(3);
+
+    act(() => {
+      h.app.setActiveTool({ type: "balloon" });
+    });
+    mouse.clickAt(260, 120);
+    expect(getBalloons()).toHaveLength(3);
+    expect(
+      getBoundTextElement(
+        getBalloons()[2],
+        h.app.scene.getNonDeletedElementsMap(),
+      )?.text,
+    ).toBe("3");
+    expect(h.state.engineeringBalloonCounter).toBe(4);
+
+    // 3. Delete middle balloon 2 -> highest is still 3, so counter remains 4
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    API.setSelectedElements([getBalloons()[1]]);
+    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
+    expect(getBalloons()).toHaveLength(2);
+    expect(h.state.engineeringBalloonCounter).toBe(4);
+
+    // 4. Double-click balloon 3 and rename to "10" -> counter updates to 11 + metadata syncs
+    mouse.doubleClickAt(260, 120);
+    const renameUpEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.input(renameUpEditor, { target: { value: "10" } });
+    fireEvent.keyDown(renameUpEditor, { key: KEYS.ESCAPE });
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    expect(h.state.engineeringBalloonCounter).toBe(11);
+    expect(getBalloons()[1].customData?.engineering?.number).toBe(10);
+
+    // 5. Rename "10" down to "2" -> counter drops to 3, next placement creates "3"
+    mouse.doubleClickAt(260, 120);
+    const renameDownEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.input(renameDownEditor, { target: { value: "2" } });
+    fireEvent.keyDown(renameDownEditor, { key: KEYS.ESCAPE });
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    expect(h.state.engineeringBalloonCounter).toBe(3);
+
+    act(() => {
+      h.app.setActiveTool({ type: "balloon" });
+    });
+    mouse.clickAt(340, 120);
+    expect(
+      getBoundTextElement(
+        getBalloons()[2],
+        h.app.scene.getNonDeletedElementsMap(),
+      )?.text,
+    ).toBe("3");
+    expect(h.state.engineeringBalloonCounter).toBe(4);
+
+    // 6. Prefix switch in sidebar updates counter per prefix and restores on return
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    API.setAppState({
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
+      },
+    });
+    const prefixInput = await screen.findByPlaceholderText("B-");
+    fireEvent.change(prefixInput, { target: { value: "B-" } });
+    expect(h.state.engineeringBalloonPrefix).toBe("B-");
+    expect(h.state.engineeringBalloonCounter).toBe(1);
+
+    fireEvent.change(prefixInput, { target: { value: "" } });
+    expect(h.state.engineeringBalloonPrefix).toBe("");
+    expect(h.state.engineeringBalloonCounter).toBe(4);
+
+    // 7. Manual number override is preserved across unrelated scene additions
+    API.setAppState({ engineeringBalloonCounter: 8 });
+    act(() => {
+      h.app.insertNewElement(
+        API.createElement({
+          type: "rectangle",
+          x: 500,
+          y: 300,
+          width: 40,
+          height: 40,
+        }),
+      );
+    });
+    expect(h.state.engineeringBalloonCounter).toBe(8);
+    act(() => {
+      h.app.setActiveTool({ type: "balloon" });
+    });
+    mouse.clickAt(420, 120);
+    expect(
+      getBoundTextElement(
+        getBalloons()[3],
+        h.app.scene.getNonDeletedElementsMap(),
+      )?.text,
+    ).toBe("8");
+    expect(h.state.engineeringBalloonCounter).toBe(9);
+
+    // 8. Deleting all balloons resets counter to 1
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    API.setSelectedElements(getBalloons());
+    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
+    expect(getBalloons()).toHaveLength(0);
+    expect(h.state.engineeringBalloonCounter).toBe(1);
   });
 });

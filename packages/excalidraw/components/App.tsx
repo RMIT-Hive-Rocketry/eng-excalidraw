@@ -3078,10 +3078,13 @@ class App extends React.Component<AppProps, AppState> {
     let didUpdate = false;
 
     let editingTextElement: AppState["editingTextElement"] | null = null;
+    this.engineering.clearPendingSyncedBalloonCounter();
     if (actionResult.elements) {
       this.scene.replaceAllElements(actionResult.elements);
       didUpdate = true;
     }
+    const syncedBalloonCounter =
+      this.engineering.consumePendingSyncedBalloonCounter();
 
     if (actionResult.loadFonts) {
       this.fonts.refreshSceneFonts(
@@ -3138,6 +3141,9 @@ class App extends React.Component<AppProps, AppState> {
         return {
           ...prevAppState,
           ...actionAppState,
+          ...(syncedBalloonCounter !== null
+            ? { engineeringBalloonCounter: syncedBalloonCounter }
+            : {}),
           // NOTE this will prevent opening context menu using an action
           // or programmatically from the host, so it will need to be
           // rewritten later
@@ -3831,6 +3837,9 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.scene.onUpdate(this.triggerRender);
+    this.scene.onUpdate(() => {
+      this.engineering.syncBalloonCounterFromScene();
+    });
     this.addEventListeners();
 
     if (this.props.autoFocus && this.excalidrawContainerRef.current) {

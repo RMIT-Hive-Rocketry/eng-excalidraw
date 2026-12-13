@@ -357,6 +357,12 @@ export class AppText {
 
         const isDeleted = !nextOriginalText.trim();
         updateElement(nextOriginalText, isDeleted);
+        if (!isDeleted) {
+          this.app.engineering.syncBalloonMetadataFromText(
+            element,
+            nextOriginalText,
+          );
+        }
 
         // keyboard-submit keeps focus on the edited object. For bound text, keep
         // the container selected even if the text becomes empty and is deleted.

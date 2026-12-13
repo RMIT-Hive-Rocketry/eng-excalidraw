@@ -40,6 +40,8 @@ import {
   getNextBalloonNumber,
   getPidSymbolById,
   isDrawingScaleCalibrated,
+  parseBalloonLabel,
+  parseBalloonTextParts,
   parseDimensionLengthInput,
   snapDragEndToOrthogonal,
   snapPointToAngleIncrement,
@@ -180,6 +182,8 @@ export class AppEngineering {
   private electricalStandard: ElectricalStandard = "ansi";
   private electricalStandardLoaded = false;
   private editingDimensionId: string | null = null;
+  private lastBalloonFingerprint = "";
+  private pendingSyncedBalloonCounter: number | null = null;
 
   constructor(private app: App) {}
 
@@ -937,6 +941,7 @@ export class AppEngineering {
       const nextExisting = getNextBalloonNumber(
         this.app.scene.getNonDeletedElements(),
         prefix,
+        style,
       );
       const num = Math.max(
         this.app.state.engineeringBalloonCounter,
@@ -1250,6 +1255,117 @@ export class AppEngineering {
     }
 
     return null;
+  };
+
+  private computeBalloonFingerprint = (): string => {
+    const elements = this.app.scene.getNonDeletedElements();
+    const textByContainer = new Map<string, string>();
+    for (const el of elements) {
+      if (el.type === "text" && el.containerId) {
+        textByContainer.set(el.containerId, el.originalText ?? el.text ?? "");
+      }
+    }
+    const entries: string[] = [];
+    for (const el of elements) {
+      const eng = getEngineeringData(el);
+      if (eng?.kind !== "balloon") {
+        continue;
+      }
+      const liveText = textByContainer.get(el.id);
+      if (liveText !== undefined) {
+        entries.push(`${el.id}:${liveText}`);
+      } else {
+        entries.push(
+          `${el.id}:${eng.prefix ?? ""}:${eng.style ?? "numeric"}:${
+            eng.number
+          }`,
+        );
+      }
+    }
+    return entries.join("|");
+  };
+
+  public syncBalloonCounterFromScene = (force = false): void => {
+    const fingerprint = this.computeBalloonFingerprint();
+    if (!force && fingerprint === this.lastBalloonFingerprint) {
+      return;
+    }
+    this.lastBalloonFingerprint = fingerprint;
+    const prefix = this.app.state.engineeringBalloonPrefix || "";
+    const style = this.app.state.engineeringBalloonStyle || "numeric";
+    const nextNum = getNextBalloonNumber(
+      this.app.scene.getNonDeletedElements(),
+      prefix,
+      style,
+    );
+    this.pendingSyncedBalloonCounter = nextNum;
+    if (this.app.state.engineeringBalloonCounter !== nextNum) {
+      this.app.setState({ engineeringBalloonCounter: nextNum });
+    }
+  };
+
+  public clearPendingSyncedBalloonCounter = (): void => {
+    this.pendingSyncedBalloonCounter = null;
+  };
+
+  public consumePendingSyncedBalloonCounter = (): number | null => {
+    const val = this.pendingSyncedBalloonCounter;
+    this.pendingSyncedBalloonCounter = null;
+    return val;
+  };
+
+  public syncBalloonMetadataFromText = (
+    textElement: ExcalidrawElement,
+    nextText: string,
+  ): void => {
+    if (!("containerId" in textElement) || !textElement.containerId) {
+      return;
+    }
+    const container = this.app.scene.getNonDeletedElement(
+      textElement.containerId,
+    );
+    const eng = getEngineeringData(container);
+    if (!container || eng?.kind !== "balloon") {
+      return;
+    }
+    const curPrefix = eng.prefix ?? "";
+    const curStyle = eng.style ?? "numeric";
+    const parsedNum = parseBalloonLabel(nextText, curPrefix, curStyle);
+    if (parsedNum !== null) {
+      if (eng.number !== parsedNum) {
+        this.app.scene.mutateElement(container, {
+          customData: {
+            ...container.customData,
+            engineering: {
+              ...eng,
+              number: parsedNum,
+            },
+          },
+        });
+      }
+      return;
+    }
+    const parts = parseBalloonTextParts(nextText, curStyle);
+    if (!parts) {
+      return;
+    }
+    if (
+      eng.prefix !== parts.prefix ||
+      eng.number !== parts.number ||
+      eng.style !== parts.style
+    ) {
+      this.app.scene.mutateElement(container, {
+        customData: {
+          ...container.customData,
+          engineering: {
+            kind: "balloon",
+            prefix: parts.prefix,
+            number: parts.number,
+            style: parts.style,
+          },
+        },
+      });
+    }
   };
 
   public insertElectricalSymbol = (

@@ -2,6 +2,7 @@ import clsx from "clsx";
 
 import {
   ENGINEERING_UNITS,
+  getNextBalloonNumber,
   type EngineeringGridMode,
   type EngineeringUnit,
 } from "@excalidraw/engineering";
@@ -210,9 +211,17 @@ export const EngineeringSidebar = () => {
               value={appState.engineeringBalloonPrefix}
               maxLength={8}
               placeholder="B-"
-              onChange={(e) =>
-                setAppState({ engineeringBalloonPrefix: e.target.value })
-              }
+              onChange={(e) => {
+                const nextPrefix = e.target.value;
+                setAppState({
+                  engineeringBalloonPrefix: nextPrefix,
+                  engineeringBalloonCounter: getNextBalloonNumber(
+                    app.scene.getNonDeletedElements(),
+                    nextPrefix,
+                    appState.engineeringBalloonStyle,
+                  ),
+                });
+              }}
             />
           </label>
           <label>
@@ -233,13 +242,17 @@ export const EngineeringSidebar = () => {
             <span>{t("engineering.balloonStyleLabel")}</span>
             <select
               value={appState.engineeringBalloonStyle}
-              onChange={(e) =>
+              onChange={(e) => {
+                const nextStyle = e.target.value as "numeric" | "alpha";
                 setAppState({
-                  engineeringBalloonStyle: e.target.value as
-                    | "numeric"
-                    | "alpha",
-                })
-              }
+                  engineeringBalloonStyle: nextStyle,
+                  engineeringBalloonCounter: getNextBalloonNumber(
+                    app.scene.getNonDeletedElements(),
+                    appState.engineeringBalloonPrefix,
+                    nextStyle,
+                  ),
+                });
+              }}
             >
               <option value="numeric">1, 2, 3</option>
               <option value="alpha">A, B, C</option>

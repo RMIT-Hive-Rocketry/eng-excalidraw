@@ -327,23 +327,131 @@ export const computeLeaderPoints = (
   ];
 };
 
+export const fromAlphaSequence = (alpha: string): number | null => {
+  const cleaned = alpha.trim().toUpperCase();
+  if (!/^[A-Z]+$/.test(cleaned)) {
+    return null;
+  }
+  let num = 0;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    num = num * 26 + (cleaned.charCodeAt(i) - 64);
+  }
+  return Number.isSafeInteger(num) && num >= 1 ? num : null;
+};
+
+export const parseBalloonLabel = (
+  label: string,
+  expectedPrefix = "",
+  style: "numeric" | "alpha" = "numeric",
+): number | null => {
+  const trimmed = label.trim();
+  if (!trimmed) {
+    return null;
+  }
+  let core = trimmed;
+  if (expectedPrefix) {
+    if (!trimmed.startsWith(expectedPrefix)) {
+      return null;
+    }
+    core = trimmed.slice(expectedPrefix.length).trim();
+  }
+  if (!core) {
+    return null;
+  }
+  if (style === "alpha") {
+    return fromAlphaSequence(core);
+  }
+  if (!/^\d+$/.test(core)) {
+    return null;
+  }
+  const num = Number(core);
+  return Number.isSafeInteger(num) && num >= 1 ? num : null;
+};
+
+export const parseBalloonTextParts = (
+  label: string,
+  fallbackStyle: "numeric" | "alpha" = "numeric",
+): { prefix: string; number: number; style: "numeric" | "alpha" } | null => {
+  const trimmed = label.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const numMatch = /^(.*?)(\d+)$/.exec(trimmed);
+  if (numMatch) {
+    const num = Number(numMatch[2]);
+    if (Number.isSafeInteger(num) && num >= 1) {
+      return {
+        prefix: numMatch[1],
+        number: num,
+        style: "numeric",
+      };
+    }
+  }
+  if (fallbackStyle === "alpha") {
+    const alphaMatch = /^([^A-Za-z]*)([A-Za-z]+)$/.exec(trimmed);
+    if (alphaMatch) {
+      const num = fromAlphaSequence(alphaMatch[2]);
+      if (num !== null) {
+        return {
+          prefix: alphaMatch[1],
+          number: num,
+          style: "alpha",
+        };
+      }
+    }
+  }
+  return null;
+};
+
 export const getNextBalloonNumber = (
   elements: readonly {
+    id?: string;
+    type?: string;
+    containerId?: string | null;
+    text?: string;
+    originalText?: string;
+    boundElements?: readonly { type: string; id: string }[] | null;
     isDeleted?: boolean;
     customData?: Record<string, any>;
   }[],
   prefix = "",
+  style: "numeric" | "alpha" = "numeric",
 ): number => {
+  const boundTextByContainerId = new Map<string, string>();
+  for (const el of elements) {
+    if (el.isDeleted) {
+      continue;
+    }
+    if (el.type === "text" && el.containerId) {
+      boundTextByContainerId.set(
+        el.containerId,
+        el.originalText ?? el.text ?? "",
+      );
+    }
+  }
+
   let maxNum = 0;
   for (const el of elements) {
     if (el.isDeleted) {
       continue;
     }
     const eng = getEngineeringData(el);
-    if (eng?.kind === "balloon" && (eng.prefix ?? "") === prefix) {
-      if (eng.number > maxNum) {
-        maxNum = eng.number;
+    if (eng?.kind !== "balloon") {
+      continue;
+    }
+
+    let parsedNum: number | null = null;
+    const liveText = el.id ? boundTextByContainerId.get(el.id) : undefined;
+    if (liveText !== undefined) {
+      parsedNum = parseBalloonLabel(liveText, prefix, style);
+    } else if (!el.boundElements?.some((bound) => bound.type === "text")) {
+      if ((eng.prefix ?? "") === prefix && (eng.style ?? "numeric") === style) {
+        parsedNum = eng.number;
       }
+    }
+
+    if (parsedNum !== null && parsedNum > maxNum) {
+      maxNum = parsedNum;
     }
   }
   return maxNum + 1;

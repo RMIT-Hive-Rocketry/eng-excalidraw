@@ -24,6 +24,7 @@ import {
 } from "@excalidraw/math";
 
 import { getCenterForBounds } from "@excalidraw/common";
+import { getEngineeringData } from "@excalidraw/engineering";
 
 import type { LineSegment, LocalPoint, Radians } from "@excalidraw/math";
 import type { MapEntry, Mutable } from "@excalidraw/common/utility-types";
@@ -42,6 +43,7 @@ import {
   isPointInsideBindable,
 } from "./collision";
 import { distanceToElement } from "./distance";
+import { findDimensionSnapTarget } from "./engineeringSnap";
 import {
   HEADING_DOWN,
   HEADING_LEFT,
@@ -164,6 +166,110 @@ export const isBindingEnabled = (appState: {
   return appState.isBindingEnabled;
 };
 
+const bindOrUnbindLinearDimension = (
+  arrow: NonDeleted<ExcalidrawArrowElement>,
+  draggingPoints: PointsPositionUpdates,
+  scene: Scene,
+  appState: Pick<ElementsState, "isBindingEnabled" | "zoom">,
+): void => {
+  const elementsMap = scene.getNonDeletedElementsMap();
+  const elements = scene.getNonDeletedElements();
+  const hasExplicitPoints = draggingPoints.size > 0;
+  const checkStart = !hasExplicitPoints || draggingPoints.has(0);
+  const checkEnd =
+    !hasExplicitPoints || draggingPoints.has(arrow.points.length - 1);
+
+  const updates: PointsPositionUpdates = new Map();
+
+  for (const [startOrEnd, shouldCheck, pointIdx] of [
+    ["start", checkStart, 0],
+    ["end", checkEnd, arrow.points.length - 1],
+  ] as const) {
+    if (!shouldCheck) {
+      continue;
+    }
+
+    const bindingField = startOrEnd === "start" ? "startBinding" : "endBinding";
+    const candidateLocalPoint =
+      draggingPoints.get(pointIdx)?.point ?? arrow.points[pointIdx];
+    const [gx, gy] = LinearElementEditor.getPointGlobalCoordinates(
+      arrow,
+      candidateLocalPoint,
+      elementsMap,
+    );
+
+    if (!appState.isBindingEnabled) {
+      unbindBindingElement(arrow, startOrEnd, scene);
+      continue;
+    }
+
+    const existingBinding = arrow[bindingField];
+    if (!hasExplicitPoints && existingBinding) {
+      const existingTarget = elementsMap.get(existingBinding.elementId);
+      if (existingTarget && isBindableElement(existingTarget)) {
+        const expected = getGlobalFixedPointForBindableElement(
+          existingBinding.fixedPoint,
+          existingTarget,
+          elementsMap,
+        );
+        const keepThreshold = Math.max(
+          2,
+          14 / Math.max(appState.zoom.value, 0.05),
+        );
+        if (Math.hypot(expected[0] - gx, expected[1] - gy) <= keepThreshold) {
+          continue;
+        }
+      }
+    }
+
+    const snap = findDimensionSnapTarget(
+      gx,
+      gy,
+      elements,
+      elementsMap,
+      appState.zoom.value,
+      arrow.id,
+    );
+
+    if (snap?.element && snap.fixedPoint) {
+      bindBindingElementToFixedPoint(
+        arrow,
+        snap.element,
+        startOrEnd,
+        snap.fixedPoint,
+        scene,
+        "inside",
+      );
+      const boundLocal = updateBoundPoint(
+        arrow,
+        bindingField,
+        arrow[bindingField],
+        snap.element,
+        elementsMap,
+      );
+      if (boundLocal) {
+        updates.set(pointIdx, { point: boundLocal });
+      }
+    } else {
+      unbindBindingElement(arrow, startOrEnd, scene);
+      if (snap) {
+        const snappedLocal = LinearElementEditor.createPointAt(
+          arrow,
+          elementsMap,
+          snap.point[0],
+          snap.point[1],
+          null,
+        );
+        updates.set(pointIdx, { point: snappedLocal });
+      }
+    }
+  }
+
+  if (updates.size > 0) {
+    LinearElementEditor.movePoints(arrow, scene, updates);
+  }
+};
+
 export const bindOrUnbindBindingElement = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
   draggingPoints: PointsPositionUpdates,
@@ -188,6 +294,11 @@ export const bindOrUnbindBindingElement = (
     gridSize?: NullableGridSize;
   },
 ) => {
+  if (getEngineeringData(arrow)?.kind === "dimension_linear") {
+    bindOrUnbindLinearDimension(arrow, draggingPoints, scene, appState);
+    return;
+  }
+
   const { start, end } = getBindingStrategyForDraggingBindingElementEndpoints(
     arrow,
     draggingPoints,
@@ -1955,6 +2066,12 @@ const updateArrowBindings = (
       threshold: maxBindingDistance_simple(appState.zoom),
     });
   const strategyName = startOrEnd === "startBinding" ? "start" : "end";
+  if (getEngineeringData(latestElement)?.kind === "dimension_linear") {
+    if (!hit) {
+      unbindBindingElement(latestElement, strategyName, scene);
+    }
+    return;
+  }
   unbindBindingElement(latestElement, strategyName, scene);
   if (hit) {
     const pointIdx =
@@ -3783,6 +3900,7 @@ export const bindBindingElementToFixedPoint = (
   startOrEnd: "start" | "end",
   fixedPoint: FixedPoint,
   scene: Scene,
+  mode: BindMode = "orbit",
 ): void => {
   applyBinding(
     arrow,
@@ -3790,7 +3908,7 @@ export const bindBindingElementToFixedPoint = (
     {
       elementId: bindableElement.id,
       fixedPoint: normalizeFixedPoint(fixedPoint),
-      mode: "orbit",
+      mode,
     },
     startOrEnd,
     scene,

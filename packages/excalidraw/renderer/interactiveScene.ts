@@ -2181,7 +2181,53 @@ const _renderInteractiveScene = ({
         engOverlay.end[0] + appState.scrollX,
         engOverlay.end[1] + appState.scrollY,
       );
+      if (engOverlay.ext1) {
+        context.moveTo(
+          engOverlay.ext1[0][0] + appState.scrollX,
+          engOverlay.ext1[0][1] + appState.scrollY,
+        );
+        context.lineTo(
+          engOverlay.ext1[1][0] + appState.scrollX,
+          engOverlay.ext1[1][1] + appState.scrollY,
+        );
+      }
+      if (engOverlay.ext2) {
+        context.moveTo(
+          engOverlay.ext2[0][0] + appState.scrollX,
+          engOverlay.ext2[0][1] + appState.scrollY,
+        );
+        context.lineTo(
+          engOverlay.ext2[1][0] + appState.scrollX,
+          engOverlay.ext2[1][1] + appState.scrollY,
+        );
+      }
       context.stroke();
+
+      const snapRadius = 5 / appState.zoom.value;
+      if (engOverlay.snappedStart) {
+        context.setLineDash([]);
+        context.beginPath();
+        context.arc(
+          engOverlay.snappedStart[0] + appState.scrollX,
+          engOverlay.snappedStart[1] + appState.scrollY,
+          snapRadius,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
+      if (engOverlay.snappedEnd) {
+        context.setLineDash([]);
+        context.beginPath();
+        context.arc(
+          engOverlay.snappedEnd[0] + appState.scrollX,
+          engOverlay.snappedEnd[1] + appState.scrollY,
+          snapRadius,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
 
       const midX =
         (engOverlay.start[0] + engOverlay.end[0]) / 2 + appState.scrollX;
@@ -2197,6 +2243,30 @@ const _renderInteractiveScene = ({
       context.fillRect(midX - pillW / 2, midY - pillH / 2, pillW, pillH);
       context.fillStyle = strokeColor;
       context.fillText(engOverlay.label, midX, midY);
+    } else if (engOverlay.kind === "snap_point") {
+      const sx = engOverlay.point[0] + appState.scrollX;
+      const sy = engOverlay.point[1] + appState.scrollY;
+      const r = 5 / appState.zoom.value;
+      context.setLineDash([]);
+      context.fillStyle = bgColor;
+      if (engOverlay.snapKind === "corner") {
+        context.fillRect(sx - r, sy - r, r * 2, r * 2);
+        context.strokeRect(sx - r, sy - r, r * 2, r * 2);
+      } else if (engOverlay.snapKind === "midpoint") {
+        context.beginPath();
+        context.moveTo(sx, sy - r * 1.25);
+        context.lineTo(sx + r * 1.25, sy);
+        context.lineTo(sx, sy + r * 1.25);
+        context.lineTo(sx - r * 1.25, sy);
+        context.closePath();
+        context.fill();
+        context.stroke();
+      } else {
+        context.beginPath();
+        context.arc(sx, sy, r, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+      }
     } else if (engOverlay.kind === "angular") {
       context.beginPath();
       context.moveTo(

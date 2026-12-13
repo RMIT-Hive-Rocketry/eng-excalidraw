@@ -3,10 +3,12 @@ import { act, fireEvent, queryByTestId, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
+  getDimensionLabelInfo,
   getElementBounds,
   hasBoundingBox,
   LinearElementEditor,
   newElementWith,
+  updateBoundElements,
 } from "@excalidraw/element";
 import {
   computeAngularDimensionGeometry,
@@ -522,5 +524,213 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     fireEvent.keyDown(input3, { key: "Escape" });
     expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
     expect(getLinear().points[1][0]).toBeCloseTo(200, 5);
+  });
+
+  it("snaps linear dimensions to nearby object features and keeps them associatively bound on move, resize, and rotate", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 120,
+    });
+    API.setElements([rect]);
+
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+
+    // 1. Hover near top-left corner -> shows corner snap indicator
+    mouse.moveTo(104, 103);
+    expect(h.app.engineering.getLiveOverlay()).toEqual({
+      kind: "snap_point",
+      point: [100, 100],
+      snapKind: "corner",
+    });
+
+    // Drag near top-left corner (104, 103) to near top-right corner (296, 104)
+    mouse.downAt(104, 103);
+    mouse.moveTo(296, 104);
+    const dragOverlay = h.app.engineering.getLiveOverlay();
+    expect(dragOverlay?.kind).toBe("line");
+    if (dragOverlay?.kind === "line") {
+      expect(dragOverlay.offset).toBe(-32);
+      expect(dragOverlay.snappedStart).toEqual([100, 100]);
+      expect(dragOverlay.snappedEnd).toEqual([300, 100]);
+    }
+    mouse.upAt(296, 104);
+
+    const getRect = () =>
+      h.app.scene.getNonDeletedElements().find((el) => el.id === rect.id)!;
+    const getDim = () =>
+      h.app.scene
+        .getNonDeletedElements()
+        .find(
+          (el) => el.customData?.engineering?.kind === "dimension_linear",
+        ) as any;
+
+    expect(getDim()).toBeTruthy();
+    expect(getDim().x).toBeCloseTo(100, 3);
+    expect(getDim().y).toBeCloseTo(100, 3);
+    expect(getDim().points[1][0]).toBeCloseTo(200, 3);
+    expect(getDim().points[1][1]).toBeCloseTo(0, 3);
+    expect(getDim().customData.engineering.offset).toBe(-32);
+    expect(getDim().startBinding).toEqual({
+      elementId: rect.id,
+      fixedPoint: [0, 0],
+      mode: "inside",
+    });
+    expect(getDim().endBinding).toEqual({
+      elementId: rect.id,
+      fixedPoint: [1, 0],
+      mode: "inside",
+    });
+    expect(getRect().boundElements).toContainEqual({
+      id: getDim().id,
+      type: "arrow",
+    });
+
+    // 2. Move the rectangle by (+80, +50) -> linear dimension follows
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    API.setSelectedElements([getRect()]);
+    mouse.downAt(200, 160);
+    mouse.moveTo(280, 210);
+    mouse.upAt(280, 210);
+
+    expect(getRect().x).toBeCloseTo(180, 1);
+    expect(getRect().y).toBeCloseTo(150, 1);
+    expect(getDim().x).toBeCloseTo(180, 1);
+    expect(getDim().y).toBeCloseTo(150, 1);
+    expect(getDim().points[1][0]).toBeCloseTo(200, 1);
+    expect(getDim().points[1][1]).toBeCloseTo(0, 1);
+
+    // 3. Resize the rectangle width from 200 -> 320 using east handle -> dimension stretches to 320
+    UI.resize(getRect(), "e", [120, 0]);
+    expect(getRect().width).toBeCloseTo(320, 1);
+    expect(getDim().x).toBeCloseTo(180, 1);
+    expect(getDim().y).toBeCloseTo(150, 1);
+    expect(getDim().points[1][0]).toBeCloseTo(320, 1);
+    expect(getDim().points[1][1]).toBeCloseTo(0, 1);
+
+    const updatedLabel = getDimensionLabelInfo(
+      getDim(),
+      h.state.engineeringScale,
+    );
+    expect(updatedLabel?.text).toBe("320.0 mm");
+
+    // 4. Rotate the rectangle by 90 deg -> bound dimension follows rotated corners
+    h.app.scene.mutateElement(getRect(), { angle: (Math.PI / 2) as any });
+    updateBoundElements(getRect(), h.app.scene);
+    const rotatedSpan = Math.hypot(
+      getDim().points[1][0],
+      getDim().points[1][1],
+    );
+    expect(rotatedSpan).toBeCloseTo(320, 1);
+    expect(Math.abs(getDim().points[1][1])).toBeCloseTo(320, 1);
+    expect(Math.abs(getDim().points[1][0])).toBeCloseTo(0, 1);
+
+    // 5. Cross-object gap dimension + edge-midpoint snap + endpoint dragging
+    const rectA = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 400,
+      width: 100,
+      height: 80,
+    });
+    const rectB = API.createElement({
+      type: "rectangle",
+      x: 250,
+      y: 400,
+      width: 100,
+      height: 80,
+    });
+    API.setElements([rectA, rectB]);
+
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+    // Snap start to right midpoint of rectA (150, 440) and end to left midpoint of rectB (250, 440)
+    mouse.downAt(149, 442);
+    mouse.moveTo(251, 439);
+    mouse.upAt(251, 439);
+
+    const getGapDim = () =>
+      h.app.scene
+        .getNonDeletedElements()
+        .find(
+          (el) => el.customData?.engineering?.kind === "dimension_linear",
+        ) as any;
+
+    expect(getGapDim().startBinding?.elementId).toBe(rectA.id);
+    expect(getGapDim().endBinding?.elementId).toBe(rectB.id);
+    expect(getGapDim().x).toBeCloseTo(150, 1);
+    expect(getGapDim().y).toBeCloseTo(440, 1);
+    expect(getGapDim().points[1][0]).toBeCloseTo(100, 1);
+
+    // Move rectB +60 right -> gap dimension increases to 160
+    h.app.scene.mutateElement(rectB, { x: 310 });
+    updateBoundElements(rectB, h.app.scene);
+    expect(getGapDim().points[1][0]).toBeCloseTo(160, 1);
+
+    // Drag gap dimension end handle off rectB onto rectA top-right corner (150, 400)
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    mouse.clickAt(200, 472);
+    const endHandleX = getGapDim().x + getGapDim().points[1][0];
+    const endHandleY = getGapDim().y + getGapDim().points[1][1];
+    mouse.downAt(endHandleX, endHandleY);
+    mouse.moveTo(151, 402);
+    mouse.upAt(151, 402);
+
+    expect(getGapDim().endBinding).toEqual({
+      elementId: rectA.id,
+      fixedPoint: [1, 0],
+      mode: "inside",
+    });
+    expect(getGapDim().points[1][1]).toBeCloseTo(-40, 1);
+
+    // Drag that same endpoint out into empty space -> unbinds endBinding
+    const newEndX = getGapDim().x + getGapDim().points[1][0];
+    const newEndY = getGapDim().y + getGapDim().points[1][1];
+    mouse.downAt(newEndX, newEndY);
+    mouse.moveTo(420, 320);
+    mouse.upAt(420, 320);
+    expect(getGapDim().endBinding).toBeNull();
+    expect(getGapDim().startBinding?.elementId).toBe(rectA.id);
+
+    // 6. Ctrl/Cmd bypass disables proximity snapping and binding
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.downAt(53, 403);
+      mouse.moveTo(147, 403);
+      mouse.upAt(147, 403);
+    });
+    const dims = h.app.scene
+      .getNonDeletedElements()
+      .filter(
+        (el) => el.customData?.engineering?.kind === "dimension_linear",
+      ) as any[];
+    const unSnappedDim = dims[dims.length - 1];
+    expect(unSnappedDim.startBinding).toBeNull();
+    expect(unSnappedDim.endBinding).toBeNull();
+    expect(unSnappedDim.x).toBe(53);
+    expect(unSnappedDim.y).toBe(403);
   });
 });

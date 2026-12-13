@@ -682,6 +682,49 @@ describe("Regular Excalidraw import compatibility", () => {
       },
     );
 
+    const boundRectId = randomId();
+    const boundDimId = randomId();
+    const boundRect = API.createElement({
+      type: "rectangle",
+      id: boundRectId,
+      x: 420,
+      y: 440,
+      width: 140,
+      height: 80,
+      boundElements: [{ id: boundDimId, type: "arrow" }],
+    });
+    const boundDim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        id: boundDimId,
+        x: 420,
+        y: 440,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(140, 0)],
+        startArrowhead: "arch_tick",
+        endArrowhead: "arch_tick",
+        startBinding: {
+          elementId: boundRectId,
+          fixedPoint: [0, 0],
+          mode: "inside",
+        },
+        endBinding: {
+          elementId: boundRectId,
+          fixedPoint: [1, 0],
+          mode: "inside",
+        },
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: -32,
+            extGap: 6,
+            extOvershoot: 6,
+          },
+        },
+      },
+    );
+
     const originalElements = [
       ...h.app.scene.getNonDeletedElements(),
       centerRect,
@@ -691,6 +734,8 @@ describe("Regular Excalidraw import compatibility", () => {
       angularDim,
       radialDim,
       balloonEllipse,
+      boundRect,
+      boundDim,
     ];
     API.setElements(originalElements);
 
@@ -759,6 +804,59 @@ describe("Regular Excalidraw import compatibility", () => {
       (el) => el.id === phantomEllipse.id,
     );
     expect(restoredPhantom?.strokeStyle).toBe("phantom");
+
+    const restoredBoundRect = restoredNonDeleted.find(
+      (el) => el.id === boundRectId,
+    );
+    const restoredBoundDim = restoredNonDeleted.find(
+      (el) => el.id === boundDimId,
+    ) as any;
+    expect(restoredBoundDim?.startBinding).toEqual({
+      elementId: boundRectId,
+      fixedPoint: [0, 0],
+      mode: "inside",
+    });
+    expect(restoredBoundDim?.endBinding).toEqual({
+      elementId: boundRectId,
+      fixedPoint: [1, 0],
+      mode: "inside",
+    });
+    expect(restoredBoundRect?.boundElements).toContainEqual({
+      id: boundDimId,
+      type: "arrow",
+    });
+
+    // Also verify the serialized blob with engineeringSource stripped imports cleanly as regular Excalidraw
+    const serializedParsed = JSON.parse(json);
+    const strippedRegular = {
+      ...serializedParsed,
+      appState: Object.fromEntries(
+        Object.entries(serializedParsed.appState).filter(
+          ([key]) => !key.startsWith("engineering"),
+        ),
+      ),
+      elements: serializedParsed.elements.map((el: ExcalidrawElement) => {
+        if (!el.customData || !("engineeringSource" in el.customData)) {
+          return el;
+        }
+        const { engineeringSource: _removed, ...restCustom } = el.customData;
+        return {
+          ...el,
+          customData:
+            Object.keys(restCustom).length > 0 ? restCustom : undefined,
+        };
+      }),
+    };
+    const regularImported = await loadFromBlob(
+      new File([JSON.stringify(strippedRegular)], "regular.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    expect(
+      getNonDeletedElements(regularImported.elements).length,
+    ).toBeGreaterThan(originalElements.length);
 
     expect(restored.appState.engineeringScale).toEqual({
       pixelsPerUnit: 2,

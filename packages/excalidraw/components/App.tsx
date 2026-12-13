@@ -6954,6 +6954,8 @@ class App extends React.Component<AppProps, AppState> {
 
     if (this.engineering.hasPendingGesture()) {
       this.engineering.handlePointerMove(scenePointerX, scenePointerY, event);
+    } else {
+      this.engineering.handleHoverMove(scenePointerX, scenePointerY, event);
     }
 
     const isPointerOverScrollBars = isOverScrollBars(

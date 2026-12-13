@@ -55,8 +55,10 @@ import {
   calculateFixedPointForNonElbowArrowBinding,
   getBindingStrategyForDraggingBindingElementEndpoints,
   isBindingEnabled,
+  normalizeFixedPoint,
   updateBoundPoint,
 } from "./binding";
+import { findDimensionSnapTarget } from "./engineeringSnap";
 import { getElbowDragEnclosingIds } from "./collision";
 import {
   getElementAbsoluteCoords,
@@ -2583,6 +2585,76 @@ const pointDraggingUpdates = (
   const endIsDragged = selectedPointsIndices.includes(
     element.points.length - 1,
   );
+
+  if (
+    getEngineeringData(element)?.kind === "dimension_linear" &&
+    startIsDragged !== endIsDragged
+  ) {
+    const draggedIndex = startIsDragged ? 0 : element.points.length - 1;
+    const bindingProp = startIsDragged ? "startBinding" : "endBinding";
+    const naiveLocalPoint = naiveDraggingPoints.get(draggedIndex)!.point;
+    const [gx, gy] = LinearElementEditor.getPointGlobalCoordinates(
+      element,
+      naiveLocalPoint,
+      elementsMap,
+    );
+
+    const snap = app.state.isBindingEnabled
+      ? findDimensionSnapTarget(
+          gx,
+          gy,
+          elements,
+          elementsMap,
+          app.state.zoom.value,
+          element.id,
+        )
+      : null;
+
+    if (snap) {
+      const snappedLocal = LinearElementEditor.createPointAt(
+        element,
+        elementsMap,
+        snap.point[0],
+        snap.point[1],
+        null,
+      );
+      const positions = new Map(naiveDraggingPoints);
+      positions.set(draggedIndex, {
+        point: snappedLocal,
+        isDragging: true,
+      });
+
+      return {
+        positions,
+        updates: {
+          [bindingProp]:
+            snap.element && snap.fixedPoint
+              ? {
+                  elementId: snap.element.id,
+                  mode: "inside" as const,
+                  fixedPoint: normalizeFixedPoint(snap.fixedPoint),
+                }
+              : null,
+          suggestedBinding: snap.element
+            ? {
+                element: snap.element,
+                inside: true,
+              }
+            : null,
+        },
+        hit: snap.element ?? null,
+      };
+    }
+
+    return {
+      positions: naiveDraggingPoints,
+      updates: {
+        [bindingProp]: null,
+        suggestedBinding: null,
+      },
+      hit: null,
+    };
+  }
 
   const { start, end } = getBindingStrategyForDraggingBindingElementEndpoints(
     element,

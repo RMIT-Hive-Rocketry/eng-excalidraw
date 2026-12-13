@@ -10,10 +10,15 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
+  bindBindingElementToFixedPoint,
+  computeLinearDimensionOffsetForSnaps,
+  findDimensionSnapTarget,
   getContainerCenter,
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
   getSelectedGroupIdForElement,
+  isArrowElement,
+  isBindableElement,
   isLinearElement,
   isNonDeletedElement,
   isTextBindableContainer,
@@ -23,6 +28,9 @@ import {
   newLinearElement,
   newTextElement,
   redrawTextBoundingBox,
+  unbindBindingElement,
+  type DimensionSnapKind,
+  type DimensionSnapTarget,
 } from "@excalidraw/element";
 import {
   SCHEMATIC_DRAG_THRESHOLD,
@@ -120,6 +128,15 @@ export type EngineeringLiveOverlay =
       end: [number, number];
       label: string;
       offset?: number;
+      ext1?: [[number, number], [number, number]];
+      ext2?: [[number, number], [number, number]];
+      snappedStart?: [number, number] | null;
+      snappedEnd?: [number, number] | null;
+    }
+  | {
+      kind: "snap_point";
+      point: [number, number];
+      snapKind: DimensionSnapKind;
     }
   | {
       kind: "angular";
@@ -167,7 +184,11 @@ export class AppEngineering {
     altKey: boolean;
     snappedStart?: [number, number] | null;
     snappedEnd?: [number, number] | null;
+    startSnap?: DimensionSnapTarget | null;
+    endSnap?: DimensionSnapTarget | null;
   } | null = null;
+
+  private hoverSnap: DimensionSnapTarget | null = null;
 
   private angularState: {
     vertex: [number, number];
@@ -532,6 +553,9 @@ export class AppEngineering {
     }
 
     this.app.store.scheduleCapture();
+    if (isArrowElement(element) && element.endBinding) {
+      unbindBindingElement(element, "end", this.app.scene);
+    }
     const updated = this.app.scene.mutateElement(element, {
       x: nextX,
       y: nextY,
@@ -573,11 +597,52 @@ export class AppEngineering {
     Boolean(this.dragState || this.angularState || this.leaderState);
 
   public cancelGesture = () => {
-    const wasActive = this.hasPendingGesture();
+    const wasActive = Boolean(this.hasPendingGesture() || this.hoverSnap);
     this.dragState = null;
     this.angularState = null;
     this.leaderState = null;
+    this.hoverSnap = null;
     if (wasActive) {
+      this.notify();
+    }
+  };
+
+  public handleHoverMove = (
+    sceneX: number,
+    sceneY: number,
+    event: { [key: string]: any },
+  ): void => {
+    if (
+      this.app.state.activeTool.type !== "dimension_linear" ||
+      Boolean(event[KEYS.CTRL_OR_CMD])
+    ) {
+      if (this.hoverSnap !== null) {
+        this.hoverSnap = null;
+        this.notify();
+      }
+      return;
+    }
+
+    const nextSnap = findDimensionSnapTarget(
+      sceneX,
+      sceneY,
+      this.app.scene.getNonDeletedElements(),
+      this.app.scene.getNonDeletedElementsMap(),
+      this.app.state.zoom.value,
+    );
+
+    const prev = this.hoverSnap;
+    const changed =
+      (prev === null) !== (nextSnap === null) ||
+      (prev !== null &&
+        nextSnap !== null &&
+        (prev.kind !== nextSnap.kind ||
+          prev.element?.id !== nextSnap.element?.id ||
+          Math.abs(prev.point[0] - nextSnap.point[0]) > 0.01 ||
+          Math.abs(prev.point[1] - nextSnap.point[1]) > 0.01));
+
+    if (changed) {
+      this.hoverSnap = nextSnap;
       this.notify();
     }
   };
@@ -625,8 +690,13 @@ export class AppEngineering {
   ): boolean => {
     const tool = this.app.state.activeTool.type;
     if (!isEngineeringTool(tool)) {
+      if (this.hoverSnap !== null) {
+        this.hoverSnap = null;
+        this.notify();
+      }
       return false;
     }
+    this.hoverSnap = null;
 
     const pt = this.snapScenePoint(
       pointerDownState.origin.x,
@@ -728,13 +798,24 @@ export class AppEngineering {
 
     const isSchematicTool =
       tool === "electrical_symbol" || tool === "pid_symbol";
+    const dimensionStartSnap =
+      tool === "dimension_linear" && !event[KEYS.CTRL_OR_CMD]
+        ? findDimensionSnapTarget(
+            pointerDownState.origin.x,
+            pointerDownState.origin.y,
+            this.app.scene.getNonDeletedElements(),
+            this.app.scene.getNonDeletedElementsMap(),
+            this.app.state.zoom.value,
+          )
+        : null;
     const snappedStart =
-      isSchematicTool && !event[KEYS.CTRL_OR_CMD]
+      dimensionStartSnap?.point ??
+      (isSchematicTool && !event[KEYS.CTRL_OR_CMD]
         ? this.findNearestSymbolPort(
             pointerDownState.origin.x,
             pointerDownState.origin.y,
           )
-        : null;
+        : null);
     const effectiveStart = snappedStart ?? pt;
 
     this.dragState = {
@@ -745,6 +826,8 @@ export class AppEngineering {
       altKey: event.altKey,
       snappedStart,
       snappedEnd: null,
+      startSnap: dimensionStartSnap,
+      endSnap: null,
     };
     this.notify();
     return true;
@@ -762,8 +845,10 @@ export class AppEngineering {
       const isSchematicTool =
         this.dragState.tool === "electrical_symbol" ||
         this.dragState.tool === "pid_symbol";
+      const isLinearDimTool = this.dragState.tool === "dimension_linear";
       let current = pt;
       let snappedEnd: [number, number] | null = null;
+      let endSnap: DimensionSnapTarget | null = null;
 
       if (event.shiftKey) {
         const aligned = getLockedLinearCursorAlignSize(
@@ -776,6 +861,45 @@ export class AppEngineering {
           this.dragState.start[0] + aligned.width,
           this.dragState.start[1] + aligned.height,
         ];
+        if (isLinearDimTool && !ctrlOrCmd) {
+          const match = findDimensionSnapTarget(
+            current[0],
+            current[1],
+            this.app.scene.getNonDeletedElements(),
+            this.app.scene.getNonDeletedElementsMap(),
+            this.app.state.zoom.value,
+          );
+          if (
+            match &&
+            Math.hypot(
+              match.point[0] - this.dragState.start[0],
+              match.point[1] - this.dragState.start[1],
+            ) >= 4
+          ) {
+            current = match.point;
+            snappedEnd = match.point;
+            endSnap = match;
+          }
+        }
+      } else if (isLinearDimTool && !ctrlOrCmd) {
+        const match = findDimensionSnapTarget(
+          sceneX,
+          sceneY,
+          this.app.scene.getNonDeletedElements(),
+          this.app.scene.getNonDeletedElementsMap(),
+          this.app.state.zoom.value,
+        );
+        if (
+          match &&
+          Math.hypot(
+            match.point[0] - this.dragState.start[0],
+            match.point[1] - this.dragState.start[1],
+          ) >= 4
+        ) {
+          current = match.point;
+          snappedEnd = match.point;
+          endSnap = match;
+        }
       } else if (isSchematicTool && !ctrlOrCmd) {
         const portMatch = this.findNearestSymbolPort(sceneX, sceneY);
         if (
@@ -796,6 +920,7 @@ export class AppEngineering {
         current,
         altKey: Boolean(event.altKey),
         snappedEnd,
+        endSnap,
       };
       this.notify();
       return true;
@@ -1094,6 +1219,13 @@ export class AppEngineering {
     ];
 
     if (drag.tool === "dimension_linear") {
+      const offset = computeLinearDimensionOffsetForSnaps(
+        drag.start,
+        drag.current,
+        drag.startSnap?.element,
+        drag.endSnap?.element,
+        32,
+      );
       const element = newArrowElement({
         type: "arrow",
         x: drag.start[0],
@@ -1115,19 +1247,45 @@ export class AppEngineering {
         customData: {
           engineering: {
             kind: "dimension_linear",
-            offset: 32,
+            offset,
             extGap: 6,
             extOvershoot: 6,
           },
         },
       });
       this.app.insertNewElement(element);
+      const elementsMap = this.app.scene.getNonDeletedElementsMap();
+      if (drag.startSnap?.element && drag.startSnap.fixedPoint) {
+        const startTarget = elementsMap.get(drag.startSnap.element.id);
+        if (startTarget && isBindableElement(startTarget)) {
+          bindBindingElementToFixedPoint(
+            element,
+            startTarget,
+            "start",
+            drag.startSnap.fixedPoint,
+            this.app.scene,
+            "inside",
+          );
+        }
+      }
+      if (drag.endSnap?.element && drag.endSnap.fixedPoint) {
+        const endTarget = elementsMap.get(drag.endSnap.element.id);
+        if (endTarget && isBindableElement(endTarget)) {
+          bindBindingElementToFixedPoint(
+            element,
+            endTarget,
+            "end",
+            drag.endSnap.fixedPoint,
+            this.app.scene,
+            "inside",
+          );
+        }
+      }
+      const latestMap = this.app.scene.getNonDeletedElementsMap();
+      const inserted = (latestMap.get(element.id) ?? element) as typeof element;
       this.app.setState({
-        selectedElementIds: { [element.id]: true },
-        selectedLinearElement: new LinearElementEditor(
-          element,
-          this.app.scene.getNonDeletedElementsMap(),
-        ),
+        selectedElementIds: { [inserted.id]: true },
+        selectedLinearElement: new LinearElementEditor(inserted, latestMap),
       });
       this.app.store.scheduleCapture();
       this.notify();
@@ -1193,13 +1351,30 @@ export class AppEngineering {
         };
       }
       if (tool === "dimension_linear") {
-        const geom = computeLinearDimensionGeometry(start, current, 32, 6, 6);
+        const offset = computeLinearDimensionOffsetForSnaps(
+          start,
+          current,
+          this.dragState.startSnap?.element,
+          this.dragState.endSnap?.element,
+          32,
+        );
+        const geom = computeLinearDimensionGeometry(
+          start,
+          current,
+          offset,
+          6,
+          6,
+        );
         return {
           kind: "line",
           start: geom.dimStart,
           end: geom.dimEnd,
+          ext1: geom.ext1,
+          ext2: geom.ext2,
+          snappedStart: this.dragState.snappedStart ?? null,
+          snappedEnd: this.dragState.snappedEnd ?? null,
           label: formatLinearValue(span, scale),
-          offset: 32,
+          offset,
         };
       }
       if (tool === "dimension_radial") {
@@ -1280,6 +1455,17 @@ export class AppEngineering {
         kind: "leader",
         points: localPts.map((p) => [target[0] + p[0], target[1] + p[1]]),
         label: "Pick elbow",
+      };
+    }
+
+    if (
+      this.hoverSnap &&
+      this.app.state.activeTool.type === "dimension_linear"
+    ) {
+      return {
+        kind: "snap_point",
+        point: this.hoverSnap.point,
+        snapKind: this.hoverSnap.kind,
       };
     }
 

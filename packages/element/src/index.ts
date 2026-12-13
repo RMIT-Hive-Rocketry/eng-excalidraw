@@ -21,6 +21,7 @@ export * from "./duplicate";
 export * from "./elbowArrow";
 export * from "./elementLink";
 export * from "./ellipseArc";
+export * from "./engineeringRender";
 export * from "./engineeringSnap";
 export * from "./embeddable";
 export * from "./flowchart";

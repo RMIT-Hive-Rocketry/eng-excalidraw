@@ -1,0 +1,961 @@
+import React from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { KEYS } from "@excalidraw/common";
+import {
+  getBoundTextElement,
+  getCommonBounds,
+  getHoveredElementForBinding,
+  isArrowElement,
+  isTextElement,
+} from "@excalidraw/element";
+import {
+  ELECTRICAL_SYMBOLS,
+  ELECTRICAL_SYMBOLS_IEC,
+  PID_SYMBOLS,
+  computeDraggedSchematicLayout,
+} from "@excalidraw/engineering";
+import { pointFrom, type GlobalPoint } from "@excalidraw/math";
+
+import {
+  ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+} from "../components/App.engineering";
+import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
+import { Excalidraw } from "../index";
+
+import { API } from "./helpers/api";
+import { Keyboard, Pointer } from "./helpers/ui";
+import { GlobalTestState, render } from "./test-utils";
+
+const { h } = window;
+const mouse = new Pointer("mouse");
+
+describe("Electrical, P&ID, and aerospace engineering symbols", () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
+    window.localStorage.removeItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+    );
+    window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
+  });
+
+  it("activates electrical_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Open Engineering tools -> Electrical symbols submenu and pick Resistor
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const subTrigger = await screen.findByTestId(
+      "toolbar-electrical-symbols-trigger",
+    );
+    fireEvent.click(subTrigger);
+    const resistorItem = await screen.findByTestId(
+      "toolbar-electrical-resistor",
+    );
+    fireEvent.click(resistorItem);
+
+    // Tool is armed, nothing placed on canvas until user clicks
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.engineering.getSelectedElectricalSymbol()).toBe("resistor");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (320, 240) -> resistor placed centered there & tool reverts to selection
+    mouse.clickAt(320, 240);
+    const elementsAfterResistor = h.app.scene.getNonDeletedElements();
+    expect(elementsAfterResistor).toHaveLength(3);
+    expect(elementsAfterResistor[0].type).toBe("line");
+    expect(
+      elementsAfterResistor.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
+    expect(elementsAfterResistor[0].groupIds).toHaveLength(1);
+    const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(elementsAfterResistor);
+    expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
+    expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // Selecting Battery then pressing Escape cancels without adding anything
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("battery");
+    });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterResistor.length,
+    );
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterResistor.length,
+    );
+
+    // With tool lock enabled, Capacitor stays active for consecutive placements
+    act(() => {
+      h.app.toggleLock();
+    });
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("capacitor");
+    });
+    expect(h.state.activeTool.locked).toBe(true);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+
+    mouse.clickAt(200, 300);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    const afterCap1 = h.app.scene.getNonDeletedElements();
+    expect(afterCap1.length).toBeGreaterThan(2);
+    const cap1Elements = afterCap1.slice(elementsAfterResistor.length);
+    const cap1GroupId = cap1Elements[0].groupIds[0];
+    expect(cap1GroupId).toBeTruthy();
+    expect(cap1Elements.every((el) => el.groupIds.includes(cap1GroupId))).toBe(
+      true,
+    );
+    const [c1MinX, c1MinY, c1MaxX, c1MaxY] = getCommonBounds(cap1Elements);
+    expect((c1MinX + c1MaxX) / 2).toBeCloseTo(200, 1);
+    expect((c1MinY + c1MaxY) / 2).toBeCloseTo(300, 1);
+
+    mouse.clickAt(450, 300);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    const afterCap2 = h.app.scene.getNonDeletedElements();
+    const cap2Elements = afterCap2.slice(afterCap1.length);
+    const cap2GroupId = cap2Elements[0].groupIds[0];
+    expect(cap2GroupId).toBeTruthy();
+    expect(cap2GroupId).not.toBe(cap1GroupId);
+    const [c2MinX, c2MinY, c2MaxX, c2MaxY] = getCommonBounds(cap2Elements);
+    expect((c2MinX + c2MaxX) / 2).toBeCloseTo(450, 1);
+    expect((c2MinY + c2MaxY) / 2).toBeCloseTo(300, 1);
+  });
+
+  it("activates pid_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Open Engineering tools -> P&ID symbols submenu and pick Solenoid Valve
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const subTrigger = await screen.findByTestId("toolbar-pid-symbols-trigger");
+    fireEvent.click(subTrigger);
+    const solenoidItem = await screen.findByTestId(
+      "toolbar-pid-solenoid_valve",
+    );
+    fireEvent.click(solenoidItem);
+
+    // Tool is armed, nothing placed on canvas until user clicks
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.app.engineering.getSelectedPidSymbol()).toBe("solenoid_valve");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (320, 240) -> solenoid valve placed centered there & tool reverts to selection
+    mouse.clickAt(320, 240);
+    const elementsAfterSolenoid = h.app.scene.getNonDeletedElements();
+    expect(elementsAfterSolenoid.length).toBeGreaterThanOrEqual(6);
+    const solenoidGroupId = elementsAfterSolenoid[0].groupIds[0];
+    expect(solenoidGroupId).toBeTruthy();
+    expect(
+      elementsAfterSolenoid.every((el) =>
+        el.groupIds.includes(solenoidGroupId),
+      ),
+    ).toBe(true);
+    expect(elementsAfterSolenoid.some((el) => el.type === "rectangle")).toBe(
+      true,
+    );
+    expect(
+      elementsAfterSolenoid.some((el) => el.type === "text" && el.text === "S"),
+    ).toBe(true);
+    expect(elementsAfterSolenoid.some((el) => el.type === "line")).toBe(true);
+    const [sMinX, sMinY, sMaxX, sMaxY] = getCommonBounds(
+      elementsAfterSolenoid.filter(
+        (el) => el.customData?.engineering?.kind !== "symbol_port",
+      ),
+    );
+    expect((sMinX + sMaxX) / 2).toBeCloseTo(320, 1);
+    expect((sMinY + sMaxY) / 2).toBeCloseTo(240, 1);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // Selecting Relief Valve then pressing Escape cancels without adding anything
+    act(() => {
+      h.app.engineering.selectPidSymbol("relief_valve");
+    });
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterSolenoid.length,
+    );
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterSolenoid.length,
+    );
+
+    // With tool lock enabled, Ball Valve stays active for consecutive placements
+    act(() => {
+      h.app.toggleLock();
+    });
+    act(() => {
+      h.app.engineering.selectPidSymbol("ball_valve");
+    });
+    expect(h.state.activeTool.locked).toBe(true);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+
+    mouse.clickAt(200, 300);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    const afterBall1 = h.app.scene.getNonDeletedElements();
+    const ball1Elements = afterBall1.slice(elementsAfterSolenoid.length);
+    expect(ball1Elements.length).toBeGreaterThanOrEqual(4);
+    const ball1GroupId = ball1Elements[0].groupIds[0];
+    expect(ball1GroupId).toBeTruthy();
+    expect(
+      ball1Elements.every((el) => el.groupIds.includes(ball1GroupId)),
+    ).toBe(true);
+    const [b1MinX, b1MinY, b1MaxX, b1MaxY] = getCommonBounds(ball1Elements);
+    expect((b1MinX + b1MaxX) / 2).toBeCloseTo(200, 1);
+    expect((b1MinY + b1MaxY) / 2).toBeCloseTo(300, 1);
+
+    mouse.clickAt(450, 300);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    const afterBall2 = h.app.scene.getNonDeletedElements();
+    const ball2Elements = afterBall2.slice(afterBall1.length);
+    const ball2GroupId = ball2Elements[0].groupIds[0];
+    expect(ball2GroupId).toBeTruthy();
+    expect(ball2GroupId).not.toBe(ball1GroupId);
+    const [b2MinX, b2MinY, b2MaxX, b2MaxY] = getCommonBounds(ball2Elements);
+    expect((b2MinX + b2MaxX) / 2).toBeCloseTo(450, 1);
+    expect((b2MinY + b2MaxY) / 2).toBeCloseTo(300, 1);
+  });
+
+  it("creates bindable transparent symbol_port ellipses at all Electrical and P&ID symbol ports and snap-connects arrows", async () => {
+    for (const def of [
+      ...ELECTRICAL_SYMBOLS,
+      ...ELECTRICAL_SYMBOLS_IEC,
+      ...PID_SYMBOLS,
+    ]) {
+      expect(def.ports.length).toBeGreaterThanOrEqual(1);
+      for (const [px, py] of def.ports) {
+        expect(px).toBeGreaterThanOrEqual(0);
+        expect(px).toBeLessThanOrEqual(def.width);
+        expect(py).toBeGreaterThanOrEqual(0);
+        expect(py).toBeLessThanOrEqual(def.height);
+      }
+    }
+
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Place Resistor centered at (200, 300) -> 120x36 => ports at (140, 300) and (260, 300)
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("resistor", [200, 300]);
+    });
+    const resistorEls = h.app.scene.getNonDeletedElements();
+    const resistorGroupId = resistorEls[0].groupIds[0];
+    const resistorPorts = resistorEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resistorPorts).toHaveLength(2);
+    resistorPorts.forEach((port) => {
+      expect(port.type).toBe("ellipse");
+      expect(port.width).toBe(10);
+      expect(port.height).toBe(10);
+      expect(port.strokeColor).toBe("transparent");
+      expect(port.backgroundColor).toBe("transparent");
+      expect(port.groupIds).toContain(resistorGroupId);
+    });
+    expect(
+      resistorPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2]),
+    ).toEqual([
+      [140, 300],
+      [260, 300],
+    ]);
+
+    // Place Heat Exchanger centered at (500, 300) -> 104x60 => 4 ports
+    act(() => {
+      h.app.engineering.insertPidSymbol("heat_exchanger", [500, 300]);
+    });
+    const afterHx = h.app.scene.getNonDeletedElements();
+    const hxEls = afterHx.slice(resistorEls.length);
+    const hxGroupId = hxEls[0].groupIds[0];
+    const hxPorts = hxEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(hxPorts).toHaveLength(4);
+    expect(hxPorts.every((port) => port.groupIds.includes(hxGroupId))).toBe(
+      true,
+    );
+    expect(hxPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2])).toEqual(
+      [
+        [448, 300],
+        [552, 300],
+        [500, 270],
+        [500, 330],
+      ],
+    );
+
+    // Hit-testing binding targets at every port resolves to its symbol_port ellipse (not body shell)
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    for (const port of [...resistorPorts, ...hxPorts]) {
+      const hovered = getHoveredElementForBinding(
+        pointFrom<GlobalPoint>(
+          port.x + port.width / 2,
+          port.y + port.height / 2,
+        ),
+        afterHx,
+        elementsMap,
+        h.state.zoom,
+      );
+      expect(hovered?.id).toBe(port.id);
+    }
+
+    // Draw an arrow from resistor right port (260, 300) to heat exchanger left port (448, 300)
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    mouse.downAt(260, 300);
+    mouse.moveTo(448, 300);
+    mouse.upAt(448, 300);
+
+    const arrow = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => isArrowElement(el));
+    expect(arrow).toBeTruthy();
+    expect(arrow?.startBinding?.elementId).toBe(resistorPorts[1].id);
+    expect(arrow?.endBinding?.elementId).toBe(hxPorts[0].id);
+  });
+
+  it("centers PT, TT, FT, TC, and LC P&ID instrument text primitives inside their circles and shows menu items", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    expect(await screen.findByTestId("toolbar-pid-thermocouple")).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-load_cell")).toBeTruthy();
+
+    const cases: Array<{
+      id:
+        | "pressure_sensor"
+        | "temp_sensor"
+        | "flow_meter"
+        | "thermocouple"
+        | "load_cell";
+      label: string;
+      center: [number, number];
+    }> = [
+      { id: "pressure_sensor", label: "PT", center: [200, 200] },
+      { id: "temp_sensor", label: "TT", center: [350, 200] },
+      { id: "flow_meter", label: "FT", center: [500, 200] },
+      { id: "thermocouple", label: "TC", center: [650, 200] },
+      { id: "load_cell", label: "LC", center: [800, 200] },
+    ];
+
+    let prevCount = 0;
+    for (const testCase of cases) {
+      act(() => {
+        h.app.engineering.insertPidSymbol(testCase.id, testCase.center);
+      });
+      const allEls = h.app.scene.getNonDeletedElements();
+      const symbolEls = allEls.slice(prevCount);
+      prevCount = allEls.length;
+
+      const circle = symbolEls.find(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port",
+      );
+      const labelEl = symbolEls.find(
+        (el) => isTextElement(el) && el.text === testCase.label,
+      );
+      expect(circle).toBeTruthy();
+      expect(labelEl && isTextElement(labelEl)).toBe(true);
+      if (!circle || !labelEl || !isTextElement(labelEl)) {
+        continue;
+      }
+
+      expect(labelEl.textAlign).toBe("center");
+      expect(labelEl.verticalAlign).toBe("middle");
+      expect(labelEl.x + labelEl.width / 2).toBeCloseTo(
+        circle.x + circle.width / 2,
+        1,
+      );
+      expect(labelEl.y + labelEl.height / 2).toBeCloseTo(
+        circle.y + circle.height / 2,
+        1,
+      );
+    }
+  });
+
+  it("computes finite dragged layouts and preserves ports across all Electrical (ANSI/IEC) and P&ID symbols", () => {
+    const drags: Array<[[number, number], [number, number]]> = [
+      [
+        [100, 100],
+        [340, 100],
+      ],
+      [
+        [100, 100],
+        [100, 340],
+      ],
+      [
+        [100, 100],
+        [280, 220],
+      ],
+    ];
+
+    for (const def of [
+      ...ELECTRICAL_SYMBOLS,
+      ...ELECTRICAL_SYMBOLS_IEC,
+      ...PID_SYMBOLS,
+    ]) {
+      for (const [start, end] of drags) {
+        const layout = computeDraggedSchematicLayout(def, start, end);
+        expect(layout.ports).toHaveLength(def.ports.length);
+        expect(layout.primitives.length).toBeGreaterThanOrEqual(
+          def.primitives.length,
+        );
+        for (const [px, py] of layout.ports) {
+          expect(Number.isFinite(px)).toBe(true);
+          expect(Number.isFinite(py)).toBe(true);
+        }
+        for (const prim of layout.primitives) {
+          if (prim.kind === "line" || prim.kind === "arrow") {
+            expect(prim.points.length).toBeGreaterThanOrEqual(2);
+            for (const [x, y] of prim.points) {
+              expect(Number.isFinite(x)).toBe(true);
+              expect(Number.isFinite(y)).toBe(true);
+            }
+          } else if (prim.kind === "rectangle" || prim.kind === "ellipse") {
+            expect(Number.isFinite(prim.cx)).toBe(true);
+            expect(Number.isFinite(prim.cy)).toBe(true);
+            expect(Number.isFinite(prim.angle)).toBe(true);
+          } else {
+            expect(Number.isFinite(prim.cx)).toBe(true);
+            expect(Number.isFinite(prim.cy)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("places Falstad-style dragged Electrical symbols with extendable leads, live preview, rotation, and port snapping", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. ANSI Resistor horizontal drag 240px: single continuous polyline + ports at start/end + live preview
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.downAt(100, 200);
+    mouse.moveTo(340, 200);
+
+    const previewOverlay = h.app.engineering.getLiveOverlay();
+    expect(previewOverlay?.kind).toBe("schematic_preview");
+    if (previewOverlay?.kind === "schematic_preview") {
+      expect(previewOverlay.ports).toHaveLength(2);
+      expect(previewOverlay.ports[0][0]).toBeCloseTo(100, 1);
+      expect(previewOverlay.ports[0][1]).toBeCloseTo(200, 1);
+      expect(previewOverlay.ports[1][0]).toBeCloseTo(340, 1);
+      expect(previewOverlay.ports[1][1]).toBeCloseTo(200, 1);
+    }
+
+    mouse.upAt(340, 200);
+    expect(h.app.engineering.getLiveOverlay()).toBeNull();
+
+    const resistorEls = h.app.scene.getNonDeletedElements();
+    const resistorLines = resistorEls.filter((el) => el.type === "line");
+    expect(resistorLines).toHaveLength(1);
+    expect(resistorLines[0].x).toBeCloseTo(100, 1);
+    expect(resistorLines[0].width).toBeCloseTo(240, 1);
+    const resistorPorts = resistorEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resistorPorts).toHaveLength(2);
+    expect(resistorPorts[0].x + resistorPorts[0].width / 2).toBeCloseTo(100, 1);
+    expect(resistorPorts[0].y + resistorPorts[0].height / 2).toBeCloseTo(
+      200,
+      1,
+    );
+    expect(resistorPorts[1].x + resistorPorts[1].width / 2).toBeCloseTo(340, 1);
+    expect(resistorPorts[1].y + resistorPorts[1].height / 2).toBeCloseTo(
+      200,
+      1,
+    );
+
+    // 2. Port-to-port snap: start Capacitor 5px away from Resistor's right port (340, 200) -> snaps to (340, 200)
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("capacitor");
+    });
+    mouse.downAt(340, 205);
+    mouse.moveTo(540, 200);
+    const capPreview = h.app.engineering.getLiveOverlay();
+    expect(capPreview?.kind).toBe("schematic_preview");
+    if (capPreview?.kind === "schematic_preview") {
+      expect(capPreview.snappedStart).toEqual([340, 200]);
+    }
+    mouse.upAt(540, 200);
+
+    const afterCap = h.app.scene.getNonDeletedElements();
+    const capPorts = afterCap
+      .slice(resistorEls.length)
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(capPorts).toHaveLength(2);
+    expect(capPorts[0].x + capPorts[0].width / 2).toBeCloseTo(340, 1);
+    expect(capPorts[0].y + capPorts[0].height / 2).toBeCloseTo(200, 1);
+    expect(capPorts[1].x + capPorts[1].width / 2).toBeCloseTo(540, 1);
+    expect(capPorts[1].y + capPorts[1].height / 2).toBeCloseTo(200, 1);
+
+    // 3. IEC Resistor vertical drag 220px downward -> rotated rectangle body + vertical leads
+    act(() => {
+      h.app.engineering.setElectricalStandard("iec");
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.downAt(420, 140);
+    mouse.moveTo(420, 360);
+    mouse.upAt(420, 360);
+
+    const afterIec = h.app.scene.getNonDeletedElements();
+    const iecEls = afterIec.slice(afterCap.length);
+    const iecRect = iecEls.find((el) => el.type === "rectangle");
+    expect(iecRect).toBeTruthy();
+    expect(iecRect?.angle).toBeCloseTo(Math.PI / 2, 2);
+    const iecPorts = iecEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(
+      iecPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2]),
+    ).toEqual([
+      [420, 140],
+      [420, 360],
+    ]);
+
+    // 4. Ground horizontal drag rightward -> port 0 at start, ground bars rotated vertically at end
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("ground");
+    });
+    mouse.downAt(540, 360);
+    mouse.moveTo(640, 360);
+    mouse.upAt(640, 360);
+
+    const afterGnd = h.app.scene.getNonDeletedElements();
+    const gndEls = afterGnd.slice(afterIec.length);
+    const gndPort = gndEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(gndPort && gndPort.x + gndPort.width / 2).toBeCloseTo(540, 1);
+    expect(gndPort && gndPort.y + gndPort.height / 2).toBeCloseTo(360, 1);
+    const [, , gMaxX] = getCommonBounds(gndEls);
+    expect(gMaxX).toBeGreaterThanOrEqual(660);
+
+    // 5. Small click/jitter (< 12px) preserves original click-to-place behavior
+    act(() => {
+      h.app.engineering.setElectricalStandard("ansi");
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.downAt(160, 440);
+    mouse.moveTo(164, 442);
+    mouse.upAt(164, 442);
+
+    const afterClick = h.app.scene.getNonDeletedElements();
+    const clickEls = afterClick.slice(afterGnd.length);
+    const [cMinX, cMinY, cMaxX, cMaxY] = getCommonBounds(clickEls);
+    expect((cMinX + cMaxX) / 2).toBeCloseTo(160, 1);
+    expect((cMinY + cMaxY) / 2).toBeCloseTo(440, 1);
+  });
+
+  it("places Falstad-style dragged P&ID symbols (solenoid_valve, tank, pressure_sensor) with upright sensors and extended stems", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Solenoid Valve horizontal drag 220px -> pipe ports at ends, solenoid coil port 2 stays at midpoint
+    act(() => {
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    mouse.downAt(100, 200);
+    mouse.moveTo(320, 200);
+    mouse.upAt(320, 200);
+
+    const solenoidEls = h.app.scene.getNonDeletedElements();
+    const solenoidPorts = solenoidEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(solenoidPorts).toHaveLength(3);
+    expect(solenoidPorts[0].x + solenoidPorts[0].width / 2).toBeCloseTo(100, 1);
+    expect(solenoidPorts[0].y + solenoidPorts[0].height / 2).toBeCloseTo(
+      200,
+      1,
+    );
+    expect(solenoidPorts[1].x + solenoidPorts[1].width / 2).toBeCloseTo(320, 1);
+    expect(solenoidPorts[1].y + solenoidPorts[1].height / 2).toBeCloseTo(
+      200,
+      1,
+    );
+    expect(solenoidPorts[2].x + solenoidPorts[2].width / 2).toBeCloseTo(210, 1);
+    expect(solenoidPorts[2].y + solenoidPorts[2].height / 2).toBeCloseTo(
+      144,
+      1,
+    );
+
+    // 2. Pressure Vessel / Tank vertical drag 220px downward -> extends top/bottom ports while staying upright
+    act(() => {
+      h.app.engineering.selectPidSymbol("tank");
+    });
+    mouse.downAt(460, 100);
+    mouse.moveTo(460, 320);
+    mouse.upAt(460, 320);
+
+    const afterTank = h.app.scene.getNonDeletedElements();
+    const tankPorts = afterTank
+      .slice(solenoidEls.length)
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(tankPorts).toHaveLength(2);
+    expect(tankPorts[0].x + tankPorts[0].width / 2).toBeCloseTo(460, 1);
+    expect(tankPorts[0].y + tankPorts[0].height / 2).toBeCloseTo(100, 1);
+    expect(tankPorts[1].x + tankPorts[1].width / 2).toBeCloseTo(460, 1);
+    expect(tankPorts[1].y + tankPorts[1].height / 2).toBeCloseTo(320, 1);
+
+    // 3. PT sensor diagonal drag from pipe tap -> upright circle + centered text at end, port 0 at start
+    act(() => {
+      h.app.engineering.selectPidSymbol("pressure_sensor");
+    });
+    mouse.downAt(210, 360);
+    mouse.moveTo(270, 300);
+    mouse.upAt(270, 300);
+
+    const afterPt = h.app.scene.getNonDeletedElements();
+    const ptEls = afterPt.slice(afterTank.length);
+    const ptCircle = ptEls.find(
+      (el) =>
+        el.type === "ellipse" &&
+        el.customData?.engineering?.kind !== "symbol_port",
+    );
+    const ptLabel = ptEls.find((el) => isTextElement(el) && el.text === "PT");
+    const ptPort = ptEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(ptCircle).toBeTruthy();
+    expect(ptLabel).toBeTruthy();
+    expect(ptPort).toBeTruthy();
+    if (ptCircle && ptLabel && isTextElement(ptLabel) && ptPort) {
+      expect(ptCircle.angle).toBe(0);
+      expect(ptCircle.x + ptCircle.width / 2).toBeCloseTo(270, 1);
+      expect(ptCircle.y + ptCircle.height / 2).toBeCloseTo(300, 1);
+      expect(ptLabel.angle).toBe(0);
+      expect(ptLabel.textAlign).toBe("center");
+      expect(ptLabel.x + ptLabel.width / 2).toBeCloseTo(270, 1);
+      expect(ptLabel.y + ptLabel.height / 2).toBeCloseTo(300, 1);
+      expect(ptPort.x + ptPort.width / 2).toBeCloseTo(210, 1);
+      expect(ptPort.y + ptPort.height / 2).toBeCloseTo(360, 1);
+    }
+  });
+
+  it("populates default Ω/H suffix and white inductor text when double-clicking IEC resistor or inductor body", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    act(() => {
+      h.app.engineering.setElectricalStandard("iec");
+      h.app.engineering.insertElectricalSymbol("resistor", [200, 200]);
+    });
+    const resistorRect = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => el.type === "rectangle");
+    expect(resistorRect).toBeTruthy();
+    expect(resistorRect?.height).toBe(24);
+
+    // Double-click center of IEC Resistor body -> pre-populated with "Ω" and caret at start
+    mouse.doubleClickAt(200, 200);
+    const resistorEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(resistorEditor.value).toBe("Ω");
+    await waitFor(() => {
+      expect(resistorEditor.selectionStart).toBe(0);
+      expect(resistorEditor.selectionEnd).toBe(0);
+    });
+
+    fireEvent.input(resistorEditor, { target: { value: "10kΩ" } });
+    fireEvent.keyDown(resistorEditor, { key: KEYS.ESCAPE });
+
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    const boundResistorText = getBoundTextElement(
+      resistorRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(boundResistorText?.originalText).toBe("10kΩ");
+    expect(resistorRect?.height).toBe(24);
+
+    // Re-double-click edits existing "10kΩ" without duplicating "Ω"
+    mouse.doubleClickAt(200, 200);
+    const resistorReEdit = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(resistorReEdit.value).toBe("10kΩ");
+    fireEvent.keyDown(resistorReEdit, { key: KEYS.ESCAPE });
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+
+    // Place IEC Inductor centered at (440, 200) -> pre-populated with "H" and white strokeColor
+    const beforeInductorCount = h.app.scene.getNonDeletedElements().length;
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("inductor", [440, 200]);
+    });
+    const inductorRect = h.app.scene
+      .getNonDeletedElements()
+      .slice(beforeInductorCount)
+      .find((el) => el.type === "rectangle");
+    expect(inductorRect).toBeTruthy();
+    expect(inductorRect?.height).toBe(20);
+
+    mouse.doubleClickAt(440, 200);
+    const inductorEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(inductorEditor.value).toBe("H");
+    await waitFor(() => {
+      expect(inductorEditor.selectionStart).toBe(0);
+      expect(inductorEditor.selectionEnd).toBe(0);
+    });
+
+    const editingInductorText = h.app.state.editingTextElement;
+    expect(editingInductorText?.strokeColor).toBe("#ffffff");
+    expect(editingInductorText?.fontSize).toBeLessThanOrEqual(12);
+
+    fireEvent.input(inductorEditor, { target: { value: "10mH" } });
+    fireEvent.keyDown(inductorEditor, { key: KEYS.ESCAPE });
+
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    const boundInductorText = getBoundTextElement(
+      inductorRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(boundInductorText?.originalText).toBe("10mH");
+    expect(boundInductorText?.strokeColor).toBe("#ffffff");
+    expect(inductorRect?.height).toBe(20);
+  });
+
+  it("places CG and CP markers under Electrical and P&ID symbols, cancels on Escape, and snap-connects arrows to their datum ports", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const elecTrigger = await screen.findByTestId(
+      "toolbar-electrical-symbols-trigger",
+    );
+    const pidTrigger = await screen.findByTestId("toolbar-pid-symbols-trigger");
+    const cgItem = await screen.findByTestId("toolbar-cg_marker");
+    const cpItem = await screen.findByTestId("toolbar-cp_marker");
+
+    expect(
+      elecTrigger.compareDocumentPosition(pidTrigger) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      pidTrigger.compareDocumentPosition(cgItem) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      cgItem.compareDocumentPosition(cpItem) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Selecting CG arms cg_marker without placing elements until click
+    fireEvent.click(cgItem);
+    expect(h.state.activeTool.type).toBe("cg_marker");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (220, 260) -> places grouped CG marker with port at exact (220, 260) & reverts to selection
+    mouse.clickAt(220, 260);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    const cgEls = h.app.scene.getNonDeletedElements();
+    const cgGroupId = cgEls[0].groupIds[0];
+    expect(cgGroupId).toBeTruthy();
+    expect(cgEls.every((el) => el.groupIds.includes(cgGroupId))).toBe(true);
+
+    const cgFilledWedges = cgEls.filter(
+      (el) =>
+        el.type === "line" &&
+        "polygon" in el &&
+        el.polygon &&
+        el.backgroundColor === el.strokeColor,
+    );
+    expect(cgFilledWedges).toHaveLength(2);
+    expect(
+      cgEls.some(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port" &&
+          el.width === 32 &&
+          el.height === 32,
+      ),
+    ).toBe(true);
+    expect(
+      cgEls.some(
+        (el) =>
+          isTextElement(el) && el.text === "CG" && el.textAlign === "center",
+      ),
+    ).toBe(true);
+
+    const cgPort = cgEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cgPort).toBeTruthy();
+    expect(cgPort && cgPort.x + cgPort.width / 2).toBeCloseTo(220, 1);
+    expect(cgPort && cgPort.y + cgPort.height / 2).toBeCloseTo(260, 1);
+
+    // Selecting CP then pressing Escape cancels cleanly without adding elements
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-cp_marker"));
+    expect(h.state.activeTool.type).toBe("cp_marker");
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(cgEls.length);
+
+    // Select CP again and click (360, 260) -> places grouped CP marker with bullseye dot & port
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-cp_marker"));
+    mouse.clickAt(360, 260);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    const afterCp = h.app.scene.getNonDeletedElements();
+    const cpEls = afterCp.slice(cgEls.length);
+    const cpGroupId = cpEls[0].groupIds[0];
+    expect(cpEls.every((el) => el.groupIds.includes(cpGroupId))).toBe(true);
+    expect(
+      cpEls.some(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port" &&
+          el.width === 10 &&
+          el.height === 10 &&
+          el.backgroundColor === el.strokeColor,
+      ),
+    ).toBe(true);
+    expect(
+      cpEls.some(
+        (el) =>
+          isTextElement(el) && el.text === "CP" && el.textAlign === "center",
+      ),
+    ).toBe(true);
+
+    const cpPort = cpEls.find(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(cpPort).toBeTruthy();
+    expect(cpPort && cpPort.x + cpPort.width / 2).toBeCloseTo(360, 1);
+    expect(cpPort && cpPort.y + cpPort.height / 2).toBeCloseTo(260, 1);
+
+    // Draw an arrow between CG port (220, 260) and CP port (360, 260) -> snap-binds both ends
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    mouse.downAt(220, 260);
+    mouse.moveTo(360, 260);
+    mouse.upAt(360, 260);
+
+    const arrow = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => isArrowElement(el));
+    expect(arrow).toBeTruthy();
+    expect(arrow?.startBinding?.elementId).toBe(cgPort?.id);
+    expect(arrow?.endBinding?.elementId).toBe(cpPort?.id);
+  });
+
+  it("includes Needle Valve, Capacitive Fill Sensor, IMU, and Load Cell in P&ID symbols with placement and labels", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+
+    expect(await screen.findByTestId("toolbar-pid-needle_valve")).toBeTruthy();
+    expect(
+      await screen.findByTestId("toolbar-pid-capacitive_fill_sensor"),
+    ).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-imu")).toBeTruthy();
+    expect(await screen.findByTestId("toolbar-pid-load_cell")).toBeTruthy();
+
+    // Place Needle Valve cleanly -> 2 ports + needle arrow
+    fireEvent.click(await screen.findByTestId("toolbar-pid-needle_valve"));
+    mouse.clickAt(240, 220);
+
+    const needleValveEls = h.app.scene.getNonDeletedElements();
+    expect(
+      needleValveEls.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
+    expect(needleValveEls.some((el) => isArrowElement(el))).toBe(true);
+
+    // Enable P&ID labels and verify NV-1, LT-1, IMU-1, LC-1 designators
+    act(() => {
+      h.app.engineering.setPidLabelsEnabled(true);
+    });
+
+    const placements: Array<{
+      id: "needle_valve" | "capacitive_fill_sensor" | "imu" | "load_cell";
+      expectedDesignator: string;
+      center: [number, number];
+    }> = [
+      { id: "needle_valve", expectedDesignator: "NV-1", center: [400, 220] },
+      {
+        id: "capacitive_fill_sensor",
+        expectedDesignator: "LT-1",
+        center: [560, 220],
+      },
+      { id: "imu", expectedDesignator: "IMU-1", center: [720, 220] },
+      { id: "load_cell", expectedDesignator: "LC-1", center: [880, 220] },
+    ];
+
+    let prevCount = needleValveEls.length;
+    for (const item of placements) {
+      act(() => {
+        h.app.engineering.insertPidSymbol(item.id, item.center);
+      });
+      const allEls = h.app.scene.getNonDeletedElements();
+      const addedEls = allEls.slice(prevCount);
+      prevCount = allEls.length;
+
+      const labelRect = addedEls.find(
+        (el) => el.customData?.engineering?.kind === "pid_label",
+      );
+      expect(labelRect).toBeTruthy();
+      const boundText = getBoundTextElement(
+        labelRect!,
+        h.app.scene.getNonDeletedElementsMap(),
+      );
+      expect(boundText?.text).toBe(item.expectedDesignator);
+    }
+  });
+});

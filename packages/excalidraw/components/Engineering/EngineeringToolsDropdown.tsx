@@ -20,6 +20,8 @@ import {
   type EngineeringToolType,
 } from "../App.engineering";
 import DropdownMenu from "../dropdownMenu/DropdownMenu";
+import { isToolButtonDisabled } from "../toolButtons";
+
 import {
   BalloonIcon,
   CalibrateScaleIcon,
@@ -47,8 +49,6 @@ import {
   EngineeringToolsIcon,
   LatexMathIcon,
   LeaderIcon,
-  PaletteGridIcon,
-  PaletteListIcon,
   PidBallValveIcon,
   PidBurstDiscIcon,
   PidCapacitiveFillSensorIcon,
@@ -57,7 +57,6 @@ import {
   PidFlowMeterIcon,
   PidHeatExchangerIcon,
   PidImuIcon,
-  PidLabelIcon,
   PidLoadCellIcon,
   PidManualValveIcon,
   PidNeedleValveIcon,
@@ -70,10 +69,9 @@ import {
   PidTankIcon,
   PidTempSensorIcon,
   PidThermocoupleIcon,
-  PinIcon,
   WirePipeIcon,
-} from "../icons";
-import { isToolButtonDisabled } from "../toolButtons";
+} from "./icons";
+import { SymbolPaletteActions } from "./SymbolPaletteActions";
 
 import type { JSX } from "react";
 
@@ -283,34 +281,25 @@ const SymbolSubmenu = <TId extends string>({
   triggerIcon,
   symbols,
   icons,
-  isPinned,
-  showPinButton,
   headerActions,
   headerExtra,
   activeToolType,
   selectedSymbolId,
   disabled,
   onSelectSymbol,
-  onTogglePin,
 }: {
   palette: EngineeringSymbolPalette;
   title: string;
   triggerIcon: JSX.Element;
   symbols: readonly { id: TId; label: string }[];
   icons: Record<TId, JSX.Element>;
-  isPinned: boolean;
-  showPinButton: boolean;
   headerActions?: JSX.Element;
   headerExtra?: JSX.Element;
   activeToolType: boolean;
   selectedSymbolId: TId | null;
   disabled: boolean;
   onSelectSymbol: (id: TId) => void;
-  onTogglePin: () => void;
 }) => {
-  const pinLabel = isPinned
-    ? t("engineering.unpinPalette")
-    : t("engineering.pinPalette");
   const testPrefix = palette === "electrical" ? "electrical" : "pid";
 
   return (
@@ -322,35 +311,14 @@ const SymbolSubmenu = <TId extends string>({
         {title}
       </DropdownMenu.Sub.Trigger>
       <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
-        {(showPinButton || headerActions || headerExtra) && (
+        {(headerActions || headerExtra) && (
           <div className="App-toolbar__engineering-sub-header">
-            {(showPinButton || headerActions) && (
+            {headerActions && (
               <div className="App-toolbar__engineering-sub-header-row">
                 <span className="App-toolbar__engineering-sub-title">
                   {title}
                 </span>
-                <div className="App-toolbar__engineering-sub-actions">
-                  {headerActions}
-                  {showPinButton && (
-                    <button
-                      type="button"
-                      className={clsx("App-toolbar__engineering-pin-btn", {
-                        "is-pinned": isPinned,
-                      })}
-                      title={pinLabel}
-                      aria-label={pinLabel}
-                      aria-pressed={isPinned}
-                      data-testid={`toolbar-${testPrefix}-pin-btn`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onTogglePin();
-                      }}
-                    >
-                      {PinIcon}
-                    </button>
-                  )}
-                </div>
+                {headerActions}
               </div>
             )}
             {headerExtra}
@@ -390,51 +358,30 @@ export const EngineeringToolMenuItems = ({
     app.engineering.subscribe,
     app.engineering.getPinnedSymbolPalettes,
   );
-  const pinnedPaletteViewModes = useSyncExternalStore(
-    app.engineering.subscribe,
-    app.engineering.getPinnedPaletteViewModes,
-  );
   const electricalStandard = useSyncExternalStore(
     app.engineering.subscribe,
     app.engineering.getElectricalStandard,
   );
-  const pidLabelsEnabled = useSyncExternalStore(
-    app.engineering.subscribe,
-    app.engineering.getPidLabelsEnabled,
-  );
-  const pidLabelToggleText = pidLabelsEnabled
-    ? t("engineering.pidLabelsDisable")
-    : t("engineering.pidLabelsEnable");
 
-  const renderViewModeButton = (palette: EngineeringSymbolPalette) => {
-    if (!showPinButtons || !canExpand) {
-      return null;
-    }
-    const isList = pinnedPaletteViewModes[palette] === "list";
-    const viewLabel = isList
-      ? t("engineering.paletteViewGrid")
-      : t("engineering.paletteViewList");
-    const testPrefix = palette === "electrical" ? "electrical" : "pid";
-    return (
-      <button
-        type="button"
-        className={clsx("App-toolbar__engineering-pin-btn", {
-          "is-active": isList,
-        })}
-        title={viewLabel}
-        aria-label={viewLabel}
-        aria-pressed={isList}
-        data-testid={`toolbar-${testPrefix}-view-btn`}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          app.engineering.togglePinnedPaletteViewMode(palette);
+  const renderSubmenuActions = (palette: EngineeringSymbolPalette) =>
+    showPinButtons || palette === "pid" ? (
+      <SymbolPaletteActions
+        palette={palette}
+        app={app}
+        canExpand={showPinButtons && canExpand}
+        showPinButton={showPinButtons}
+        isPinned={pinnedPalettes.includes(palette)}
+        onTogglePin={() => {
+          app.engineering.togglePinnedSymbolPalette(palette);
+          onCloseMenu?.();
         }}
-      >
-        {isList ? PaletteGridIcon : PaletteListIcon}
-      </button>
-    );
-  };
+        groupClassName="App-toolbar__engineering-sub-actions"
+        actionButtonClassName="App-toolbar__engineering-pin-btn"
+        testIdPrefix={`toolbar-${palette}`}
+        pinTestIdSuffix="pin-btn"
+        stopPropagation
+      />
+    ) : undefined;
 
   return (
     <>
@@ -474,9 +421,7 @@ export const EngineeringToolMenuItems = ({
         triggerIcon={ElectricalSymbolIcon}
         symbols={getElectricalSymbols(electricalStandard)}
         icons={getElectricalSymbolIcons(electricalStandard)}
-        isPinned={pinnedPalettes.includes("electrical")}
-        showPinButton={showPinButtons}
-        headerActions={renderViewModeButton("electrical") ?? undefined}
+        headerActions={renderSubmenuActions("electrical")}
         headerExtra={
           <ElectricalStandardToggle
             standard={electricalStandard}
@@ -492,10 +437,6 @@ export const EngineeringToolMenuItems = ({
           app.engineering.selectElectricalSymbol(id);
           app.focusContainer();
         }}
-        onTogglePin={() => {
-          app.engineering.togglePinnedSymbolPalette("electrical");
-          onCloseMenu?.();
-        }}
       />
       <SymbolSubmenu
         palette="pid"
@@ -503,30 +444,7 @@ export const EngineeringToolMenuItems = ({
         triggerIcon={PidSymbolIcon}
         symbols={PID_SYMBOLS}
         icons={PID_SYMBOL_ICONS}
-        isPinned={pinnedPalettes.includes("pid")}
-        showPinButton={showPinButtons}
-        headerActions={
-          <>
-            <button
-              type="button"
-              className={clsx("App-toolbar__engineering-pin-btn", {
-                "is-active": pidLabelsEnabled,
-              })}
-              title={pidLabelToggleText}
-              aria-label={pidLabelToggleText}
-              aria-pressed={pidLabelsEnabled}
-              data-testid="toolbar-pid-label-btn"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                app.engineering.togglePidLabelsEnabled();
-              }}
-            >
-              {PidLabelIcon}
-            </button>
-            {renderViewModeButton("pid")}
-          </>
-        }
+        headerActions={renderSubmenuActions("pid")}
         activeToolType={activeTool.type === "pid_symbol"}
         selectedSymbolId={app.engineering.getSelectedPidSymbol()}
         disabled={isToolButtonDisabled(app, "pid_symbol")}
@@ -534,10 +452,6 @@ export const EngineeringToolMenuItems = ({
           trackEvent("toolbar", `pid_${id}`, "ui");
           app.engineering.selectPidSymbol(id);
           app.focusContainer();
-        }}
-        onTogglePin={() => {
-          app.engineering.togglePinnedSymbolPalette("pid");
-          onCloseMenu?.();
         }}
       />
       <DropdownMenu.Separator />

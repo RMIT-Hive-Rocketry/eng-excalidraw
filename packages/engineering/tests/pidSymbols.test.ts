@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { getPidSymbolById, PID_SYMBOLS } from "../src/pidSymbols";
+import {
+  getPidSymbolById,
+  PID_SYMBOL_DESIGNATORS,
+  PID_SYMBOLS,
+} from "../src/pidSymbols";
 
 describe("P&ID symbols library", () => {
-  it("defines 14 P&ID schematic symbols with valid positive bounded geometry", () => {
-    expect(PID_SYMBOLS).toHaveLength(14);
+  it("defines 19 P&ID schematic symbols with valid positive bounded geometry", () => {
+    expect(PID_SYMBOLS).toHaveLength(19);
     const ids = new Set<string>();
     for (const sym of PID_SYMBOLS) {
       expect(ids.has(sym.id)).toBe(false);
       ids.add(sym.id);
       expect(getPidSymbolById(sym.id)).toEqual(sym);
+      expect(PID_SYMBOL_DESIGNATORS[sym.id].trim().length).toBeGreaterThan(0);
       expect(sym.label.trim().length).toBeGreaterThan(0);
       expect(sym.width).toBeGreaterThan(0);
       expect(sym.height).toBeGreaterThan(0);

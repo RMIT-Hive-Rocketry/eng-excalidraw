@@ -21,7 +21,8 @@ import { LibraryMenu } from "./LibraryMenu";
 import { SearchMenu } from "./SearchMenu";
 import { Sidebar } from "./Sidebar/Sidebar";
 import { withInternalFallback } from "./hoc/withInternalFallback";
-import { EngineeringLayersIcon, LibraryIcon, searchIcon } from "./icons";
+import { EngineeringLayersIcon } from "./Engineering/icons";
+import { LibraryIcon, searchIcon } from "./icons";
 
 import type { SidebarProps, SidebarTriggerProps } from "./Sidebar/common";
 

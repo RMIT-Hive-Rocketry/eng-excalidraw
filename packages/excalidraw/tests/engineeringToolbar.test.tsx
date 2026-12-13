@@ -1,0 +1,255 @@
+import React from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  DEFAULT_SIDEBAR,
+  ENGINEERING_SIDEBAR_TAB,
+  ROUGHNESS,
+} from "@excalidraw/common";
+
+import {
+  ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+} from "../components/App.engineering";
+import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
+import { Excalidraw } from "../index";
+
+import { API } from "./helpers/api";
+import { Pointer } from "./helpers/ui";
+import { render } from "./test-utils";
+
+const { h } = window;
+const mouse = new Pointer("mouse");
+
+describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
+  beforeEach(() => {
+    window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
+    window.localStorage.removeItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+    );
+    window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
+  });
+
+  it("shows first-boot unread dot on Engineering Tools, clears it on click, and omits removed tools", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const unreadDot = document.querySelector(
+      '[data-testid="toolbar-engineering-unread-dot"]',
+    );
+    expect(unreadDot).toBeTruthy();
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+
+    expect(
+      document.querySelector('[data-testid="toolbar-engineering-unread-dot"]'),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY),
+    ).toBe("true");
+
+    expect(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("toolbar-revision_cloud")).toBeNull();
+    expect(screen.queryByTestId("toolbar-stamp")).toBeNull();
+  });
+
+  it("keeps unread dot hidden when Engineering Tools was previously opened", async () => {
+    window.localStorage.setItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY, "true");
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    expect(
+      document.querySelector('[data-testid="toolbar-engineering-unread-dot"]'),
+    ).toBeNull();
+  });
+
+  it("renders engineering sidebar without layers/stamps, provides Blank grid option, and displays linear-dimension scale note", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
+      },
+    });
+
+    expect(
+      await screen.findByTestId("engineering-scale-info-note"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("engineering-layer-default")).toBeNull();
+    expect(screen.queryByTestId("engineering-status-layer-btn")).toBeNull();
+    expect(screen.queryByText("REDLINE")).toBeNull();
+
+    // Switch grid to Cartesian, Isometric, Polar, then back to Blank (none)
+    fireEvent.click(screen.getByTestId("engineering-grid-cartesian"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("cartesian");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-isometric"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("isometric");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-polar"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("polar");
+
+    fireEvent.click(screen.getByTestId("engineering-grid-none"));
+    expect(h.state.gridModeEnabled).toBe(false);
+  });
+
+  it("inserts pure-SVG LaTeX math, intercepts double-click instead of cropping, and rotates fileId on edit", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    act(() => {
+      h.app.setActiveTool({ type: "latex" });
+    });
+    mouse.clickAt(250, 220);
+
+    expect(h.state.openDialog?.name).toBe("engineeringLatex");
+
+    const input = await screen.findByTestId("latex-input");
+    fireEvent.change(input, { target: { value: String.raw`E = mc^2` } });
+
+    await waitFor(() => {
+      const btn = screen.getByTestId("latex-submit-btn") as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("latex-submit-btn"));
+    });
+
+    await waitFor(() => {
+      expect(h.elements).toHaveLength(1);
+    });
+
+    const latexEl = h.app.scene.getNonDeletedElements()[0] as any;
+    expect(latexEl.type).toBe("image");
+    expect(latexEl.customData?.engineering?.kind).toBe("latex");
+    const firstFileId = latexEl.fileId;
+    expect(h.app.files[firstFileId]).toBeTruthy();
+
+    // Double-click must open engineeringLatex dialog, NOT crop mode
+    API.setSelectedElements([latexEl]);
+    mouse.doubleClickAt(
+      latexEl.x + latexEl.width / 2,
+      latexEl.y + latexEl.height / 2,
+    );
+    expect(h.state.croppingElementId).toBeNull();
+    expect(h.state.openDialog).toEqual({
+      name: "engineeringLatex",
+      elementId: latexEl.id,
+    });
+
+    const editInput = await screen.findByTestId("latex-input");
+    fireEvent.change(editInput, { target: { value: String.raw`F = ma` } });
+    await waitFor(() => {
+      const btn = screen.getByTestId("latex-submit-btn") as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("latex-submit-btn"));
+    });
+
+    await waitFor(() => {
+      const updated = h.app.scene.getNonDeletedElements()[0] as any;
+      expect(updated.customData?.engineering?.latex).toBe("F = ma");
+      expect(updated.fileId).not.toBe(firstFileId);
+    });
+  });
+
+  it("inserts engineering symbols from SymbolPicker into active WYSIWYG editor without closing it", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    act(() => {
+      h.app.setActiveTool({ type: "text" });
+    });
+    mouse.clickAt(200, 200);
+
+    const textarea = document.querySelector(
+      ".excalidraw-wysiwyg",
+    ) as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+
+    fireEvent.change(textarea, { target: { value: "R = 10" } });
+    textarea.setSelectionRange(6, 6);
+
+    const omegaBtn = await screen.findByTestId("eng-symbol-Omega");
+    fireEvent.mouseDown(omegaBtn);
+    fireEvent.click(omegaBtn);
+
+    expect(textarea.value).toBe("R = 10Ω");
+    expect(h.state.editingTextElement).toBeTruthy();
+  });
+
+  it("renders Default sloppiness segmented radio in status bar and sidebar without changing stroke width", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      currentItemStrokeWidthKey: "bold",
+    });
+
+    const statusControl = screen.getByTestId("engineering-status-cad-control");
+    expect(statusControl.textContent).toContain("Default sloppiness:");
+
+    const statusSketchyBtn = screen.getByTestId(
+      "engineering-status-sketchy-btn",
+    );
+    const statusCadBtn = screen.getByTestId("engineering-status-cad-btn");
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusSketchyBtn.classList.contains("is-active")).toBe(true);
+    expect(statusCadBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Clean CAD activates Clean CAD without changing stroke width
+    fireEvent.click(statusCadBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(true);
+    expect(h.state.currentItemRoughness).toBe(ROUGHNESS.architect);
+    expect(h.state.currentItemRoundness).toBe("sharp");
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+    expect(statusCadBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusCadBtn.classList.contains("is-active")).toBe(true);
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Clean CAD again keeps it active (radio idempotency)
+    fireEvent.click(statusCadBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(true);
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+
+    // Open Engineering sidebar and verify synced segmented radio
+    API.setAppState({
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
+      },
+    });
+    const sidebarSketchyBtn = await screen.findByTestId(
+      "engineering-sidebar-sketchy-btn",
+    );
+    const sidebarCadBtn = await screen.findByTestId(
+      "engineering-clean-cad-toggle",
+    );
+    expect(sidebarCadBtn.getAttribute("aria-checked")).toBe("true");
+    expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Sketchy restores sketchy preset while preserving stroke width
+    fireEvent.click(sidebarSketchyBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(false);
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
+    expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("true");
+  });
+});

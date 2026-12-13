@@ -116,16 +116,18 @@ import { FontPicker } from "../components/FontPicker/FontPicker";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
 import {
+  ArrowheadArchTickIcon,
+  StrokeStyleCenterIcon,
+  StrokeStylePhantomIcon,
+} from "../components/Engineering/icons";
+import {
   ArrowheadArrowIcon,
   ArrowheadBarIcon,
-  ArrowheadArchTickIcon,
   ArrowheadCircleIcon,
   ArrowheadTriangleIcon,
   ArrowheadNoneIcon,
   StrokeStyleDashedIcon,
   StrokeStyleDottedIcon,
-  StrokeStyleCenterIcon,
-  StrokeStylePhantomIcon,
   TextAlignTopIcon,
   TextAlignBottomIcon,
   TextAlignMiddleIcon,

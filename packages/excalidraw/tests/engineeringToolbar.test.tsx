@@ -317,4 +317,103 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
       }),
     ).toBeTruthy();
   });
+
+  it("shows bottom-canvas HintViewer hints for all engineering tools", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ showHints: true, width: 1200, height: 800 });
+
+    const cases: Array<{
+      tool:
+        | "electrical_symbol"
+        | "pid_symbol"
+        | "dimension_linear"
+        | "dimension_angular"
+        | "dimension_radial"
+        | "leader"
+        | "balloon"
+        | "latex"
+        | "calibrate_scale"
+        | "cg_marker"
+        | "cp_marker"
+        | "wire";
+      substring: string;
+      expectKbd: boolean;
+    }> = [
+      {
+        tool: "electrical_symbol",
+        substring: "Click to place, or drag to extend leads & rotate",
+        expectKbd: true,
+      },
+      {
+        tool: "pid_symbol",
+        substring: "Click to place, or drag to extend leads & rotate",
+        expectKbd: true,
+      },
+      {
+        tool: "dimension_linear",
+        substring:
+          "Click and drag to measure — snaps to nearby edges & corners",
+        expectKbd: true,
+      },
+      {
+        tool: "dimension_angular",
+        substring: "10° increments",
+        expectKbd: true,
+      },
+      {
+        tool: "dimension_radial",
+        substring: "Click center and drag to edge for radius",
+        expectKbd: true,
+      },
+      {
+        tool: "leader",
+        substring: "place callout & type note",
+        expectKbd: true,
+      },
+      {
+        tool: "balloon",
+        substring: "numbered balloons continuously",
+        expectKbd: true,
+      },
+      {
+        tool: "latex",
+        substring: "insert a LaTeX equation",
+        expectKbd: false,
+      },
+      {
+        tool: "calibrate_scale",
+        substring: "calibrate drawing scale",
+        expectKbd: false,
+      },
+      {
+        tool: "cg_marker",
+        substring: "Center of Gravity (CG) marker",
+        expectKbd: false,
+      },
+      {
+        tool: "cp_marker",
+        substring: "Center of Pressure (CP) marker",
+        expectKbd: false,
+      },
+      {
+        tool: "wire",
+        substring: "route a wire or pipe",
+        expectKbd: true,
+      },
+    ];
+
+    for (const { tool, substring, expectKbd } of cases) {
+      act(() => {
+        h.app.setActiveTool({ type: tool });
+      });
+      const hintViewer = document.querySelector(".HintViewer");
+      expect(hintViewer?.textContent).toContain(substring);
+      const kbds = hintViewer?.querySelectorAll("kbd") ?? [];
+      if (expectKbd) {
+        expect(kbds.length).toBeGreaterThan(0);
+      } else {
+        expect(kbds.length).toBe(0);
+      }
+    }
+  });
 });

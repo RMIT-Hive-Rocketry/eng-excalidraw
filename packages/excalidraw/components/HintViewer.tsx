@@ -22,6 +22,8 @@ import { isGridModeEnabled } from "../snapping";
 
 import { isSelectionLikeTool } from "../appState";
 
+import { getEngineeringToolHint } from "./Engineering/engineeringHints";
+
 import "./HintViewer.scss";
 
 import type { AppClassProperties, UIAppState } from "../types";
@@ -98,7 +100,9 @@ const getHints = ({
       });
     }
     if (activeTool.type === "wire") {
-      return t("hints.wire");
+      return t("hints.wire", {
+        shortcut: getTaggedShortcutKey("CtrlOrCmd"),
+      });
     }
     return t("hints.linearElement");
   }
@@ -121,6 +125,14 @@ const getHints = ({
 
   if (activeTool.type === "autoshape") {
     return t("hints.autoshape");
+  }
+
+  const engineeringHint = getEngineeringToolHint(
+    activeTool.type,
+    getTaggedShortcutKey,
+  );
+  if (engineeringHint) {
+    return engineeringHint;
   }
 
   if (

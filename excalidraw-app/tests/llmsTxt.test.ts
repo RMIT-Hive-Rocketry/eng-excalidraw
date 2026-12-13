@@ -1,80 +1,47 @@
 import fs from "fs";
 import path from "path";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { llmsTxtPlugin, renderLlmsTxt } from "../llmsTxtPlugin";
+describe("static public/llms.txt and public/robots.txt", () => {
+  it("provides a complete static public/llms.txt documenting engineering features and symbols", () => {
+    const llmsPath = path.resolve(__dirname, "../../public/llms.txt");
+    const llms = fs.readFileSync(llmsPath, "utf8");
 
-describe("llms.txt build templating and robots.txt", () => {
-  it("renders templated llms.txt from live engineering features and symbols with build metadata", () => {
-    const rendered = renderLlmsTxt({
-      commitSha: "abc1234",
-      buildDate: "2026-12-13T00:00:00Z",
-    });
-
-    expect(rendered.startsWith("# eng-excalidraw\n")).toBe(true);
-    expect(rendered).toContain("\n> ");
-    expect(rendered).toContain("Build Version: 2026-12-13T00:00:00Z-abc1234");
-    expect(rendered).toContain(
-      "Site URL: https://eng-excalidraw.hiverocketry.com",
-    );
-    expect(rendered).toContain(
+    expect(llms.startsWith("# eng-excalidraw\n")).toBe(true);
+    expect(llms).toContain("\n> ");
+    expect(llms).toContain("Site URL: https://eng-excalidraw.hiverocketry.com");
+    expect(llms).toContain(
       "Repository: https://github.com/RMIT-Hive-Rocketry/eng-excalidraw",
     );
 
-    // Extracted live features and shortcut hints
-    expect(rendered).toContain("Shift+R");
-    expect(rendered).toContain("Wire / Pipe tool");
-    expect(rendered).toContain("Linear dimension");
+    // Engineering features and shortcut hints
+    expect(llms).toContain("## Engineering Features");
+    expect(llms).toContain("Shift+R");
+    expect(llms).toContain("Wire / Pipe tool");
+    expect(llms).toContain("Linear dimension");
 
-    // Extracted live symbol libraries
-    expect(rendered).toContain("- Resistor");
-    expect(rendered).toContain("- Op-amp");
-    expect(rendered).toContain("Valves & flow control");
-    expect(rendered).toContain("Solenoid valve");
-    expect(rendered).toContain("Center of gravity (CG)");
+    // Symbol libraries
+    expect(llms).toContain("## Schematic Symbol Libraries");
+    expect(llms).toContain("- Resistor");
+    expect(llms).toContain("- Op-amp");
+    expect(llms).toContain("- N-MOSFET");
+    expect(llms).toContain("Valves & flow control");
+    expect(llms).toContain("Solenoid valve");
+    expect(llms).toContain("Center of gravity (CG)");
 
-    // Generated Mermaid P&ID section & auto-extracted symbol table
-    expect(rendered).toContain("## Generating P&ID Diagrams with Mermaid");
-    expect(rendered).toContain("%% pid");
-    expect(rendered).toContain("| Prefix | Symbol ID | Description |");
-    expect(rendered).toContain("| `SV` | `solenoid_valve` | Solenoid valve |");
-    expect(rendered).toContain(
-      "| `PRV` | `relief_valve` | Relief valve (PRV) |",
-    );
-    expect(rendered).toContain(
+    // Mermaid P&ID section & symbol table
+    expect(llms).toContain("## Generating P&ID Diagrams with Mermaid");
+    expect(llms).toContain("%% pid");
+    expect(llms).toContain("| Prefix | Symbol ID | Description |");
+    expect(llms).toContain("| `SV` | `solenoid_valve` | Solenoid valve |");
+    expect(llms).toContain("| `PRV` | `relief_valve` | Relief valve (PRV) |");
+    expect(llms).toContain(
       "| `PT` | `pressure_sensor` | Pressure transmitter (PT) |",
     );
 
-    // Ensure no unreplaced placeholders remain
-    expect(rendered).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
-  });
-
-  it("emits llms.txt from Vite generateBundle hook", () => {
-    const plugin = llmsTxtPlugin({
-      commitSha: "def5678",
-      buildDate: "2026-12-13T01:02:03Z",
-    });
-    const emitFile = vi.fn();
-    const hook = plugin.generateBundle;
-    const generateBundle = (
-      typeof hook === "function" ? hook : (hook as { handler: any }).handler
-    ) as (
-      this: { emitFile: typeof emitFile },
-      options: unknown,
-      bundle: Record<string, unknown>,
-    ) => void;
-
-    generateBundle.call({ emitFile }, {}, {});
-
-    expect(emitFile).toHaveBeenCalledTimes(1);
-    expect(emitFile).toHaveBeenCalledWith({
-      type: "asset",
-      fileName: "llms.txt",
-      source: expect.stringContaining(
-        "Build Version: 2026-12-13T01:02:03Z-def5678",
-      ),
-    });
+    // Ensure no unreplaced template placeholders remain
+    expect(llms).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
   });
 
   it("provides a valid public/robots.txt allowing crawling and linking llms.txt", () => {

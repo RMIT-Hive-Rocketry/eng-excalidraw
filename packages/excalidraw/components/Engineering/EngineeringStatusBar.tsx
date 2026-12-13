@@ -4,7 +4,12 @@ import { useSyncExternalStore } from "react";
 
 import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
-import type { EngineeringGridMode } from "@excalidraw/engineering";
+import { formatCursorCoords } from "@excalidraw/engineering";
+
+import type {
+  DrawingScaleConfig,
+  EngineeringGridMode,
+} from "@excalidraw/engineering";
 
 import {
   actionSetEngineeringGridMode,
@@ -19,6 +24,25 @@ import {
 } from "../App.context";
 
 import "./Engineering.scss";
+
+const CursorCoordsReadout = ({ scale }: { scale: DrawingScaleConfig }) => {
+  const app = useApp();
+  const cursorPos = useSyncExternalStore(
+    app.engineering.subscribeCursor,
+    app.engineering.getCursorScenePos,
+    () => null,
+  );
+  return (
+    <span
+      className="engineering-status-bar__coords"
+      data-testid="engineering-status-cursor-coords"
+      aria-label={t("engineering.cursorCoordsLabel")}
+      title={t("engineering.cursorCoordsLabel")}
+    >
+      {formatCursorCoords(cursorPos, scale)}
+    </span>
+  );
+};
 
 export const EngineeringStatusBar = () => {
   const app = useApp();
@@ -171,6 +195,8 @@ export const EngineeringStatusBar = () => {
           </button>
         </div>
       </div>
+      <span className="engineering-status-bar__divider" />
+      <CursorCoordsReadout scale={appState.engineeringScale} />
     </div>
   );
 };

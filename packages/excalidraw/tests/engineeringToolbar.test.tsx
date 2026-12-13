@@ -480,4 +480,53 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
       }
     }
   });
+
+  it("renders live (X, Y) cursor coordinate readout in the selected page units", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 10,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const readout = screen.getByTestId("engineering-status-cursor-coords");
+    expect(readout.textContent).toBe("X: —, Y: — mm");
+
+    // Moving the pointer on canvas updates coordinates live in mm
+    mouse.moveTo(250, 125);
+    expect(readout.textContent).toBe("X: 25.0, Y: 12.5 mm");
+
+    // Switching units updates the readout immediately without moving the cursor
+    API.setAppState({
+      engineeringScale: {
+        pixelsPerUnit: 100,
+        unit: "in",
+        precision: 2,
+        showScaleBar: false,
+      },
+    });
+    expect(readout.textContent).toBe("X: 2.50, Y: 1.25 in");
+
+    // Switching to 1:1 px rounds to integer px
+    API.setAppState({
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+    expect(readout.textContent).toBe("X: 250, Y: 125 px");
+
+    // Clearing hover preview resets readout to placeholder
+    act(() => {
+      h.app.engineering.clearHoverPreview();
+    });
+    expect(readout.textContent).toBe("X: —, Y: — px");
+  });
 });

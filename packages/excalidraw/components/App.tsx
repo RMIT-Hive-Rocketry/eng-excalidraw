@@ -6969,6 +6969,7 @@ class App extends React.Component<AppProps, AppState> {
       x: scenePointerX,
       y: scenePointerY,
     };
+    this.engineering.setCursorScenePos(scenePointerX, scenePointerY);
 
     this.updateMultiTouchGesture(event);
 
@@ -7685,6 +7686,7 @@ class App extends React.Component<AppProps, AppState> {
       x: scenePointerX,
       y: scenePointerY,
     };
+    this.engineering.setCursorScenePos(scenePointerX, scenePointerY);
 
     const target = event.target as HTMLElement;
     // capture subsequent pointer events to the canvas
@@ -9158,6 +9160,7 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
       const pointerCoords = viewportCoordsToSceneCoords(event, this.state);
+      this.engineering.setCursorScenePos(pointerCoords.x, pointerCoords.y);
 
       if (
         this.engineering.handlePointerMove(

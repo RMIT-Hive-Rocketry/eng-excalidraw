@@ -201,6 +201,19 @@
         display: none;
       }
     }
+
+    &__coords {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 9.75rem;
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+      user-select: none;
+    }
   }
 
   .engineering-segmented-control {

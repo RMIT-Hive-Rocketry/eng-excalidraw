@@ -269,6 +269,8 @@ export class AppEngineering {
   } | null = null;
 
   private listeners = new Set<() => void>();
+  private cursorListeners = new Set<() => void>();
+  private cursorScenePos: readonly [number, number] | null = null;
   private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
@@ -1002,6 +1004,42 @@ export class AppEngineering {
     this.listeners.forEach((cb) => cb());
   };
 
+  public subscribeCursor = (cb: () => void): (() => void) => {
+    this.cursorListeners.add(cb);
+    return () => {
+      this.cursorListeners.delete(cb);
+    };
+  };
+
+  public getCursorScenePos = (): readonly [number, number] | null =>
+    this.cursorScenePos;
+
+  private notifyCursor = (): void => {
+    for (const cb of this.cursorListeners) {
+      cb();
+    }
+  };
+
+  public setCursorScenePos = (x: number, y: number): void => {
+    const prev = this.cursorScenePos;
+    if (
+      prev &&
+      Math.abs(prev[0] - x) <= 0.01 &&
+      Math.abs(prev[1] - y) <= 0.01
+    ) {
+      return;
+    }
+    this.cursorScenePos = [x, y];
+    this.notifyCursor();
+  };
+
+  public clearCursorScenePos = (): void => {
+    if (this.cursorScenePos !== null) {
+      this.cursorScenePos = null;
+      this.notifyCursor();
+    }
+  };
+
   public hasPendingGesture = (): boolean =>
     Boolean(this.dragState || this.angularState || this.leaderState);
 
@@ -1018,6 +1056,7 @@ export class AppEngineering {
     this.hoverSnap = null;
     this.angularHoverPoint = null;
     this.symbolHoverPoint = null;
+    this.clearCursorScenePos();
     if (hadHover) {
       this.notify();
     }

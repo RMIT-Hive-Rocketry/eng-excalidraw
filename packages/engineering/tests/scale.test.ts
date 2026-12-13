@@ -8,6 +8,7 @@ import {
   estimateScreenPixelsPerInch,
   estimateScreenPixelsPerMm,
   formatAngleValue,
+  formatCursorCoords,
   formatLinearValue,
   formatRadialValue,
   getEstimatedScreenDrawingScale,
@@ -143,5 +144,35 @@ describe("scale & units", () => {
       precision: 2,
       showScaleBar: false,
     });
+  });
+
+  it("formats live cursor coordinates in the active scale unit and avoids -0", () => {
+    const mmScale = {
+      pixelsPerUnit: 10,
+      unit: "mm" as const,
+      precision: 1,
+      showScaleBar: false,
+    };
+    const pxScale = {
+      pixelsPerUnit: 1,
+      unit: "px" as const,
+      precision: 1,
+      showScaleBar: false,
+    };
+    const inScale = {
+      pixelsPerUnit: 96,
+      unit: "in" as const,
+      precision: 2,
+      showScaleBar: false,
+    };
+
+    expect(formatCursorCoords(null, mmScale)).toBe("X: —, Y: — mm");
+    expect(formatCursorCoords(null, inScale)).toBe("X: —, Y: — in");
+    expect(formatCursorCoords([250, 125], mmScale)).toBe("X: 25.0, Y: 12.5 mm");
+    expect(formatCursorCoords([-0.01, -45.5], mmScale)).toBe(
+      "X: 0.0, Y: -4.5 mm",
+    );
+    expect(formatCursorCoords([192, 48], inScale)).toBe("X: 2.00, Y: 0.50 in");
+    expect(formatCursorCoords([123.6, 44.2], pxScale)).toBe("X: 124, Y: 44 px");
   });
 });

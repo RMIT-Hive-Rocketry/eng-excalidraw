@@ -251,6 +251,20 @@ export const formatLinearValue = (
   return tol ? `${numStr} ${tol} ${scale.unit}` : `${numStr} ${scale.unit}`;
 };
 
+export const formatCursorCoords = (
+  pos: readonly [number, number] | null,
+  scale: DrawingScaleConfig = DEFAULT_DRAWING_SCALE,
+): string => {
+  if (!pos) {
+    return `X: —, Y: — ${scale.unit}`;
+  }
+  const effectivePrecision =
+    scale.unit === "px" && scale.pixelsPerUnit === 1 ? 0 : scale.precision;
+  const xStr = formatNumber(pxToWorld(pos[0], scale), effectivePrecision);
+  const yStr = formatNumber(pxToWorld(pos[1], scale), effectivePrecision);
+  return `X: ${xStr}, Y: ${yStr} ${scale.unit}`;
+};
+
 export const formatAngleValue = (
   radians: number,
   precision = 1,

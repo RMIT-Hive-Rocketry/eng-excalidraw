@@ -833,6 +833,7 @@
   },
   "engineering": {
     "draftingMode": "Drafting & Grid",
+    "defaultSloppinessLabel": "Default sloppiness",
     "cleanCadEnable": "Enable Clean CAD",
     "cleanCadActive": "Clean CAD Active",
     "cleanCadBadge": "Clean CAD",

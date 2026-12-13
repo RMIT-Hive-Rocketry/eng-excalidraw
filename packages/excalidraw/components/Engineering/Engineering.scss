@@ -57,6 +57,18 @@
       gap: 0.375rem;
     }
 
+    &__control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    &__control-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+    }
+
     &__pill-btn {
       padding: 0.35rem 0.6rem;
       border-radius: var(--border-radius-md);
@@ -170,6 +182,61 @@
       width: 1px;
       height: 14px;
       background: var(--default-border-color);
+    }
+
+    &__sloppiness {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    &__label {
+      color: var(--color-text-secondary);
+      font-size: 0.72rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+  }
+
+  .engineering-segmented-control {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--border-radius-md);
+    border: 1px solid var(--default-border-color);
+    background: var(--button-bg, var(--color-surface-mid));
+    box-sizing: border-box;
+
+    &--full {
+      display: grid;
+      width: 100%;
+    }
+
+    &__btn {
+      padding: 0.2rem 0.5rem;
+      border: 1px solid transparent;
+      border-radius: var(--border-radius-sm, 0.25rem);
+      background: transparent;
+      color: var(--color-text-secondary);
+      font-family: var(--ui-font);
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover:not(.is-active) {
+        background: var(--button-hover-bg);
+        color: var(--color-on-surface);
+      }
+
+      &.is-active {
+        background: var(--color-surface-primary-container);
+        color: var(--color-on-primary-container);
+        border-color: var(--color-primary);
+      }
     }
   }
 

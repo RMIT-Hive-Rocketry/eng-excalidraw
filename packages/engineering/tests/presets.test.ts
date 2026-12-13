@@ -9,11 +9,10 @@ import {
 } from "../src/presets";
 
 describe("Clean CAD preset", () => {
-  it("snapshots prior sketchy preferences and restores them when toggled off", () => {
+  it("snapshots prior sketchy preferences and restores them without changing stroke width", () => {
     const initial = {
       currentItemRoughness: ROUGHNESS.artist,
       currentItemRoundness: "round" as const,
-      currentItemStrokeWidthKey: "medium" as const,
       currentItemFontFamily: FONT_FAMILY.Excalifont,
       currentItemArrowType: ARROW_TYPE.round,
     };
@@ -24,7 +23,7 @@ describe("Clean CAD preset", () => {
       CLEAN_CAD_PRESET.currentItemRoughness,
     );
     expect(enabled.currentItemRoundness).toBe("sharp");
-    expect(enabled.currentItemStrokeWidthKey).toBe("thin");
+    expect("currentItemStrokeWidthKey" in enabled).toBe(false);
     expect(enabled.currentItemFontFamily).toBe(FONT_FAMILY.Cascadia);
     expect(enabled.currentItemArrowType).toBe(ARROW_TYPE.sharp);
     expect(enabled.engineeringSavedSketchyPrefs).toEqual(initial);
@@ -36,7 +35,7 @@ describe("Clean CAD preset", () => {
     expect(disabled.engineeringSavedSketchyPrefs).toBeNull();
     expect(disabled.currentItemRoughness).toBe(ROUGHNESS.artist);
     expect(disabled.currentItemRoundness).toBe("round");
-    expect(disabled.currentItemStrokeWidthKey).toBe("medium");
+    expect("currentItemStrokeWidthKey" in disabled).toBe(false);
     expect(disabled.currentItemFontFamily).toBe(FONT_FAMILY.Excalifont);
     expect(disabled.currentItemArrowType).toBe(ARROW_TYPE.round);
   });

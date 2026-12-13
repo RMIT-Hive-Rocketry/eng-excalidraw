@@ -63,19 +63,58 @@ export const EngineeringStatusBar = () => {
         {scaleLabel}
       </button>
       <span className="engineering-status-bar__divider" />
-      <button
-        type="button"
-        className={clsx("engineering-status-bar__chip", {
-          "is-active": appState.engineeringCadPresetActive,
-        })}
-        title={t("engineering.toggleCadPreset")}
-        onClick={() => actionManager.executeAction(actionToggleCleanCadPreset)}
-        data-testid="engineering-status-cad-btn"
+      <div
+        className="engineering-status-bar__sloppiness"
+        data-testid="engineering-status-cad-control"
       >
-        {appState.engineeringCadPresetActive
-          ? t("engineering.cleanCadBadge")
-          : t("engineering.sketchyBadge")}
-      </button>
+        <span className="engineering-status-bar__label">
+          {t("engineering.defaultSloppinessLabel")}:
+        </span>
+        <div
+          className="engineering-segmented-control"
+          role="radiogroup"
+          aria-label={t("engineering.defaultSloppinessLabel")}
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!appState.engineeringCadPresetActive}
+            className={clsx("engineering-segmented-control__btn", {
+              "is-active": !appState.engineeringCadPresetActive,
+            })}
+            title={t("engineering.toggleCadPreset")}
+            onClick={() =>
+              actionManager.executeAction(
+                actionToggleCleanCadPreset,
+                "ui",
+                false,
+              )
+            }
+            data-testid="engineering-status-sketchy-btn"
+          >
+            {t("engineering.sketchyBadge")}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={appState.engineeringCadPresetActive}
+            className={clsx("engineering-segmented-control__btn", {
+              "is-active": appState.engineeringCadPresetActive,
+            })}
+            title={t("engineering.toggleCadPreset")}
+            onClick={() =>
+              actionManager.executeAction(
+                actionToggleCleanCadPreset,
+                "ui",
+                true,
+              )
+            }
+            data-testid="engineering-status-cad-btn"
+          >
+            {t("engineering.cleanCadBadge")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

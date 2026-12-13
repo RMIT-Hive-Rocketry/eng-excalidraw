@@ -7,23 +7,31 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { register } from "./register";
 
-export const actionToggleCleanCadPreset = register({
+export const actionToggleCleanCadPreset = register<boolean | undefined>({
   name: "toggleCleanCadPreset",
   label: "Clean CAD preset",
   keywords: ["cad", "engineering", "architect", "roughness", "sketchy"],
   trackEvent: false,
   viewMode: false,
   checked: (appState) => appState.engineeringCadPresetActive,
-  perform: (_elements, appState) => {
-    const nextCadState = appState.engineeringCadPresetActive
-      ? disableCleanCadPreset(appState.engineeringSavedSketchyPrefs)
-      : enableCleanCadPreset({
+  perform: (_elements, appState, value) => {
+    const targetActive =
+      typeof value === "boolean" ? value : !appState.engineeringCadPresetActive;
+    if (targetActive === appState.engineeringCadPresetActive) {
+      return {
+        appState,
+        captureUpdate: CaptureUpdateAction.NEVER,
+      };
+    }
+
+    const nextCadState = targetActive
+      ? enableCleanCadPreset({
           currentItemRoughness: appState.currentItemRoughness,
           currentItemRoundness: appState.currentItemRoundness,
-          currentItemStrokeWidthKey: appState.currentItemStrokeWidthKey,
           currentItemFontFamily: appState.currentItemFontFamily,
           currentItemArrowType: appState.currentItemArrowType,
-        });
+        })
+      : disableCleanCadPreset(appState.engineeringSavedSketchyPrefs);
 
     return {
       appState: {

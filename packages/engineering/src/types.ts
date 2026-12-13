@@ -1,4 +1,4 @@
-import type { ArrowType, StrokeWidthKey, FontFamily } from "@excalidraw/common";
+import type { ArrowType, FontFamily } from "@excalidraw/common";
 
 export type EngineeringUnit = "px" | "mm" | "cm" | "m" | "in" | "mil" | "ft";
 
@@ -15,7 +15,6 @@ export interface DrawingScaleConfig {
 export interface SketchyPrefsSnapshot {
   currentItemRoughness: number;
   currentItemRoundness: "round" | "sharp";
-  currentItemStrokeWidthKey: StrokeWidthKey;
   currentItemFontFamily: FontFamily;
   currentItemArrowType: ArrowType;
 }

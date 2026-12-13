@@ -40,21 +40,52 @@ export const EngineeringSidebar = () => {
         <div className="engineering-sidebar__section-header">
           <span>{t("engineering.draftingMode")}</span>
         </div>
-        <div className="engineering-sidebar__btn-row">
-          <button
-            type="button"
-            className={clsx("engineering-sidebar__pill-btn", {
-              "is-active": appState.engineeringCadPresetActive,
-            })}
-            onClick={() =>
-              actionManager.executeAction(actionToggleCleanCadPreset)
-            }
-            data-testid="engineering-clean-cad-toggle"
+        <div className="engineering-sidebar__control-group">
+          <span className="engineering-sidebar__control-label">
+            {t("engineering.defaultSloppinessLabel")}
+          </span>
+          <div
+            className="engineering-segmented-control engineering-segmented-control--full"
+            role="radiogroup"
+            aria-label={t("engineering.defaultSloppinessLabel")}
           >
-            {appState.engineeringCadPresetActive
-              ? t("engineering.cleanCadActive")
-              : t("engineering.cleanCadEnable")}
-          </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!appState.engineeringCadPresetActive}
+              className={clsx("engineering-segmented-control__btn", {
+                "is-active": !appState.engineeringCadPresetActive,
+              })}
+              onClick={() =>
+                actionManager.executeAction(
+                  actionToggleCleanCadPreset,
+                  "ui",
+                  false,
+                )
+              }
+              data-testid="engineering-sidebar-sketchy-btn"
+            >
+              {t("engineering.sketchyBadge")}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={appState.engineeringCadPresetActive}
+              className={clsx("engineering-segmented-control__btn", {
+                "is-active": appState.engineeringCadPresetActive,
+              })}
+              onClick={() =>
+                actionManager.executeAction(
+                  actionToggleCleanCadPreset,
+                  "ui",
+                  true,
+                )
+              }
+              data-testid="engineering-clean-cad-toggle"
+            >
+              {t("engineering.cleanCadBadge")}
+            </button>
+          </div>
         </div>
         <div className="engineering-sidebar__btn-row">
           {gridModes.map((mode) => {

@@ -7,6 +7,7 @@ import {
   DEFAULT_SIDEBAR,
   ENGINEERING_SIDEBAR_TAB,
   KEYS,
+  ROUGHNESS,
 } from "@excalidraw/common";
 import {
   getBoundTextElement,
@@ -2203,5 +2204,63 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       );
       expect(boundText?.text).toBe(item.expectedDesignator);
     }
+  });
+
+  it("renders Default sloppiness segmented radio in status bar and sidebar without changing stroke width", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      currentItemStrokeWidthKey: "bold",
+    });
+
+    const statusControl = screen.getByTestId("engineering-status-cad-control");
+    expect(statusControl.textContent).toContain("Default sloppiness:");
+
+    const statusSketchyBtn = screen.getByTestId(
+      "engineering-status-sketchy-btn",
+    );
+    const statusCadBtn = screen.getByTestId("engineering-status-cad-btn");
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusSketchyBtn.classList.contains("is-active")).toBe(true);
+    expect(statusCadBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Clean CAD activates Clean CAD without changing stroke width
+    fireEvent.click(statusCadBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(true);
+    expect(h.state.currentItemRoughness).toBe(ROUGHNESS.architect);
+    expect(h.state.currentItemRoundness).toBe("sharp");
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+    expect(statusCadBtn.getAttribute("aria-checked")).toBe("true");
+    expect(statusCadBtn.classList.contains("is-active")).toBe(true);
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Clean CAD again keeps it active (radio idempotency)
+    fireEvent.click(statusCadBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(true);
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+
+    // Open Engineering sidebar and verify synced segmented radio
+    API.setAppState({
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
+      },
+    });
+    const sidebarSketchyBtn = await screen.findByTestId(
+      "engineering-sidebar-sketchy-btn",
+    );
+    const sidebarCadBtn = await screen.findByTestId(
+      "engineering-clean-cad-toggle",
+    );
+    expect(sidebarCadBtn.getAttribute("aria-checked")).toBe("true");
+    expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Clicking Sketchy restores sketchy preset while preserving stroke width
+    fireEvent.click(sidebarSketchyBtn);
+    expect(h.state.engineeringCadPresetActive).toBe(false);
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+    expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
+    expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("true");
   });
 });

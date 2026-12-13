@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { useSyncExternalStore } from "react";
 
 import {
   ENGINEERING_UNITS,
@@ -18,6 +19,7 @@ import {
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
+import { magnetIcon } from "../icons";
 
 import "./Engineering.scss";
 
@@ -26,6 +28,14 @@ export const EngineeringSidebar = () => {
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
   const actionManager = useExcalidrawActionManager();
+  const gridSnapOverride = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getGridSnapOverride,
+    () => null,
+  );
+  const isGridSnapping =
+    gridSnapOverride ??
+    Boolean(app.props.gridModeEnabled ?? appState.gridModeEnabled);
 
   const gridModes: { value: EngineeringGridMode | "none"; label: string }[] = [
     { value: "none", label: t("engineering.gridBlank") },
@@ -125,6 +135,23 @@ export const EngineeringSidebar = () => {
               );
             })}
           </div>
+          <label className="engineering-sidebar__checkbox-row">
+            <input
+              type="checkbox"
+              checked={isGridSnapping}
+              onChange={(e) =>
+                app.engineering.setGridSnappingEnabled(e.target.checked)
+              }
+              data-testid="engineering-grid-snap-checkbox"
+            />
+            <span
+              className="engineering-sidebar__checkbox-icon"
+              aria-hidden="true"
+            >
+              {magnetIcon}
+            </span>
+            <span>{t("engineering.gridSnappingLabel")}</span>
+          </label>
         </div>
       </div>
 

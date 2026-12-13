@@ -18,7 +18,6 @@ import type { EditorInterface } from "@excalidraw/common";
 import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 import { isEraserActive } from "../appState";
-import { isGridModeEnabled } from "../snapping";
 
 import { isSelectionLikeTool } from "../appState";
 
@@ -242,7 +241,10 @@ const getHints = ({
       });
     }
 
-    if (isGridModeEnabled(app) && appState.selectedElementsAreBeingDragged) {
+    if (
+      app.getEffectiveGridSize() !== null &&
+      appState.selectedElementsAreBeingDragged
+    ) {
       return t("hints.disableSnapping", {
         shortcut: getTaggedShortcutKey("CtrlOrCmd"),
       });

@@ -1434,9 +1434,10 @@ class App extends React.Component<AppProps, AppState> {
    * If disabled, returns null.
    */
   public getEffectiveGridSize = () => {
-    return (
-      isGridModeEnabled(this) ? this.state.gridSize : null
-    ) as NullableGridSize;
+    const snappingEnabled = this.engineering
+      ? this.engineering.isGridSnappingEnabled()
+      : isGridModeEnabled(this);
+    return (snappingEnabled ? this.state.gridSize : null) as NullableGridSize;
   };
 
   private getHTMLIFrameElement(

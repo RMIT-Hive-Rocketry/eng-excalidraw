@@ -529,4 +529,77 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
     });
     expect(readout.textContent).toBe("X: —, Y: — px");
   });
+
+  it("supports Grid snapping override in sidebar and synced magnet button in bottom bar while preserving defaults", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      openSidebar: {
+        name: DEFAULT_SIDEBAR.name,
+        tab: ENGINEERING_SIDEBAR_TAB,
+      },
+    });
+
+    const sidebarCheckbox = (await screen.findByTestId(
+      "engineering-grid-snap-checkbox",
+    )) as HTMLInputElement;
+    const statusMagnetBtn = screen.getByTestId(
+      "engineering-status-grid-snap-btn",
+    );
+    const statusGridControl = screen.getByTestId(
+      "engineering-status-grid-control",
+    );
+    expect(statusGridControl.contains(statusMagnetBtn)).toBe(true);
+    expect(statusMagnetBtn.querySelector("svg")).toBeTruthy();
+    expect(
+      sidebarCheckbox
+        .closest("label")
+        ?.querySelector(".engineering-sidebar__checkbox-icon svg"),
+    ).toBeTruthy();
+
+    // 1. Default on Blank grid: grid OFF -> snapping OFF
+    expect(h.state.gridModeEnabled).toBe(false);
+    expect(sidebarCheckbox.checked).toBe(false);
+    expect(statusMagnetBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(h.app.getEffectiveGridSize()).toBeNull();
+
+    // 2. Switch to Cartesian: grid ON -> default snapping automatically ON
+    fireEvent.click(screen.getByTestId("engineering-grid-cartesian"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(sidebarCheckbox.checked).toBe(true);
+    expect(statusMagnetBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(h.app.getEffectiveGridSize()).toBe(h.state.gridSize);
+
+    // 3. Uncheck sidebar Grid snapping while Cartesian stays visible -> override OFF
+    fireEvent.click(sidebarCheckbox);
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(sidebarCheckbox.checked).toBe(false);
+    expect(statusMagnetBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(h.app.getEffectiveGridSize()).toBeNull();
+
+    // Switching to Isometric preserves explicit OFF override
+    fireEvent.click(screen.getByTestId("engineering-status-grid-isometric"));
+    expect(h.state.gridModeEnabled).toBe(true);
+    expect(h.state.engineeringGridMode).toBe("isometric");
+    expect(h.app.getEffectiveGridSize()).toBeNull();
+
+    // 4. Click bottom magnet button -> restores snapping ON (clears override back to default)
+    fireEvent.click(statusMagnetBtn);
+    expect(sidebarCheckbox.checked).toBe(true);
+    expect(statusMagnetBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(h.app.getEffectiveGridSize()).toBe(h.state.gridSize);
+
+    // 5. Switch to Blank -> default snapping turns OFF; bottom magnet overrides snapping ON while Blank
+    fireEvent.click(screen.getByTestId("engineering-grid-none"));
+    expect(h.state.gridModeEnabled).toBe(false);
+    expect(sidebarCheckbox.checked).toBe(false);
+    expect(h.app.getEffectiveGridSize()).toBeNull();
+
+    fireEvent.click(statusMagnetBtn);
+    expect(h.state.gridModeEnabled).toBe(false);
+    expect(sidebarCheckbox.checked).toBe(true);
+    expect(statusMagnetBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(h.app.getEffectiveGridSize()).toBe(h.state.gridSize);
+  });
 });

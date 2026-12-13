@@ -22,6 +22,7 @@ import {
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
+import { magnetIcon } from "../icons";
 
 import "./Engineering.scss";
 
@@ -57,6 +58,14 @@ export const EngineeringStatusBar = () => {
     app.engineering.subscribe,
     app.engineering.getScaleFlashToken,
   );
+  const gridSnapOverride = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getGridSnapOverride,
+    () => null,
+  );
+  const isGridSnapping =
+    gridSnapOverride ??
+    Boolean(app.props.gridModeEnabled ?? appState.gridModeEnabled);
 
   const gridModes: { value: EngineeringGridMode | "none"; label: string }[] = [
     { value: "none", label: t("engineering.gridBlank") },
@@ -141,6 +150,25 @@ export const EngineeringStatusBar = () => {
             );
           })}
         </div>
+        <button
+          type="button"
+          className={clsx("engineering-status-bar__icon-btn", {
+            "is-active": isGridSnapping,
+          })}
+          aria-pressed={isGridSnapping}
+          aria-label={t("engineering.gridSnappingLabel")}
+          title={
+            isGridSnapping
+              ? t("engineering.gridSnappingDisable")
+              : t("engineering.gridSnappingEnable")
+          }
+          onClick={() =>
+            app.engineering.setGridSnappingEnabled(!isGridSnapping)
+          }
+          data-testid="engineering-status-grid-snap-btn"
+        >
+          {magnetIcon}
+        </button>
       </div>
       <span className="engineering-status-bar__divider" />
       <div

@@ -908,6 +908,9 @@
     "editDimensionAngleLabel": "Edit angular dimension angle",
     "invalidDimensionLengthToast": "Enter a positive length (e.g. 50 or 50 mm).",
     "boundDimensionLengthEditUnsupportedToast": "Adjusting the length of a dimension connected to an object is not supported. Resize the object or detach the dimension first.",
-    "cursorCoordsLabel": "Cursor coordinates"
+    "cursorCoordsLabel": "Cursor coordinates",
+    "gridSnappingLabel": "Grid snapping",
+    "gridSnappingEnable": "Enable grid snapping",
+    "gridSnappingDisable": "Disable grid snapping"
   }
 }

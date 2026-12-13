@@ -27,7 +27,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
       {
         title: "Engineering grids",
         description:
-          "Choose Blank, Cartesian, Isometric, or Polar in the Engineering sidebar or the bottom status bar. Select Blank to turn off the grid.",
+          "Choose Blank, Cartesian, Isometric, or Polar in the Engineering sidebar or the bottom status bar. Select Blank to turn off the grid. Use the Grid snapping checkbox in the sidebar or the magnet button next to Grid in the bottom bar to override grid snapping on or off independently of the visible grid.",
       },
       {
         title: "Scale calibration & readout",

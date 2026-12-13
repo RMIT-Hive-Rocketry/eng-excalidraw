@@ -286,6 +286,7 @@ export class AppEngineering {
   private electricalStandard: ElectricalStandard = "ansi";
   private electricalStandardLoaded = false;
   private pidLabelsEnabled = false;
+  private gridSnapOverride: boolean | null = null;
   private angularUseLargerAngle = false;
   private editingDimensionId: string | null = null;
   private lastBalloonFingerprint = "";
@@ -585,6 +586,24 @@ export class AppEngineering {
 
   public togglePidLabelsEnabled = (): void => {
     this.setPidLabelsEnabled(!this.pidLabelsEnabled);
+  };
+
+  public getGridSnapOverride = (): boolean | null => this.gridSnapOverride;
+
+  public isGridSnappingEnabled = (): boolean =>
+    this.gridSnapOverride ??
+    Boolean(this.app.props.gridModeEnabled ?? this.app.state.gridModeEnabled);
+
+  public setGridSnappingEnabled = (enabled: boolean): void => {
+    const defaultEnabled = Boolean(
+      this.app.props.gridModeEnabled ?? this.app.state.gridModeEnabled,
+    );
+    const nextOverride = enabled === defaultEnabled ? null : enabled;
+    if (this.gridSnapOverride === nextOverride) {
+      return;
+    }
+    this.gridSnapOverride = nextOverride;
+    this.notify();
   };
 
   public handleToolShortcut = (

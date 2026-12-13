@@ -180,7 +180,7 @@ export const isSnappingEnabled = ({
       ((app.state.objectsSnapModeEnabled && !event[KEYS.CTRL_OR_CMD]) ||
         (!app.state.objectsSnapModeEnabled &&
           event[KEYS.CTRL_OR_CMD] &&
-          !isGridModeEnabled(app)))
+          app.getEffectiveGridSize() === null))
     );
   }
 

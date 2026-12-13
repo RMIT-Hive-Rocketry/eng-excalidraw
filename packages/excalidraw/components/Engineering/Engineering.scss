@@ -69,6 +69,36 @@
       color: var(--color-text-secondary);
     }
 
+    &__checkbox-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-top: 0.15rem;
+      font-size: 0.75rem;
+      color: var(--color-on-surface);
+      cursor: pointer;
+      user-select: none;
+
+      input[type="checkbox"] {
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        accent-color: var(--color-primary);
+        cursor: pointer;
+      }
+    }
+
+    &__checkbox-icon {
+      display: inline-flex;
+      align-items: center;
+      color: var(--color-text-secondary);
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
     &__pill-btn {
       padding: 0.35rem 0.6rem;
       border-radius: var(--border-radius-md);
@@ -175,6 +205,35 @@
           border-color: var(--color-primary);
           box-shadow: 0 0 0 2px var(--color-primary);
         }
+      }
+    }
+
+    &__icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: var(--border-radius-md);
+      border: 1px solid var(--default-border-color);
+      background: transparent;
+      color: var(--color-on-surface);
+      cursor: pointer;
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      &:hover {
+        background: var(--button-hover-bg);
+      }
+
+      &.is-active {
+        background: var(--color-primary);
+        color: var(--color-surface-lowest);
+        border-color: var(--color-primary);
       }
     }
 

@@ -44,6 +44,11 @@ import { t } from "../i18n";
 import type App from "./App";
 import type { PointerDownState } from "../types";
 
+export type EngineeringSymbolPalette = "electrical" | "pid";
+
+export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
+  "eng-excalidraw-pinned-symbol-palettes";
+
 export type EngineeringToolType =
   | "calibrate_scale"
   | "dimension_linear"
@@ -131,8 +136,75 @@ export class AppEngineering {
   private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
+  private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
+  private pinnedPalettesLoaded = false;
 
   constructor(private app: App) {}
+
+  private ensurePinnedPalettesLoaded(): void {
+    if (this.pinnedPalettesLoaded) {
+      return;
+    }
+    this.pinnedPalettesLoaded = true;
+    try {
+      const raw = this.app.ownerWindow?.localStorage?.getItem(
+        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+      );
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return;
+      }
+      const valid = parsed.filter(
+        (item): item is EngineeringSymbolPalette =>
+          item === "electrical" || item === "pid",
+      );
+      this.pinnedSymbolPalettes = Array.from(new Set(valid));
+    } catch {
+      // Ignore invalid JSON or storage restrictions
+    }
+  }
+
+  private savePinnedPalettes(next: readonly EngineeringSymbolPalette[]): void {
+    this.pinnedSymbolPalettes = next;
+    try {
+      this.app.ownerWindow?.localStorage?.setItem(
+        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+        JSON.stringify(next),
+      );
+    } catch {
+      // Ignore storage quota / privacy restrictions
+    }
+    this.notify();
+  }
+
+  public getPinnedSymbolPalettes = (): readonly EngineeringSymbolPalette[] => {
+    this.ensurePinnedPalettesLoaded();
+    return this.pinnedSymbolPalettes;
+  };
+
+  public isSymbolPalettePinned = (palette: EngineeringSymbolPalette): boolean =>
+    this.getPinnedSymbolPalettes().includes(palette);
+
+  public togglePinnedSymbolPalette = (
+    palette: EngineeringSymbolPalette,
+  ): void => {
+    const cur = this.getPinnedSymbolPalettes();
+    this.savePinnedPalettes(
+      cur.includes(palette)
+        ? cur.filter((p) => p !== palette)
+        : [...cur, palette],
+    );
+  };
+
+  public unpinSymbolPalette = (palette: EngineeringSymbolPalette): void => {
+    const cur = this.getPinnedSymbolPalettes();
+    if (cur.includes(palette)) {
+      this.savePinnedPalettes(cur.filter((p) => p !== palette));
+    }
+  };
 
   public getSelectedElectricalSymbol = (): ElectricalSymbolId | null =>
     this.pendingElectricalSymbolId;

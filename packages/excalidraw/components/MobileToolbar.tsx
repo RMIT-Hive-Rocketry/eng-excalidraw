@@ -367,7 +367,11 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
             {t("toolBar.bucketfill")}
           </DropdownMenu.Item>
           <DropdownMenu.Separator />
-          <EngineeringToolMenuItems app={app} activeTool={activeTool} />
+          <EngineeringToolMenuItems
+            app={app}
+            activeTool={activeTool}
+            showPinButtons={false}
+          />
           <div style={{ margin: "6px 0", fontSize: 14, fontWeight: 600 }}>
             Generate
           </div>

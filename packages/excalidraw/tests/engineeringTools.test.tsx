@@ -9,6 +9,7 @@ import {
 } from "@excalidraw/common";
 import { getBoundTextElement, getCommonBounds } from "@excalidraw/element";
 
+import { ENGINEERING_PINNED_PALETTES_STORAGE_KEY } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { Excalidraw } from "../index";
 
@@ -22,6 +23,7 @@ const mouse = new Pointer("mouse");
 describe("Engineering annotation kit, sidebar & toolbar", () => {
   beforeEach(() => {
     window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
+    window.localStorage.removeItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY);
   });
 
   it("shows first-boot unread dot on Engineering Tools, clears it on click, and omits removed tools", async () => {
@@ -451,5 +453,91 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
 
     expect(textarea.value).toBe("R = 10Ω");
     expect(h.state.editingTextElement).toBeTruthy();
+  });
+
+  it("pins and unpins Electrical and P&ID symbol palettes beside the top toolbar and places symbols on canvas click", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+
+    // 1. Open Electrical symbols submenu and click top-right pin button
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+    const electricalPinBtn = await screen.findByTestId(
+      "toolbar-electrical-pin-btn",
+    );
+    fireEvent.click(electricalPinBtn);
+
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify(["electrical"]));
+    const topCenter = document.querySelector(".exc-region-top-center");
+    expect(topCenter).toBeTruthy();
+    const electricalPalette = await screen.findByTestId(
+      "pinned-palette-electrical",
+    );
+    expect(topCenter?.contains(electricalPalette)).toBe(true);
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify(["electrical"]));
+    await waitFor(() => {
+      expect(screen.queryByTestId("toolbar-electrical-pin-btn")).toBeNull();
+    });
+
+    // 2. Select Resistor from pinned palette and click canvas at (320, 240)
+    fireEvent.click(screen.getByTestId("pinned-electrical-resistor"));
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.engineering.getSelectedElectricalSymbol()).toBe("resistor");
+    mouse.clickAt(320, 240);
+
+    const afterResistor = h.app.scene.getNonDeletedElements();
+    expect(afterResistor).toHaveLength(1);
+    const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(afterResistor);
+    expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
+    expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
+
+    // 3. Open P&ID symbols submenu and pin it alongside Electrical
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    const pidPinBtn = await screen.findByTestId("toolbar-pid-pin-btn");
+    fireEvent.click(pidPinBtn);
+
+    expect(await screen.findByTestId("pinned-palette-pid")).toBeTruthy();
+    expect(screen.getByTestId("pinned-palette-electrical")).toBeTruthy();
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify(["electrical", "pid"]));
+
+    // 4. Select Ball Valve from pinned P&ID palette and click canvas at (480, 240)
+    fireEvent.click(screen.getByTestId("pinned-pid-ball_valve"));
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.app.engineering.getSelectedPidSymbol()).toBe("ball_valve");
+    mouse.clickAt(480, 240);
+
+    const afterBallValve = h.app.scene.getNonDeletedElements();
+    const ballValveEls = afterBallValve.slice(afterResistor.length);
+    expect(ballValveEls.length).toBeGreaterThanOrEqual(4);
+    const [bMinX, bMinY, bMaxX, bMaxY] = getCommonBounds(ballValveEls);
+    expect((bMinX + bMaxX) / 2).toBeCloseTo(480, 1);
+    expect((bMinY + bMaxY) / 2).toBeCloseTo(240, 1);
+
+    // 5. Unpin Electrical first, then P&ID
+    fireEvent.click(screen.getByTestId("pinned-palette-electrical-unpin"));
+    expect(screen.queryByTestId("pinned-palette-electrical")).toBeNull();
+    expect(screen.getByTestId("pinned-palette-pid")).toBeTruthy();
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify(["pid"]));
+
+    fireEvent.click(screen.getByTestId("pinned-palette-pid-unpin"));
+    expect(screen.queryByTestId("engineering-pinned-palettes")).toBeNull();
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify([]));
   });
 });

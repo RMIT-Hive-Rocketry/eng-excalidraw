@@ -65,6 +65,7 @@ import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
 import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
 import { LatexDialog } from "./Engineering/LatexDialog";
+import { PinnedSymbolPalettes } from "./Engineering/PinnedSymbolPalettes";
 import { ScaleCalibrationModal } from "./Engineering/ScaleCalibrationModal";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
@@ -515,6 +516,12 @@ const LayerUI = ({
                           )}
                         </Stack.Row>
                       </Stack.Col>
+                      {!appState.zenModeEnabled && (
+                        <PinnedSymbolPalettes
+                          app={app}
+                          activeTool={appState.activeTool}
+                        />
+                      )}
                     </div>
                   )}
                 </Section>

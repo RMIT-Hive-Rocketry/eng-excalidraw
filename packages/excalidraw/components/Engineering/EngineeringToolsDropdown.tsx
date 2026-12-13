@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 
 import {
   ELECTRICAL_SYMBOLS,
@@ -13,6 +13,7 @@ import { trackEvent } from "../../analytics";
 import { t } from "../../i18n";
 import {
   isEngineeringTool,
+  type EngineeringSymbolPalette,
   type EngineeringToolType,
 } from "../App.engineering";
 import DropdownMenu from "../dropdownMenu/DropdownMenu";
@@ -51,6 +52,7 @@ import {
   PidSymbolIcon,
   PidTankIcon,
   PidTempSensorIcon,
+  PinIcon,
 } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
@@ -109,20 +111,21 @@ const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   pid_symbol: PidSymbolIcon,
 };
 
-const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
-  resistor: ElectricalResistorIcon,
-  capacitor: ElectricalCapacitorIcon,
-  inductor: ElectricalInductorIcon,
-  diode: ElectricalDiodeIcon,
-  led: ElectricalLedIcon,
-  ground: ElectricalGroundIcon,
-  battery: ElectricalBatteryIcon,
-  ac_source: ElectricalAcSourceIcon,
-  switch: ElectricalSwitchIcon,
-  opamp: ElectricalOpAmpIcon,
-};
+export const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> =
+  {
+    resistor: ElectricalResistorIcon,
+    capacitor: ElectricalCapacitorIcon,
+    inductor: ElectricalInductorIcon,
+    diode: ElectricalDiodeIcon,
+    led: ElectricalLedIcon,
+    ground: ElectricalGroundIcon,
+    battery: ElectricalBatteryIcon,
+    ac_source: ElectricalAcSourceIcon,
+    switch: ElectricalSwitchIcon,
+    opamp: ElectricalOpAmpIcon,
+  };
 
-const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
+export const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
   manual_valve: PidManualValveIcon,
   ball_valve: PidBallValveIcon,
   solenoid_valve: PidSolenoidValveIcon,
@@ -180,104 +183,179 @@ const markSeenEngineeringTools = (app: AppClassProperties): void => {
   }
 };
 
+const SymbolSubmenu = <TId extends string>({
+  palette,
+  title,
+  triggerIcon,
+  symbols,
+  icons,
+  isPinned,
+  showPinButton,
+  activeToolType,
+  selectedSymbolId,
+  disabled,
+  onSelectSymbol,
+  onTogglePin,
+}: {
+  palette: EngineeringSymbolPalette;
+  title: string;
+  triggerIcon: JSX.Element;
+  symbols: readonly { id: TId; label: string }[];
+  icons: Record<TId, JSX.Element>;
+  isPinned: boolean;
+  showPinButton: boolean;
+  activeToolType: boolean;
+  selectedSymbolId: TId | null;
+  disabled: boolean;
+  onSelectSymbol: (id: TId) => void;
+  onTogglePin: () => void;
+}) => {
+  const pinLabel = isPinned
+    ? t("engineering.unpinPalette")
+    : t("engineering.pinPalette");
+  const testPrefix = palette === "electrical" ? "electrical" : "pid";
+
+  return (
+    <DropdownMenu.Sub>
+      <DropdownMenu.Sub.Trigger
+        icon={triggerIcon}
+        data-testid={`toolbar-${testPrefix}-symbols-trigger`}
+      >
+        {title}
+      </DropdownMenu.Sub.Trigger>
+      <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
+        {showPinButton && (
+          <div className="App-toolbar__engineering-sub-header">
+            <span className="App-toolbar__engineering-sub-title">{title}</span>
+            <button
+              type="button"
+              className={clsx("App-toolbar__engineering-pin-btn", {
+                "is-pinned": isPinned,
+              })}
+              title={pinLabel}
+              aria-label={pinLabel}
+              aria-pressed={isPinned}
+              data-testid={`toolbar-${testPrefix}-pin-btn`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTogglePin();
+              }}
+            >
+              {PinIcon}
+            </button>
+          </div>
+        )}
+        {symbols.map((sym) => (
+          <DropdownMenu.Item
+            key={sym.id}
+            icon={icons[sym.id]}
+            data-testid={`toolbar-${testPrefix}-${sym.id}`}
+            selected={activeToolType && selectedSymbolId === sym.id}
+            disabled={disabled}
+            onSelect={() => onSelectSymbol(sym.id)}
+          >
+            {sym.label}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Sub.Content>
+    </DropdownMenu.Sub>
+  );
+};
+
 export const EngineeringToolMenuItems = ({
   app,
   activeTool,
+  onCloseMenu,
+  showPinButtons = true,
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
-}) => (
-  <>
-    {ENGINEERING_TOOL_GROUPS.map((group, idx) => (
-      <Fragment key={group.labelKey}>
-        {idx > 0 && <DropdownMenu.Separator />}
-        <div style={{ margin: "4px 8px", fontSize: 12, fontWeight: 600 }}>
-          {t(group.labelKey)}
-        </div>
-        {group.items.map((item) => (
-          <DropdownMenu.Item
-            key={item.type}
-            onSelect={() => {
-              trackEvent("toolbar", item.type, "ui");
-              app.setActiveTool({ type: item.type });
-              app.focusContainer();
-            }}
-            icon={item.icon}
-            title={
-              item.type === "calibrate_scale"
-                ? t("engineering.calibrateScaleTooltip")
-                : undefined
-            }
-            data-testid={`toolbar-${item.type}`}
-            selected={activeTool.type === item.type}
-            disabled={isToolButtonDisabled(app, item.type)}
-          >
-            {t(`toolBar.${item.type}`)}
-          </DropdownMenu.Item>
-        ))}
-      </Fragment>
-    ))}
-    <DropdownMenu.Separator />
-    <DropdownMenu.Sub>
-      <DropdownMenu.Sub.Trigger
-        icon={ElectricalSymbolIcon}
-        data-testid="toolbar-electrical-symbols-trigger"
-      >
-        {t("engineering.electricalSymbols")}
-      </DropdownMenu.Sub.Trigger>
-      <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
-        {ELECTRICAL_SYMBOLS.map((sym) => (
-          <DropdownMenu.Item
-            key={sym.id}
-            icon={ELECTRICAL_SYMBOL_ICONS[sym.id]}
-            data-testid={`toolbar-electrical-${sym.id}`}
-            selected={
-              activeTool.type === "electrical_symbol" &&
-              app.engineering.getSelectedElectricalSymbol() === sym.id
-            }
-            disabled={isToolButtonDisabled(app, "electrical_symbol")}
-            onSelect={() => {
-              trackEvent("toolbar", `electrical_${sym.id}`, "ui");
-              app.engineering.selectElectricalSymbol(sym.id);
-              app.focusContainer();
-            }}
-          >
-            {sym.label}
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Sub.Content>
-    </DropdownMenu.Sub>
-    <DropdownMenu.Sub>
-      <DropdownMenu.Sub.Trigger
-        icon={PidSymbolIcon}
-        data-testid="toolbar-pid-symbols-trigger"
-      >
-        {t("engineering.pidSymbols")}
-      </DropdownMenu.Sub.Trigger>
-      <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
-        {PID_SYMBOLS.map((sym) => (
-          <DropdownMenu.Item
-            key={sym.id}
-            icon={PID_SYMBOL_ICONS[sym.id]}
-            data-testid={`toolbar-pid-${sym.id}`}
-            selected={
-              activeTool.type === "pid_symbol" &&
-              app.engineering.getSelectedPidSymbol() === sym.id
-            }
-            disabled={isToolButtonDisabled(app, "pid_symbol")}
-            onSelect={() => {
-              trackEvent("toolbar", `pid_${sym.id}`, "ui");
-              app.engineering.selectPidSymbol(sym.id);
-              app.focusContainer();
-            }}
-          >
-            {sym.label}
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Sub.Content>
-    </DropdownMenu.Sub>
-  </>
-);
+  onCloseMenu?: () => void;
+  showPinButtons?: boolean;
+}) => {
+  const pinnedPalettes = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPinnedSymbolPalettes,
+  );
+
+  return (
+    <>
+      {ENGINEERING_TOOL_GROUPS.map((group, idx) => (
+        <Fragment key={group.labelKey}>
+          {idx > 0 && <DropdownMenu.Separator />}
+          <div style={{ margin: "4px 8px", fontSize: 12, fontWeight: 600 }}>
+            {t(group.labelKey)}
+          </div>
+          {group.items.map((item) => (
+            <DropdownMenu.Item
+              key={item.type}
+              onSelect={() => {
+                trackEvent("toolbar", item.type, "ui");
+                app.setActiveTool({ type: item.type });
+                app.focusContainer();
+              }}
+              icon={item.icon}
+              title={
+                item.type === "calibrate_scale"
+                  ? t("engineering.calibrateScaleTooltip")
+                  : undefined
+              }
+              data-testid={`toolbar-${item.type}`}
+              selected={activeTool.type === item.type}
+              disabled={isToolButtonDisabled(app, item.type)}
+            >
+              {t(`toolBar.${item.type}`)}
+            </DropdownMenu.Item>
+          ))}
+        </Fragment>
+      ))}
+      <DropdownMenu.Separator />
+      <SymbolSubmenu
+        palette="electrical"
+        title={t("engineering.electricalSymbols")}
+        triggerIcon={ElectricalSymbolIcon}
+        symbols={ELECTRICAL_SYMBOLS}
+        icons={ELECTRICAL_SYMBOL_ICONS}
+        isPinned={pinnedPalettes.includes("electrical")}
+        showPinButton={showPinButtons}
+        activeToolType={activeTool.type === "electrical_symbol"}
+        selectedSymbolId={app.engineering.getSelectedElectricalSymbol()}
+        disabled={isToolButtonDisabled(app, "electrical_symbol")}
+        onSelectSymbol={(id) => {
+          trackEvent("toolbar", `electrical_${id}`, "ui");
+          app.engineering.selectElectricalSymbol(id);
+          app.focusContainer();
+        }}
+        onTogglePin={() => {
+          app.engineering.togglePinnedSymbolPalette("electrical");
+          onCloseMenu?.();
+        }}
+      />
+      <SymbolSubmenu
+        palette="pid"
+        title={t("engineering.pidSymbols")}
+        triggerIcon={PidSymbolIcon}
+        symbols={PID_SYMBOLS}
+        icons={PID_SYMBOL_ICONS}
+        isPinned={pinnedPalettes.includes("pid")}
+        showPinButton={showPinButtons}
+        activeToolType={activeTool.type === "pid_symbol"}
+        selectedSymbolId={app.engineering.getSelectedPidSymbol()}
+        disabled={isToolButtonDisabled(app, "pid_symbol")}
+        onSelectSymbol={(id) => {
+          trackEvent("toolbar", `pid_${id}`, "ui");
+          app.engineering.selectPidSymbol(id);
+          app.focusContainer();
+        }}
+        onTogglePin={() => {
+          app.engineering.togglePinnedSymbolPalette("pid");
+          onCloseMenu?.();
+        }}
+      />
+    </>
+  );
+};
 
 export const EngineeringToolsDropdown = ({
   app,
@@ -330,7 +408,11 @@ export const EngineeringToolsDropdown = ({
         onSelect={() => setIsOpen(false)}
         className="App-toolbar__engineering-tools-dropdown"
       >
-        <EngineeringToolMenuItems app={app} activeTool={activeTool} />
+        <EngineeringToolMenuItems
+          app={app}
+          activeTool={activeTool}
+          onCloseMenu={() => setIsOpen(false)}
+        />
       </DropdownMenu.Content>
     </DropdownMenu>
   );

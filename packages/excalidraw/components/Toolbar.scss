@@ -72,8 +72,62 @@
 
   .App-toolbar__engineering-sub-dropdown {
     min-width: 11.5rem;
-    max-height: min(26rem, 70vh);
-    overflow-y: auto;
     z-index: var(--zIndex-ui-top);
+
+    .dropdown-menu-container {
+      max-height: min(26rem, 70vh);
+      overflow-y: auto;
+    }
+  }
+
+  .App-toolbar__engineering-sub-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.125rem 0.25rem 0.25rem;
+    margin-bottom: 0.125rem;
+    border-bottom: 1px solid var(--default-border-color);
+    background-color: var(--island-bg-color);
+  }
+
+  .App-toolbar__engineering-sub-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    padding-inline-start: 0.25rem;
+  }
+
+  .App-toolbar__engineering-pin-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    color: var(--icon-fill-color);
+    cursor: pointer;
+
+    svg {
+      width: 0.95rem;
+      height: 0.95rem;
+      display: block;
+    }
+
+    &:hover {
+      background-color: var(--button-hover-bg);
+    }
+
+    &.is-pinned {
+      background-color: var(--color-surface-primary-container);
+      color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
   }
 }

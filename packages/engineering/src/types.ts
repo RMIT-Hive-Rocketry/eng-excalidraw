@@ -26,7 +26,8 @@ export type EngineeringElementKind =
   | "dimension_linear"
   | "dimension_angular"
   | "dimension_radial"
-  | "latex";
+  | "latex"
+  | "symbol_port";
 
 export type EngineeringElementData =
   | {
@@ -66,6 +67,9 @@ export type EngineeringElementData =
       color: string;
       fontSize: number;
       displayMode: boolean;
+    }
+  | {
+      kind: "symbol_port";
     };
 
 export interface EngineeringCustomData {
@@ -116,6 +120,7 @@ export interface SchematicSymbolDefinition<TId extends string = string> {
   label: string;
   width: number;
   height: number;
+  ports: readonly [number, number][];
   primitives: readonly SchematicSymbolPrimitive[];
 }
 

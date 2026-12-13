@@ -1240,6 +1240,35 @@ export class AppEngineering {
       }
     }
 
+    const SYMBOL_PORT_SIZE = 10;
+
+    for (const [px, py] of symbol.ports) {
+      created.push(
+        newElement({
+          type: "ellipse",
+          x: originX + px - SYMBOL_PORT_SIZE / 2,
+          y: originY + py - SYMBOL_PORT_SIZE / 2,
+          width: SYMBOL_PORT_SIZE,
+          height: SYMBOL_PORT_SIZE,
+          strokeColor: "transparent",
+          backgroundColor: "transparent",
+          fillStyle: "solid",
+          strokeWidth: 1,
+          strokeStyle: "solid",
+          roughness: 0,
+          opacity: 100,
+          roundness: null,
+          groupIds: [groupId],
+          locked: false,
+          customData: {
+            engineering: {
+              kind: "symbol_port",
+            },
+          },
+        }),
+      );
+    }
+
     if (created.length === 0) {
       return;
     }

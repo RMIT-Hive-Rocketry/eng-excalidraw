@@ -28,6 +28,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Resistor",
     width: 120,
     height: 36,
+    ports: [
+      [0, 18],
+      [120, 18],
+    ],
     primitives: [
       {
         kind: "line",
@@ -51,6 +55,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Capacitor",
     width: 100,
     height: 48,
+    ports: [
+      [0, 24],
+      [100, 24],
+    ],
     primitives: [
       {
         kind: "line",
@@ -87,6 +95,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Inductor",
     width: 120,
     height: 32,
+    ports: [
+      [0, 24],
+      [120, 24],
+    ],
     primitives: [
       {
         kind: "line",
@@ -123,6 +135,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Diode",
     width: 100,
     height: 44,
+    ports: [
+      [0, 22],
+      [100, 22],
+    ],
     primitives: [
       {
         kind: "line",
@@ -162,6 +178,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "LED",
     width: 100,
     height: 60,
+    ports: [
+      [0, 38],
+      [100, 38],
+    ],
     primitives: [
       {
         kind: "line",
@@ -215,6 +235,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Ground (GND)",
     width: 56,
     height: 56,
+    ports: [[28, 0]],
     primitives: [
       {
         kind: "line",
@@ -251,6 +272,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "DC Battery",
     width: 100,
     height: 56,
+    ports: [
+      [0, 28],
+      [100, 28],
+    ],
     primitives: [
       {
         kind: "line",
@@ -315,6 +340,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "AC Source",
     width: 104,
     height: 56,
+    ports: [
+      [0, 28],
+      [104, 28],
+    ],
     primitives: [
       {
         kind: "line",
@@ -355,6 +384,10 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "SPST Switch",
     width: 108,
     height: 36,
+    ports: [
+      [0, 26],
+      [108, 26],
+    ],
     primitives: [
       {
         kind: "line",
@@ -400,6 +433,11 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     label: "Op-Amp",
     width: 120,
     height: 80,
+    ports: [
+      [0, 22],
+      [0, 58],
+      [120, 40],
+    ],
     primitives: [
       {
         kind: "line",
@@ -460,6 +498,10 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     label: "Resistor",
     width: 120,
     height: 36,
+    ports: [
+      [0, 18],
+      [120, 18],
+    ],
     primitives: [
       {
         kind: "line",
@@ -490,6 +532,10 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     label: "Inductor",
     width: 120,
     height: 32,
+    ports: [
+      [0, 16],
+      [120, 16],
+    ],
     primitives: [
       {
         kind: "line",
@@ -520,6 +566,10 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     label: "Diode",
     width: 100,
     height: 44,
+    ports: [
+      [0, 22],
+      [100, 22],
+    ],
     primitives: [
       {
         kind: "line",
@@ -552,6 +602,10 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     label: "LED",
     width: 100,
     height: 60,
+    ports: [
+      [0, 38],
+      [100, 38],
+    ],
     primitives: [
       {
         kind: "line",
@@ -602,6 +656,11 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     label: "Op-Amp",
     width: 120,
     height: 80,
+    ports: [
+      [0, 22],
+      [0, 58],
+      [120, 40],
+    ],
     primitives: [
       {
         kind: "line",

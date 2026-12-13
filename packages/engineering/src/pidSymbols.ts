@@ -29,6 +29,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Manual Valve",
     width: 100,
     height: 64,
+    ports: [
+      [0, 44],
+      [100, 44],
+    ],
     primitives: [
       {
         kind: "line",
@@ -85,6 +89,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Ball Valve",
     width: 100,
     height: 40,
+    ports: [
+      [0, 20],
+      [100, 20],
+    ],
     primitives: [
       {
         kind: "line",
@@ -134,6 +142,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Solenoid Valve",
     width: 100,
     height: 76,
+    ports: [
+      [0, 56],
+      [100, 56],
+      [50, 0],
+    ],
     primitives: [
       {
         kind: "rectangle",
@@ -197,6 +210,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Check Valve",
     width: 100,
     height: 44,
+    ports: [
+      [0, 22],
+      [100, 22],
+    ],
     primitives: [
       {
         kind: "line",
@@ -248,6 +265,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Pressure Regulator",
     width: 100,
     height: 76,
+    ports: [
+      [0, 56],
+      [100, 56],
+    ],
     primitives: [
       {
         kind: "line",
@@ -322,6 +343,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Relief Valve (PRV)",
     width: 72,
     height: 84,
+    ports: [
+      [20, 84],
+      [72, 42],
+    ],
     primitives: [
       {
         kind: "line",
@@ -389,6 +414,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Burst Disc",
     width: 96,
     height: 48,
+    ports: [
+      [0, 24],
+      [96, 24],
+    ],
     primitives: [
       {
         kind: "line",
@@ -442,6 +471,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Filter / Strainer",
     width: 100,
     height: 48,
+    ports: [
+      [0, 24],
+      [100, 24],
+    ],
     primitives: [
       {
         kind: "line",
@@ -479,6 +512,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Pump",
     width: 96,
     height: 64,
+    ports: [
+      [0, 32],
+      [96, 0],
+    ],
     primitives: [
       {
         kind: "line",
@@ -518,6 +555,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Pressure Vessel / Tank",
     width: 72,
     height: 120,
+    ports: [
+      [36, 0],
+      [36, 120],
+    ],
     primitives: [
       {
         kind: "line",
@@ -577,6 +618,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Pressure Transmitter (PT)",
     width: 56,
     height: 80,
+    ports: [[28, 80]],
     primitives: [
       {
         kind: "ellipse",
@@ -606,6 +648,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Temperature Sensor (TT)",
     width: 56,
     height: 80,
+    ports: [[28, 80]],
     primitives: [
       {
         kind: "ellipse",
@@ -635,6 +678,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Flow Meter (FT)",
     width: 56,
     height: 80,
+    ports: [[28, 80]],
     primitives: [
       {
         kind: "ellipse",
@@ -664,6 +708,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     label: "Heat Exchanger",
     width: 104,
     height: 60,
+    ports: [
+      [0, 30],
+      [104, 30],
+      [52, 0],
+      [52, 60],
+    ],
     primitives: [
       {
         kind: "line",

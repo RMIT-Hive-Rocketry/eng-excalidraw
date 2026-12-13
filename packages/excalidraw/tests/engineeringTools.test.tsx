@@ -7,7 +7,18 @@ import {
   ENGINEERING_SIDEBAR_TAB,
   KEYS,
 } from "@excalidraw/common";
-import { getBoundTextElement, getCommonBounds } from "@excalidraw/element";
+import {
+  getBoundTextElement,
+  getCommonBounds,
+  getHoveredElementForBinding,
+  isArrowElement,
+} from "@excalidraw/element";
+import {
+  ELECTRICAL_SYMBOLS,
+  ELECTRICAL_SYMBOLS_IEC,
+  PID_SYMBOLS,
+} from "@excalidraw/engineering";
+import { pointFrom, type GlobalPoint } from "@excalidraw/math";
 
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
@@ -188,8 +199,13 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     // Click at (320, 240) -> resistor placed centered there & tool reverts to selection
     mouse.clickAt(320, 240);
     const elementsAfterResistor = h.app.scene.getNonDeletedElements();
-    expect(elementsAfterResistor).toHaveLength(1);
+    expect(elementsAfterResistor).toHaveLength(3);
     expect(elementsAfterResistor[0].type).toBe("line");
+    expect(
+      elementsAfterResistor.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
     expect(elementsAfterResistor[0].groupIds).toHaveLength(1);
     const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(elementsAfterResistor);
     expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
@@ -201,10 +217,14 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       h.app.engineering.selectElectricalSymbol("battery");
     });
     expect(h.state.activeTool.type).toBe("electrical_symbol");
-    expect(h.app.scene.getNonDeletedElements()).toHaveLength(1);
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterResistor.length,
+    );
     Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
     expect(h.state.activeTool.type).toBe("selection");
-    expect(h.app.scene.getNonDeletedElements()).toHaveLength(1);
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterResistor.length,
+    );
 
     // With tool lock enabled, Capacitor stays active for consecutive placements
     act(() => {
@@ -220,7 +240,7 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(h.state.activeTool.type).toBe("electrical_symbol");
     const afterCap1 = h.app.scene.getNonDeletedElements();
     expect(afterCap1.length).toBeGreaterThan(2);
-    const cap1Elements = afterCap1.slice(1);
+    const cap1Elements = afterCap1.slice(elementsAfterResistor.length);
     const cap1GroupId = cap1Elements[0].groupIds[0];
     expect(cap1GroupId).toBeTruthy();
     expect(cap1Elements.every((el) => el.groupIds.includes(cap1GroupId))).toBe(
@@ -282,7 +302,11 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       elementsAfterSolenoid.some((el) => el.type === "text" && el.text === "S"),
     ).toBe(true);
     expect(elementsAfterSolenoid.some((el) => el.type === "line")).toBe(true);
-    const [sMinX, sMinY, sMaxX, sMaxY] = getCommonBounds(elementsAfterSolenoid);
+    const [sMinX, sMinY, sMaxX, sMaxY] = getCommonBounds(
+      elementsAfterSolenoid.filter(
+        (el) => el.customData?.engineering?.kind !== "symbol_port",
+      ),
+    );
     expect((sMinX + sMaxX) / 2).toBeCloseTo(320, 1);
     expect((sMinY + sMaxY) / 2).toBeCloseTo(240, 1);
     expect(h.state.activeTool.type).toBe("selection");
@@ -506,7 +530,12 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     mouse.clickAt(320, 240);
 
     const afterResistor = h.app.scene.getNonDeletedElements();
-    expect(afterResistor).toHaveLength(1);
+    expect(afterResistor).toHaveLength(3);
+    expect(
+      afterResistor.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
     const [rMinX, rMinY, rMaxX, rMaxY] = getCommonBounds(afterResistor);
     expect((rMinX + rMaxX) / 2).toBeCloseTo(320, 1);
     expect((rMinY + rMaxY) / 2).toBeCloseTo(240, 1);
@@ -800,15 +829,20 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     ).toBe("iec");
     expect(screen.getByTestId("toolbar-electrical-resistor")).toBeTruthy();
 
-    // Place IEC Resistor -> box (1 rectangle + 2 leads)
+    // Place IEC Resistor -> box (1 rectangle + 2 leads + 2 symbol ports)
     fireEvent.click(screen.getByTestId("toolbar-electrical-resistor"));
     mouse.clickAt(200, 200);
     const iecResistorEls = h.app.scene.getNonDeletedElements();
-    expect(iecResistorEls).toHaveLength(3);
+    expect(iecResistorEls).toHaveLength(5);
     expect(iecResistorEls.filter((el) => el.type === "rectangle")).toHaveLength(
       1,
     );
     expect(iecResistorEls.filter((el) => el.type === "line")).toHaveLength(2);
+    expect(
+      iecResistorEls.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
 
     // Place IEC Inductor -> filled rectangle + 2 leads
     act(() => {
@@ -850,12 +884,114 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       window.localStorage.getItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY),
     ).toBe("ansi");
 
-    // Place ANSI Resistor from pinned card -> single zig-zag line
+    // Place ANSI Resistor from pinned card -> single zig-zag line + 2 ports
     fireEvent.click(screen.getByTestId("pinned-electrical-resistor"));
     mouse.clickAt(300, 360);
     const afterAnsiResistor = h.app.scene.getNonDeletedElements();
     const ansiResistorEls = afterAnsiResistor.slice(afterOpamp.length);
-    expect(ansiResistorEls).toHaveLength(1);
-    expect(ansiResistorEls[0].type).toBe("line");
+    expect(ansiResistorEls).toHaveLength(3);
+    expect(ansiResistorEls.filter((el) => el.type === "line")).toHaveLength(1);
+    expect(
+      ansiResistorEls.filter(
+        (el) => el.customData?.engineering?.kind === "symbol_port",
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("creates bindable transparent symbol_port ellipses at all Electrical and P&ID symbol ports and snap-connects arrows", async () => {
+    for (const def of [
+      ...ELECTRICAL_SYMBOLS,
+      ...ELECTRICAL_SYMBOLS_IEC,
+      ...PID_SYMBOLS,
+    ]) {
+      expect(def.ports.length).toBeGreaterThanOrEqual(1);
+      for (const [px, py] of def.ports) {
+        expect(px).toBeGreaterThanOrEqual(0);
+        expect(px).toBeLessThanOrEqual(def.width);
+        expect(py).toBeGreaterThanOrEqual(0);
+        expect(py).toBeLessThanOrEqual(def.height);
+      }
+    }
+
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Place Resistor centered at (200, 300) -> 120x36 => ports at (140, 300) and (260, 300)
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("resistor", [200, 300]);
+    });
+    const resistorEls = h.app.scene.getNonDeletedElements();
+    const resistorGroupId = resistorEls[0].groupIds[0];
+    const resistorPorts = resistorEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(resistorPorts).toHaveLength(2);
+    resistorPorts.forEach((port) => {
+      expect(port.type).toBe("ellipse");
+      expect(port.width).toBe(10);
+      expect(port.height).toBe(10);
+      expect(port.strokeColor).toBe("transparent");
+      expect(port.backgroundColor).toBe("transparent");
+      expect(port.groupIds).toContain(resistorGroupId);
+    });
+    expect(
+      resistorPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2]),
+    ).toEqual([
+      [140, 300],
+      [260, 300],
+    ]);
+
+    // Place Heat Exchanger centered at (500, 300) -> 104x60 => 4 ports
+    act(() => {
+      h.app.engineering.insertPidSymbol("heat_exchanger", [500, 300]);
+    });
+    const afterHx = h.app.scene.getNonDeletedElements();
+    const hxEls = afterHx.slice(resistorEls.length);
+    const hxGroupId = hxEls[0].groupIds[0];
+    const hxPorts = hxEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(hxPorts).toHaveLength(4);
+    expect(hxPorts.every((port) => port.groupIds.includes(hxGroupId))).toBe(
+      true,
+    );
+    expect(hxPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2])).toEqual(
+      [
+        [448, 300],
+        [552, 300],
+        [500, 270],
+        [500, 330],
+      ],
+    );
+
+    // Hit-testing binding targets at every port resolves to its symbol_port ellipse (not body shell)
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    for (const port of [...resistorPorts, ...hxPorts]) {
+      const hovered = getHoveredElementForBinding(
+        pointFrom<GlobalPoint>(
+          port.x + port.width / 2,
+          port.y + port.height / 2,
+        ),
+        afterHx,
+        elementsMap,
+        h.state.zoom,
+      );
+      expect(hovered?.id).toBe(port.id);
+    }
+
+    // Draw an arrow from resistor right port (260, 300) to heat exchanger left port (448, 300)
+    act(() => {
+      h.app.setActiveTool({ type: "arrow" });
+    });
+    mouse.downAt(260, 300);
+    mouse.moveTo(448, 300);
+    mouse.upAt(448, 300);
+
+    const arrow = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => isArrowElement(el));
+    expect(arrow).toBeTruthy();
+    expect(arrow?.startBinding?.elementId).toBe(resistorPorts[1].id);
+    expect(arrow?.endBinding?.elementId).toBe(hxPorts[0].id);
   });
 });

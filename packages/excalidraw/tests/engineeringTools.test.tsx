@@ -12,6 +12,7 @@ import {
   getCommonBounds,
   getHoveredElementForBinding,
   isArrowElement,
+  isTextElement,
 } from "@excalidraw/element";
 import {
   ELECTRICAL_SYMBOLS,
@@ -993,5 +994,55 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(arrow).toBeTruthy();
     expect(arrow?.startBinding?.elementId).toBe(resistorPorts[1].id);
     expect(arrow?.endBinding?.elementId).toBe(hxPorts[0].id);
+  });
+
+  it("centers PT, TT, and FT P&ID instrument text primitives inside their circles", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const cases: Array<{
+      id: "pressure_sensor" | "temp_sensor" | "flow_meter";
+      label: string;
+      center: [number, number];
+    }> = [
+      { id: "pressure_sensor", label: "PT", center: [200, 200] },
+      { id: "temp_sensor", label: "TT", center: [350, 200] },
+      { id: "flow_meter", label: "FT", center: [500, 200] },
+    ];
+
+    let prevCount = 0;
+    for (const testCase of cases) {
+      act(() => {
+        h.app.engineering.insertPidSymbol(testCase.id, testCase.center);
+      });
+      const allEls = h.app.scene.getNonDeletedElements();
+      const symbolEls = allEls.slice(prevCount);
+      prevCount = allEls.length;
+
+      const circle = symbolEls.find(
+        (el) =>
+          el.type === "ellipse" &&
+          el.customData?.engineering?.kind !== "symbol_port",
+      );
+      const labelEl = symbolEls.find(
+        (el) => isTextElement(el) && el.text === testCase.label,
+      );
+      expect(circle).toBeTruthy();
+      expect(labelEl && isTextElement(labelEl)).toBe(true);
+      if (!circle || !labelEl || !isTextElement(labelEl)) {
+        continue;
+      }
+
+      expect(labelEl.textAlign).toBe("center");
+      expect(labelEl.verticalAlign).toBe("middle");
+      expect(labelEl.x + labelEl.width / 2).toBeCloseTo(
+        circle.x + circle.width / 2,
+        1,
+      );
+      expect(labelEl.y + labelEl.height / 2).toBeCloseTo(
+        circle.y + circle.height / 2,
+        1,
+      );
+    }
   });
 });

@@ -629,10 +629,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       },
       {
         kind: "text",
-        x: 18,
-        y: 18,
+        x: 28,
+        y: 28,
         text: "PT",
         fontSize: 16,
+        textAlign: "center",
+        verticalAlign: "middle",
       },
       {
         kind: "line",
@@ -659,10 +661,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       },
       {
         kind: "text",
-        x: 18,
-        y: 18,
+        x: 28,
+        y: 28,
         text: "TT",
         fontSize: 16,
+        textAlign: "center",
+        verticalAlign: "middle",
       },
       {
         kind: "line",
@@ -689,10 +693,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       },
       {
         kind: "text",
-        x: 18,
-        y: 18,
+        x: 28,
+        y: 28,
         text: "FT",
         fontSize: 16,
+        textAlign: "center",
+        verticalAlign: "middle",
       },
       {
         kind: "line",

@@ -113,6 +113,8 @@ export type SchematicSymbolPrimitive =
       y: number;
       text: string;
       fontSize: number;
+      textAlign?: "left" | "center" | "right";
+      verticalAlign?: "top" | "middle" | "bottom";
     };
 
 export interface SchematicSymbolDefinition<TId extends string = string> {

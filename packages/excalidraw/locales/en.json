@@ -875,6 +875,7 @@
     "labelOverride": "Override",
     "dimOffsetLabel": "Offset",
     "arcRadiusLabel": "Arc Radius",
+    "useLargerAngleLabel": "Use larger angle",
     "radialModeLabel": "Mode",
     "groupAnnotations": "Annotations",
     "groupDimensions": "Dimensions & Scale",

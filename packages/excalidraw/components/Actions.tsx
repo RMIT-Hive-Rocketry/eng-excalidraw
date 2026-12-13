@@ -53,6 +53,7 @@ import {
 } from "./icons";
 
 import { Island } from "./Island";
+import { AngularDimensionOptions } from "./Engineering/AngularDimensionOptions";
 import { SymbolPicker } from "./Engineering/SymbolPicker";
 
 import { getShapeActionPredicates } from "./shapeActionPredicates";
@@ -203,6 +204,12 @@ export const SelectedShapeActions = ({
       {predicates.verticalAlign && renderAction("changeVerticalAlign")}
       {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
 
+      <AngularDimensionOptions
+        app={app}
+        appState={appState}
+        targetElements={targetElements}
+      />
+
       {predicates.opacity && renderAction("changeOpacity")}
 
       {predicates.layers && <LayersFieldset renderAction={renderAction} />}
@@ -237,12 +244,16 @@ const CombinedShapeProperties = ({
   setAppState,
   predicates,
   container,
+  targetElements,
+  app,
 }: {
   appState: UIAppState;
   renderAction: ActionManager["renderAction"];
   setAppState: React.Component<any, AppState>["setState"];
   predicates: ShapeActionPredicates;
   container: HTMLDivElement | null;
+  targetElements: ExcalidrawElement[];
+  app: AppClassProperties;
 }) => {
   const shouldShowCombinedProperties =
     predicates.hasSelection ||
@@ -310,6 +321,11 @@ const CombinedShapeProperties = ({
               )}
               {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
               {predicates.roundness && renderAction("changeRoundness")}
+              <AngularDimensionOptions
+                app={app}
+                appState={appState}
+                targetElements={targetElements}
+              />
               {predicates.opacity && renderAction("changeOpacity")}
             </div>
           </PropertiesPopover>
@@ -672,6 +688,8 @@ export const CompactShapeActions = ({
         setAppState={setAppState}
         predicates={predicates}
         container={container}
+        targetElements={targetElements}
+        app={app}
       />
 
       <CombinedArrowProperties
@@ -822,6 +840,8 @@ export const MobileShapeActions = ({
           setAppState={setAppState}
           predicates={predicates}
           container={container}
+          targetElements={targetElements}
+          app={app}
         />
         {/* Combined Arrow Properties */}
         <CombinedArrowProperties

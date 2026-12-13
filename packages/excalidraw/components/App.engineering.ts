@@ -282,6 +282,7 @@ export class AppEngineering {
   private electricalStandard: ElectricalStandard = "ansi";
   private electricalStandardLoaded = false;
   private pidLabelsEnabled = false;
+  private angularUseLargerAngle = false;
   private editingDimensionId: string | null = null;
   private lastBalloonFingerprint = "";
   private pendingSyncedBalloonCounter: number | null = null;
@@ -568,6 +569,16 @@ export class AppEngineering {
     this.notify();
   };
 
+  public isAngularUseLargerAngle = (): boolean => this.angularUseLargerAngle;
+
+  public setAngularUseLargerAngle = (enabled: boolean): void => {
+    if (this.angularUseLargerAngle === enabled) {
+      return;
+    }
+    this.angularUseLargerAngle = enabled;
+    this.notify();
+  };
+
   public togglePidLabelsEnabled = (): void => {
     this.setPidLabelsEnabled(!this.pidLabelsEnabled);
   };
@@ -812,7 +823,9 @@ export class AppEngineering {
       return false;
     }
 
-    const targetDeg = parseDimensionAngleInput(rawInput);
+    const targetDeg = parseDimensionAngleInput(rawInput, {
+      allowReflex: Boolean(eng.useLargerAngle),
+    });
     if (targetDeg === null) {
       return false;
     }
@@ -832,8 +845,12 @@ export class AppEngineering {
 
     const ccwDelta =
       (((angleB - angleA) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const nextUseLargerAngle = Boolean(eng.useLargerAngle) && targetDeg >= 180;
+    const interiorRad = nextUseLargerAngle
+      ? Math.PI * 2 - targetRad
+      : targetRad;
     const nextAngleB =
-      ccwDelta > Math.PI ? angleA - targetRad : angleA + targetRad;
+      ccwDelta > Math.PI ? angleA - interiorRad : angleA + interiorRad;
     const nextLenB = lenB > 1e-6 ? lenB : Math.max(eng.arcRadius + 16, 40);
 
     const vx = p1[0] - p0[0];
@@ -847,9 +864,14 @@ export class AppEngineering {
       ),
     ];
 
+    const nextEng =
+      nextUseLargerAngle === Boolean(eng.useLargerAngle)
+        ? eng
+        : { ...eng, useLargerAngle: nextUseLargerAngle };
+
     this.finalizeDimensionPointsEdit(
       element,
-      eng,
+      nextEng,
       p0,
       newPoints,
       false,
@@ -920,14 +942,19 @@ export class AppEngineering {
       nextY += oldP0Scene[1] - newP0Scene[1];
     }
 
+    const engChanged = eng !== getEngineeringData(element);
     const hasOverrideText =
       "overrideText" in eng && eng.overrideText !== undefined;
     let nextCustomData = element.customData;
-    if (hasOverrideText) {
-      const { overrideText: _removed, ...restEng } = eng;
+    if (engChanged || hasOverrideText) {
+      let nextEng = eng;
+      if (hasOverrideText) {
+        const { overrideText: _removed, ...restEng } = eng;
+        nextEng = restEng;
+      }
       nextCustomData = {
         ...element.customData,
-        engineering: restEng,
+        engineering: nextEng,
       };
     }
 
@@ -940,7 +967,7 @@ export class AppEngineering {
       y: nextY,
       points: newPoints,
       ...getSizeFromPoints(newPoints),
-      ...(hasOverrideText ? { customData: nextCustomData } : {}),
+      ...(engChanged || hasOverrideText ? { customData: nextCustomData } : {}),
     });
 
     if (
@@ -1182,6 +1209,7 @@ export class AppEngineering {
               engineering: {
                 kind: "dimension_angular",
                 arcRadius: 40,
+                ...(this.angularUseLargerAngle ? { useLargerAngle: true } : {}),
               },
             },
           });
@@ -1910,7 +1938,13 @@ export class AppEngineering {
           rayA: hover,
         };
       }
-      const geom = computeAngularDimensionGeometry(rayA, vertex, hover, 40);
+      const geom = computeAngularDimensionGeometry(
+        rayA,
+        vertex,
+        hover,
+        40,
+        this.angularUseLargerAngle,
+      );
       return {
         kind: "angular",
         step: 3,

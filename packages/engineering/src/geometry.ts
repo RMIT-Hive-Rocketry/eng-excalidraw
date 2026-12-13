@@ -104,13 +104,15 @@ const normalizeAngle2Pi = (angle: number): number => {
 
 /**
  * Computes angular dimension geometry for 3 points `[rayA, vertex, rayB]`.
- * Measures the minimal interior angle in `[0, PI]`.
+ * Measures the minimal interior angle in `[0, PI]`, or the reflex/larger angle
+ * in `[PI, 2*PI)` when `useLargerAngle` is true.
  */
 export const computeAngularDimensionGeometry = (
   rayA: Point2D,
   vertex: Point2D,
   rayB: Point2D,
   arcRadius: number,
+  useLargerAngle = false,
 ): AngularDimensionGeometry => {
   const r = Math.max(12, arcRadius);
   const dxA = rayA[0] - vertex[0];
@@ -128,7 +130,14 @@ export const computeAngularDimensionGeometry = (
   let startAngle = angleA;
   let sweepAngle = ccwDelta;
 
-  if (ccwDelta > Math.PI) {
+  if (useLargerAngle) {
+    if (ccwDelta <= 1e-6 || Math.PI * 2 - ccwDelta <= 1e-6) {
+      sweepAngle = 0;
+    } else if (ccwDelta < Math.PI) {
+      startAngle = angleB;
+      sweepAngle = Math.PI * 2 - ccwDelta;
+    }
+  } else if (ccwDelta > Math.PI) {
     startAngle = angleB;
     sweepAngle = Math.PI * 2 - ccwDelta;
   }
@@ -281,6 +290,7 @@ export const computeDimensionExtraBounds = (element: {
       points[1],
       points[2],
       eng.arcRadius,
+      eng.useLargerAngle,
     );
     const r = Math.max(12, eng.arcRadius);
     includePt(geom.center, r + 16);

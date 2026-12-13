@@ -877,12 +877,16 @@ export const generateLinearCollisionShape = (
             points[1],
             points[2],
             eng.arcRadius,
+            eng.useLargerAngle,
           );
           const ops: OpEntry[] = [];
           pushSegment(ops, geom.ray1[0], geom.ray1[1]);
           pushSegment(ops, geom.ray2[0], geom.ray2[1]);
           const r = Math.max(12, eng.arcRadius);
-          const steps = 16;
+          const steps = Math.max(
+            16,
+            Math.ceil((geom.sweepAngle / Math.PI) * 16),
+          );
           for (let i = 0; i <= steps; i++) {
             const a = geom.startAngle + (geom.sweepAngle * i) / steps;
             const pt: [number, number] = [
@@ -1232,6 +1236,7 @@ const _generateElementShape = (
           points[1],
           points[2],
           eng.arcRadius,
+          eng.useLargerAngle,
         );
         const r = Math.max(12, eng.arcRadius);
         shape = [

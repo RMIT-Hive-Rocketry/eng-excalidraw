@@ -75,6 +75,7 @@ export const getDimensionLabelInfo = (
       element.points[1],
       element.points[2],
       eng.arcRadius,
+      eng.useLargerAngle,
     );
     text = formatAngleValue(
       geom.angleRad,

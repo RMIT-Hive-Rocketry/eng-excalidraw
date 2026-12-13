@@ -120,4 +120,12 @@
     text-align: center;
     font-weight: 500;
   }
+
+  &__eng-checkbox {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
 }

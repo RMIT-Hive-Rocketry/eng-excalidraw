@@ -1098,4 +1098,57 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(Math.abs(json2.length - json1.length)).toBeLessThan(256);
     expect(Math.abs(json3.length - json1.length)).toBeLessThan(256);
   });
+
+  it("bakes reflex (useLargerAngle) angular dimensions cleanly and unbakes useLargerAngle", async () => {
+    const reflexAng = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 400,
+        y: 200,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(-80, 0),
+          pointFrom<LocalPoint>(-80, 80),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+            useLargerAngle: true,
+          },
+        },
+      },
+    );
+
+    const baked = bakeEngineeringElementsForStandardExcalidraw([reflexAng], {
+      engineeringScale: DEFAULT_DRAWING_SCALE,
+    });
+    const bakedLabels = baked
+      .filter((el) => el.type === "text")
+      .map((el: any) => el.text);
+    expect(bakedLabels).toContain("270.0°");
+
+    const json = serializeAsJSON(
+      [reflexAng],
+      {
+        engineeringScale: DEFAULT_DRAWING_SCALE,
+        engineeringGridType: "cartesian",
+      } as any,
+      {},
+      "local",
+    );
+    const loaded = await loadFromBlob(
+      new File([json], "reflex-angle.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    expect(loaded.elements).toHaveLength(1);
+    expect(
+      (loaded.elements[0].customData?.engineering as any)?.useLargerAngle,
+    ).toBe(true);
+  });
 });

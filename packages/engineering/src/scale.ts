@@ -152,7 +152,10 @@ export const parseDimensionLengthInput = (
   return (num * sourceMeters) / targetMeters;
 };
 
-export const parseDimensionAngleInput = (raw: string): number | null => {
+export const parseDimensionAngleInput = (
+  raw: string,
+  options?: { allowReflex?: boolean },
+): number | null => {
   const match =
     /^\s*([+]?(?:\d+\.?\d*|\.\d+))\s*(°|deg|degs|degree|degrees|rad|rads|radian|radians)?\s*$/i.exec(
       raw,
@@ -166,7 +169,8 @@ export const parseDimensionAngleInput = (raw: string): number | null => {
   }
   const unitSuffix = match[2]?.toLowerCase() ?? "";
   const degrees = unitSuffix.startsWith("rad") ? (num * 180) / Math.PI : num;
-  if (!Number.isFinite(degrees) || degrees <= 0 || degrees > 180) {
+  const maxAllowedOk = options?.allowReflex ? degrees < 360 : degrees <= 180;
+  if (!Number.isFinite(degrees) || degrees <= 0 || !maxAllowedOk) {
     return null;
   }
   return degrees;

@@ -972,4 +972,24 @@
       color: var(--color-text-secondary);
     }
   }
+
+  .engineering-angular-options {
+    &__checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.75rem;
+      color: var(--color-on-surface);
+      cursor: pointer;
+      user-select: none;
+
+      input[type="checkbox"] {
+        width: 14px;
+        height: 14px;
+        margin: 0;
+        accent-color: var(--color-primary);
+        cursor: pointer;
+      }
+    }
+  }
 }

@@ -53,6 +53,7 @@ export type EngineeringElementData =
   | {
       kind: "dimension_angular";
       arcRadius: number;
+      useLargerAngle?: boolean;
       tolerance?: string;
       overrideText?: string;
     }

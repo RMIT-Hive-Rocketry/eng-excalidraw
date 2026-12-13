@@ -338,34 +338,57 @@ const EngineeringProps = ({
             )}
 
             {eng.kind === "dimension_angular" && (
-              <div className="exc-stats__eng-row">
-                <label className="exc-stats__eng-label">
-                  {t("engineering.arcRadiusLabel")}
-                </label>
-                <input
-                  className="exc-stats__eng-input"
-                  aria-label={t("engineering.arcRadiusLabel")}
-                  value={arcRadiusInput}
-                  onChange={(e) => setArcRadiusInput(e.target.value)}
-                  onBlur={() => {
-                    const v = Number(arcRadiusInput.trim());
-                    if (Number.isFinite(v) && v >= 10) {
-                      updateEngineeringData({ ...eng, arcRadius: v });
-                    } else {
-                      setArcRadiusInput(String(round(eng.arcRadius, 1)));
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+              <>
+                <div className="exc-stats__eng-row">
+                  <label className="exc-stats__eng-label">
+                    {t("engineering.arcRadiusLabel")}
+                  </label>
+                  <input
+                    className="exc-stats__eng-input"
+                    aria-label={t("engineering.arcRadiusLabel")}
+                    value={arcRadiusInput}
+                    onChange={(e) => setArcRadiusInput(e.target.value)}
+                    onBlur={() => {
                       const v = Number(arcRadiusInput.trim());
                       if (Number.isFinite(v) && v >= 10) {
                         updateEngineeringData({ ...eng, arcRadius: v });
+                      } else {
+                        setArcRadiusInput(String(round(eng.arcRadius, 1)));
                       }
-                      app.focusContainer();
-                    }
-                  }}
-                />
-              </div>
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        const v = Number(arcRadiusInput.trim());
+                        if (Number.isFinite(v) && v >= 10) {
+                          updateEngineeringData({ ...eng, arcRadius: v });
+                        }
+                        app.focusContainer();
+                      }
+                    }}
+                  />
+                </div>
+                <div className="exc-stats__eng-row">
+                  <label
+                    className="exc-stats__eng-label"
+                    htmlFor="exc-stats-angular-use-larger-angle"
+                  >
+                    {t("engineering.useLargerAngleLabel")}
+                  </label>
+                  <input
+                    id="exc-stats-angular-use-larger-angle"
+                    type="checkbox"
+                    className="exc-stats__eng-checkbox"
+                    aria-label={t("engineering.useLargerAngleLabel")}
+                    checked={Boolean(eng.useLargerAngle)}
+                    onChange={(e) => {
+                      updateEngineeringData({
+                        ...eng,
+                        useLargerAngle: e.target.checked,
+                      });
+                    }}
+                  />
+                </div>
+              </>
             )}
 
             {eng.kind === "dimension_radial" && (

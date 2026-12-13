@@ -132,4 +132,66 @@ describe("dimension geometry", () => {
     );
     expect((geomBranch.angleRad * 180) / Math.PI).toBeCloseTo(20, 5);
   });
+
+  it("computes larger (reflex) angular dimension geometry when useLargerAngle is true", () => {
+    const vertex: [number, number] = [0, 0];
+    const rayRight: [number, number] = [100, 0];
+    const rayDown: [number, number] = [0, 100];
+    const rayUp: [number, number] = [0, -100];
+    const rayLeft: [number, number] = [-100, 0];
+
+    // CCW 90 deg -> reflex 270 deg, label in top-left quadrant (-, -)
+    const ccwSmall = computeAngularDimensionGeometry(
+      rayRight,
+      vertex,
+      rayDown,
+      40,
+      false,
+    );
+    expect((ccwSmall.angleRad * 180) / Math.PI).toBeCloseTo(90, 5);
+    expect(ccwSmall.labelPos[0]).toBeGreaterThan(0);
+    expect(ccwSmall.labelPos[1]).toBeGreaterThan(0);
+
+    const ccwLarge = computeAngularDimensionGeometry(
+      rayRight,
+      vertex,
+      rayDown,
+      40,
+      true,
+    );
+    expect((ccwLarge.angleRad * 180) / Math.PI).toBeCloseTo(270, 5);
+    expect(ccwLarge.labelPos[0]).toBeLessThan(0);
+    expect(ccwLarge.labelPos[1]).toBeLessThan(0);
+
+    // CW -90 deg (CCW 270 deg) -> already larger arc (270 deg), label in bottom-left (-, +)
+    const cwLarge = computeAngularDimensionGeometry(
+      rayRight,
+      vertex,
+      rayUp,
+      40,
+      true,
+    );
+    expect((cwLarge.angleRad * 180) / Math.PI).toBeCloseTo(270, 5);
+    expect(cwLarge.labelPos[0]).toBeLessThan(0);
+    expect(cwLarge.labelPos[1]).toBeGreaterThan(0);
+
+    // 180 deg straight angle remains 180 deg, collinear 0 deg remains 0 deg
+    const straightLarge = computeAngularDimensionGeometry(
+      rayRight,
+      vertex,
+      rayLeft,
+      40,
+      true,
+    );
+    expect((straightLarge.angleRad * 180) / Math.PI).toBeCloseTo(180, 5);
+
+    const coincidentLarge = computeAngularDimensionGeometry(
+      rayRight,
+      vertex,
+      rayRight,
+      40,
+      true,
+    );
+    expect(coincidentLarge.angleRad).toBeCloseTo(0, 5);
+  });
 });

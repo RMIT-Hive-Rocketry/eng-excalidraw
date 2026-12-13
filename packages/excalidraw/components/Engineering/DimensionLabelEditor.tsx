@@ -94,6 +94,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
         element.points[1],
         element.points[2],
         eng.arcRadius,
+        eng.useLargerAngle,
       );
       nextDraft = ((Math.abs(geom.angleRad) * 180) / Math.PI).toFixed(
         clamp(scale.precision, 0, 2),

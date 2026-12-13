@@ -106,6 +106,16 @@ describe("scale & units", () => {
     expect(parseDimensionAngleInput("180.1")).toBeNull();
     expect(parseDimensionAngleInput("10 mm")).toBeNull();
     expect(parseDimensionAngleInput("not-an-angle")).toBeNull();
+
+    // Reflex angles (> 180, < 360) are allowed only when allowReflex is enabled
+    expect(parseDimensionAngleInput("270", { allowReflex: true })).toBe(270);
+    expect(
+      parseDimensionAngleInput(`${(4 * Math.PI) / 3} rad`, {
+        allowReflex: true,
+      }),
+    ).toBeCloseTo(240, 5);
+    expect(parseDimensionAngleInput("360", { allowReflex: true })).toBeNull();
+    expect(parseDimensionAngleInput("361", { allowReflex: true })).toBeNull();
   });
 
   it("parses Cloudflare trace countries and maps metric vs imperial defaults", () => {

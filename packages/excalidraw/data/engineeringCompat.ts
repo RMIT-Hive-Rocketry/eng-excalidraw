@@ -602,6 +602,7 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
           element.points[1],
           element.points[2],
           eng.arcRadius,
+          eng.useLargerAngle,
         );
         const witnessRoughness = Math.min(0.5, base.roughness || 0);
         baked.push(
@@ -620,7 +621,7 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
         );
 
         const r = Math.max(12, eng.arcRadius);
-        const steps = 20;
+        const steps = Math.max(20, Math.ceil((geom.sweepAngle / Math.PI) * 20));
         const arcScenePts: [number, number][] = [];
         for (let i = 0; i <= steps; i++) {
           const a = geom.startAngle + (geom.sweepAngle * i) / steps;

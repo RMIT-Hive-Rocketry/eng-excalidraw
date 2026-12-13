@@ -1217,4 +1217,100 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     });
     expect(h.app.engineering.getLiveOverlay()).toBeNull();
   });
+
+  it("supports Use larger angle checkbox in tool/selection side dialog and Stats, plus reflex inline editing", async () => {
+    const { container } = await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Selecting dimension_angular tool exposes "Use larger angle" in the left side dialog
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_angular" });
+    });
+    const toolCheckbox = await screen.findByTestId(
+      "angular-use-larger-angle-checkbox",
+    );
+    expect((toolCheckbox as HTMLInputElement).checked).toBe(false);
+
+    // Check it before placing a 90° corner -> live overlay & created element measure 270.0°
+    fireEvent.click(toolCheckbox);
+    expect((toolCheckbox as HTMLInputElement).checked).toBe(true);
+
+    mouse.clickAt(300, 200); // vertex
+    mouse.clickAt(400, 200); // 1st ray (right)
+    mouse.moveTo(300, 300); // 2nd ray (down)
+    expect((h.app.engineering.getLiveOverlay() as any)?.label).toBe("270.0°");
+    mouse.clickAt(300, 300);
+
+    const getAng = () => h.app.scene.getNonDeletedElements()[0] as any;
+    expect(getAng().customData?.engineering?.useLargerAngle).toBe(true);
+
+    const svgReflex = await exportScene({
+      type: "svg",
+      data: {
+        elements: h.app.scene.getNonDeletedElements(),
+        appState: h.state,
+        files: {},
+      },
+    });
+    expect(new XMLSerializer().serializeToString(svgReflex)).toContain(
+      "270.0°",
+    );
+
+    // 2. Toggle off from the side dialog -> updates selected element to 90.0°
+    const selectionCheckbox = container.querySelector(
+      '[data-testid="angular-use-larger-angle-checkbox"]',
+    ) as HTMLInputElement;
+    expect(selectionCheckbox.checked).toBe(true);
+    fireEvent.click(selectionCheckbox);
+    expect(getAng().customData?.engineering?.useLargerAngle).toBe(false);
+
+    const svgAcute = await exportScene({
+      type: "svg",
+      data: {
+        elements: h.app.scene.getNonDeletedElements(),
+        appState: h.state,
+        files: {},
+      },
+    });
+    expect(new XMLSerializer().serializeToString(svgAcute)).toContain("90.0°");
+
+    // 3. Open Stats dialog and toggle "Use larger angle" back on -> switches back to 270.0°
+    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+      button: 2,
+      clientX: 1,
+      clientY: 1,
+    });
+    const contextMenu = UI.queryContextMenu();
+    fireEvent.click(queryByTestId(contextMenu!, "stats")!);
+    const stats = UI.queryStats()!;
+    const statsCheckbox = stats.querySelector(
+      'input[aria-label="Use larger angle"]',
+    ) as HTMLInputElement;
+    expect(statsCheckbox).toBeTruthy();
+    expect(statsCheckbox.checked).toBe(false);
+    fireEvent.click(statsCheckbox);
+    expect(getAng().customData?.engineering?.useLargerAngle).toBe(true);
+
+    // 4. Double-click reflex label to edit to "240" -> preserves larger angle and updates geometry
+    const reflexInfo = getDimensionLabelInfo(
+      getAng(),
+      h.state.engineeringScale,
+    )!;
+    mouse.doubleClickAt(getAng().x + reflexInfo.x, getAng().y + reflexInfo.y);
+    const input = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    expect(input.value).toBe("270.0");
+    fireEvent.change(input, { target: { value: "240" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    const geomAfter = computeAngularDimensionGeometry(
+      getAng().points[0],
+      getAng().points[1],
+      getAng().points[2],
+      getAng().customData.engineering.arcRadius,
+      getAng().customData.engineering.useLargerAngle,
+    );
+    expect((geomAfter.angleRad * 180) / Math.PI).toBeCloseTo(240, 2);
+  });
 });

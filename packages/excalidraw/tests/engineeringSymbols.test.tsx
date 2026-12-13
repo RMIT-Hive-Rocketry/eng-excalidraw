@@ -919,7 +919,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     ).toHaveLength(2);
     expect(needleValveEls.some((el) => isArrowElement(el))).toBe(true);
 
-    // Enable P&ID labels and verify NV-1, LT-1, IMU-1, LC-1 designators
+    // Enable ISO 10628 P&ID labels and verify NV-1 plus split-bubble 01 tags for LT, IMU, LC
     act(() => {
       h.app.engineering.setPidLabelsEnabled(true);
     });
@@ -932,11 +932,11 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       { id: "needle_valve", expectedDesignator: "NV-1", center: [400, 220] },
       {
         id: "capacitive_fill_sensor",
-        expectedDesignator: "LT-1",
+        expectedDesignator: "01",
         center: [560, 220],
       },
-      { id: "imu", expectedDesignator: "IMU-1", center: [720, 220] },
-      { id: "load_cell", expectedDesignator: "LC-1", center: [880, 220] },
+      { id: "imu", expectedDesignator: "01", center: [720, 220] },
+      { id: "load_cell", expectedDesignator: "01", center: [880, 220] },
     ];
 
     let prevCount = needleValveEls.length;
@@ -948,15 +948,13 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       const addedEls = allEls.slice(prevCount);
       prevCount = allEls.length;
 
-      const labelRect = addedEls.find(
+      const labelEl = addedEls.find(
         (el) => el.customData?.engineering?.kind === "pid_label",
       );
-      expect(labelRect).toBeTruthy();
-      const boundText = getBoundTextElement(
-        labelRect!,
-        h.app.scene.getNonDeletedElementsMap(),
-      );
-      expect(boundText?.text).toBe(item.expectedDesignator);
+      expect(labelEl).toBeTruthy();
+      expect(
+        isTextElement(labelEl ?? null) ? (labelEl as any).text : null,
+      ).toBe(item.expectedDesignator);
     }
   });
 

@@ -1,7 +1,10 @@
+import { formatPidBubbleTag } from "./pidSymbols";
+
 import type {
   ResolvedSchematicLayout,
   ResolvedSchematicPrimitive,
   SchematicDragPlacement,
+  SchematicLabelPlacement,
   SchematicSymbolDefinition,
 } from "./types";
 
@@ -161,7 +164,27 @@ export const computeClickSchematicLayout = (
     originY + py,
   ]);
 
-  return { primitives, ports };
+  let labelPlacement: SchematicLabelPlacement | undefined;
+  if (symbol.labelPlacement?.mode === "bubble_split") {
+    labelPlacement = {
+      ...symbol.labelPlacement,
+      bubbleCenter: [
+        originX + symbol.labelPlacement.bubbleCenter[0],
+        originY + symbol.labelPlacement.bubbleCenter[1],
+      ],
+    };
+  } else if (symbol.labelPlacement?.mode === "anchor") {
+    labelPlacement = {
+      mode: "anchor",
+      point: [
+        originX + symbol.labelPlacement.point[0],
+        originY + symbol.labelPlacement.point[1],
+      ],
+      normal: symbol.labelPlacement.normal,
+    };
+  }
+
+  return { primitives, ports, labelPlacement };
 };
 
 const getDefaultDragPlacement = (
@@ -292,7 +315,41 @@ const transformLayoutRigidly = (
     transformPoint(px, py, localOrigin, worldTarget, theta),
   );
 
-  return { primitives, ports };
+  let labelPlacement: SchematicLabelPlacement | undefined;
+  if (symbol.labelPlacement?.mode === "bubble_split") {
+    labelPlacement = {
+      ...symbol.labelPlacement,
+      bubbleCenter: transformPoint(
+        symbol.labelPlacement.bubbleCenter[0],
+        symbol.labelPlacement.bubbleCenter[1],
+        localOrigin,
+        worldTarget,
+        theta,
+      ),
+    };
+  } else if (symbol.labelPlacement?.mode === "anchor") {
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    const rawNormal = symbol.labelPlacement.normal;
+    labelPlacement = {
+      mode: "anchor",
+      point: transformPoint(
+        symbol.labelPlacement.point[0],
+        symbol.labelPlacement.point[1],
+        localOrigin,
+        worldTarget,
+        theta,
+      ),
+      normal: rawNormal
+        ? [
+            rawNormal[0] * cos - rawNormal[1] * sin,
+            rawNormal[0] * sin + rawNormal[1] * cos,
+          ]
+        : undefined,
+    };
+  }
+
+  return { primitives, ports, labelPlacement };
 };
 
 /**
@@ -596,7 +653,27 @@ export const computeDraggedSchematicLayout = (
         : [px + deltaX, py + deltaY],
     );
 
-    return { primitives, ports };
+    let labelPlacement: SchematicLabelPlacement | undefined;
+    if (symbol.labelPlacement?.mode === "bubble_split") {
+      labelPlacement = {
+        ...symbol.labelPlacement,
+        bubbleCenter: [
+          symbol.labelPlacement.bubbleCenter[0] + deltaX,
+          symbol.labelPlacement.bubbleCenter[1] + deltaY,
+        ],
+      };
+    } else if (symbol.labelPlacement?.mode === "anchor") {
+      labelPlacement = {
+        mode: "anchor",
+        point: [
+          symbol.labelPlacement.point[0] + deltaX,
+          symbol.labelPlacement.point[1] + deltaY,
+        ],
+        normal: symbol.labelPlacement.normal,
+      };
+    }
+
+    return { primitives, ports, labelPlacement };
   }
 
   // Rotating stem mode (e.g. Ground)
@@ -718,5 +795,194 @@ export const computePidLabelBox = (
     y: bounds.maxY + gap,
     width,
     height,
+  };
+};
+
+/**
+ * Applies ISO 10628 P&ID label placement to a resolved schematic layout.
+ * - `bubble_split`: draws a horizontal diameter line across instrumentation bubbles,
+ *   places the function code in the upper half, and places the numeric loop tag below it.
+ * - `anchor`: places an unboxed label inside vessels (`normal` omitted) or offset along
+ *   the clear outward normal on valves/equipment.
+ */
+export const applyPidLabelToLayout = (
+  layout: ResolvedSchematicLayout,
+  designator: string,
+): ResolvedSchematicLayout => {
+  const placement = layout.labelPlacement;
+
+  if (placement?.mode === "bubble_split") {
+    const [cx, cy] = placement.bubbleCenter;
+    const r = placement.bubbleRadius;
+    const tag = formatPidBubbleTag(designator);
+
+    if (placement.variant === "capacitive") {
+      const filteredPrimitives: ResolvedSchematicPrimitive[] = [];
+      for (const prim of layout.primitives) {
+        // Strip old lower-half interior capacitor lines while keeping outer circle and stem
+        if (
+          prim.kind === "line" &&
+          prim.points.every(([px, py]) => Math.hypot(px - cx, py - cy) < r - 1)
+        ) {
+          continue;
+        }
+        if (prim.kind === "text") {
+          filteredPrimitives.push({
+            ...prim,
+            cx: cx - 8,
+            cy: cy - 12,
+            fontSize: 12,
+            textAlign: "center",
+            verticalAlign: "middle",
+            centeredAtPoint: true,
+          });
+          continue;
+        }
+        filteredPrimitives.push(prim);
+      }
+
+      filteredPrimitives.push(
+        {
+          kind: "line",
+          points: [
+            [cx + 3, cy - 12],
+            [cx + 8, cy - 12],
+          ],
+        },
+        {
+          kind: "line",
+          points: [
+            [cx + 8, cy - 17],
+            [cx + 8, cy - 7],
+          ],
+        },
+        {
+          kind: "line",
+          points: [
+            [cx + 12, cy - 17],
+            [cx + 12, cy - 7],
+          ],
+        },
+        {
+          kind: "line",
+          points: [
+            [cx + 12, cy - 12],
+            [cx + 17, cy - 12],
+          ],
+        },
+        {
+          kind: "line",
+          points: [
+            [cx - r, cy],
+            [cx + r, cy],
+          ],
+        },
+        {
+          kind: "text",
+          cx,
+          cy: cy + 12,
+          text: tag,
+          fontSize: 13,
+          textAlign: "center",
+          verticalAlign: "middle",
+          centeredAtPoint: true,
+          isPidLabel: true,
+        },
+      );
+
+      return {
+        ...layout,
+        primitives: filteredPrimitives,
+      };
+    }
+
+    const updatedPrimitives: ResolvedSchematicPrimitive[] =
+      layout.primitives.map((prim) => {
+        if (prim.kind === "text") {
+          return {
+            ...prim,
+            cx,
+            cy: cy - 12,
+            fontSize: prim.text.length >= 3 ? 12 : 13,
+            textAlign: "center",
+            verticalAlign: "middle",
+            centeredAtPoint: true,
+          };
+        }
+        return prim;
+      });
+
+    updatedPrimitives.push(
+      {
+        kind: "line",
+        points: [
+          [cx - r, cy],
+          [cx + r, cy],
+        ],
+      },
+      {
+        kind: "text",
+        cx,
+        cy: cy + 12,
+        text: tag,
+        fontSize: 13,
+        textAlign: "center",
+        verticalAlign: "middle",
+        centeredAtPoint: true,
+        isPidLabel: true,
+      },
+    );
+
+    return {
+      ...layout,
+      primitives: updatedPrimitives,
+    };
+  }
+
+  let lx: number;
+  let ly: number;
+
+  if (placement?.mode === "anchor") {
+    const [ax, ay] = placement.point;
+    if (placement.normal) {
+      const nLen = Math.hypot(placement.normal[0], placement.normal[1]) || 1;
+      const nx = placement.normal[0] / nLen;
+      const ny = placement.normal[1] / nLen;
+      const textW = Math.max(24, designator.length * 8.2);
+      const textH = 16;
+      const gap = 6;
+      const clearance =
+        (textW / 2) * Math.abs(nx) + (textH / 2) * Math.abs(ny) + gap;
+      lx = ax + nx * clearance;
+      ly = ay + ny * clearance;
+    } else {
+      lx = ax;
+      ly = ay;
+    }
+  } else {
+    const bounds = computeSchematicLayoutBounds(layout);
+    if (!bounds) {
+      return layout;
+    }
+    lx = (bounds.minX + bounds.maxX) / 2;
+    ly = bounds.maxY + 14;
+  }
+
+  return {
+    ...layout,
+    primitives: [
+      ...layout.primitives,
+      {
+        kind: "text",
+        cx: lx,
+        cy: ly,
+        text: designator,
+        fontSize: 13,
+        textAlign: "center",
+        verticalAlign: "middle",
+        centeredAtPoint: true,
+        isPidLabel: true,
+      },
+    ],
   };
 };

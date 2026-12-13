@@ -142,6 +142,19 @@ export type SchematicSymbolPrimitive =
       verticalAlign?: "top" | "middle" | "bottom";
     };
 
+export type SchematicLabelPlacement =
+  | {
+      mode: "bubble_split";
+      bubbleCenter: readonly [number, number];
+      bubbleRadius: number;
+      variant?: "standard" | "capacitive";
+    }
+  | {
+      mode: "anchor";
+      point: readonly [number, number];
+      normal?: readonly [number, number];
+    };
+
 export type SchematicDragPlacement =
   | {
       mode: "inline";
@@ -211,11 +224,13 @@ export type ResolvedSchematicPrimitive =
       textAlign?: "left" | "center" | "right";
       verticalAlign?: "top" | "middle" | "bottom";
       centeredAtPoint: boolean;
+      isPidLabel?: boolean;
     };
 
 export interface ResolvedSchematicLayout {
   primitives: readonly ResolvedSchematicPrimitive[];
   ports: readonly [number, number][];
+  labelPlacement?: SchematicLabelPlacement;
 }
 
 export interface SchematicSymbolDefinition<TId extends string = string> {
@@ -225,6 +240,7 @@ export interface SchematicSymbolDefinition<TId extends string = string> {
   height: number;
   ports: readonly [number, number][];
   dragPlacement?: SchematicDragPlacement;
+  labelPlacement?: SchematicLabelPlacement;
   primitives: readonly SchematicSymbolPrimitive[];
 }
 

@@ -89,7 +89,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
       {
         title: "Pin, Grid/List & P&ID labels",
         description:
-          "Use the top-right palette controls to Pin symbol palettes beside the top toolbar, switch between Grid and List views (icons with names on wide screens), or toggle automatic designator label boxes below newly placed P&ID symbols.",
+          "Use the top-right palette controls to Pin symbol palettes beside the top toolbar, switch between Grid and List views (icons with names on wide screens), or toggle automatic ISO 10628 designator labels on newly placed P&ID symbols (split sensor bubbles with horizontal divider lines, interior vessel tags, and oriented valve/equipment labels).",
       },
       {
         title: "Component value suffixes",

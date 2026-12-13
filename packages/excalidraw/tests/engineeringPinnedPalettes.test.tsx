@@ -2,11 +2,7 @@ import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  getBoundTextElement,
-  getCommonBounds,
-  isTextElement,
-} from "@excalidraw/element";
+import { getCommonBounds, isTextElement } from "@excalidraw/element";
 
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
@@ -508,7 +504,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
       screen.queryByTestId("pinned-palette-electrical-label-btn"),
     ).toBeNull();
 
-    // 3. Click-place Solenoid Valve with label ON -> grouped rectangle below symbol bound to "SV-1"
+    // 3. Click-place Solenoid Valve with label ON -> grouped ISO 10628 unboxed text below valve body ("SV-1")
     const beforeLabeledCount = h.app.scene.getNonDeletedElements().length;
     fireEvent.click(screen.getByTestId("pinned-pid-solenoid_valve"));
     mouse.clickAt(380, 200);
@@ -516,32 +512,31 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     const sv1Els = h.app.scene
       .getNonDeletedElements()
       .slice(beforeLabeledCount);
-    const sv1LabelRect = sv1Els.find(
+    const sv1Label = sv1Els.find(
       (el) => el.customData?.engineering?.kind === "pid_label",
     );
-    expect(sv1LabelRect).toBeTruthy();
-    expect(sv1LabelRect?.type).toBe("rectangle");
-    expect(sv1LabelRect?.groupIds.length).toBe(1);
+    expect(sv1Label).toBeTruthy();
+    expect(isTextElement(sv1Label ?? null)).toBe(true);
+    expect(sv1Label?.groupIds.length).toBe(1);
 
     const sv1SymbolEls = sv1Els.filter(
       (el) =>
-        el.id !== sv1LabelRect?.id &&
-        !(isTextElement(el) && el.containerId === sv1LabelRect?.id) &&
+        el.id !== sv1Label?.id &&
         el.customData?.engineering?.kind !== "symbol_port",
     );
     const [, , , sv1SymbolMaxY] = getCommonBounds(sv1SymbolEls);
-    expect(sv1LabelRect!.y).toBeGreaterThan(sv1SymbolMaxY);
+    expect(sv1Label!.y).toBeGreaterThan(sv1SymbolMaxY);
 
     for (const el of sv1Els) {
-      expect(el.groupIds).toEqual(sv1LabelRect!.groupIds);
+      expect(el.groupIds).toEqual(sv1Label!.groupIds);
     }
 
-    const sv1Text = getBoundTextElement(
-      sv1LabelRect!,
-      h.app.scene.getNonDeletedElementsMap(),
-    );
-    expect(sv1Text?.text).toBe("SV-1");
-    expect(sv1Text?.textAlign).toBe("center");
+    expect(
+      isTextElement(sv1Label ?? null) ? (sv1Label as any).text : null,
+    ).toBe("SV-1");
+    expect(
+      isTextElement(sv1Label ?? null) ? (sv1Label as any).textAlign : null,
+    ).toBe("center");
 
     // 4. Falstad click-and-drag a second Solenoid Valve -> preview & placed symbol show "SV-2"
     const beforeDraggedCount = h.app.scene.getNonDeletedElements().length;
@@ -562,29 +557,53 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     const sv2Els = h.app.scene
       .getNonDeletedElements()
       .slice(beforeDraggedCount);
-    const sv2LabelRect = sv2Els.find(
+    const sv2Label = sv2Els.find(
       (el) => el.customData?.engineering?.kind === "pid_label",
     );
-    expect(sv2LabelRect).toBeTruthy();
-    const sv2Text = getBoundTextElement(
-      sv2LabelRect!,
-      h.app.scene.getNonDeletedElementsMap(),
-    );
-    expect(sv2Text?.text).toBe("SV-2");
+    expect(sv2Label).toBeTruthy();
+    expect(
+      isTextElement(sv2Label ?? null) ? (sv2Label as any).text : null,
+    ).toBe("SV-2");
 
-    // 5. Placing another P&ID symbol type uses its own prefix ("PT-1"), and electrical symbols are unaffected
+    // 5. Placing a Pressure Transmitter splits its bubble with a divider line, "PT" above, and "01" below;
+    // a second Pressure Transmitter auto-increments to "02", while electrical symbols are unaffected
     const beforeSensorCount = h.app.scene.getNonDeletedElements().length;
     fireEvent.click(screen.getByTestId("pinned-pid-pressure_sensor"));
     mouse.clickAt(380, 380);
     const pt1Els = h.app.scene.getNonDeletedElements().slice(beforeSensorCount);
-    const pt1LabelRect = pt1Els.find(
+    const pt1Circle = pt1Els.find(
+      (el) =>
+        el.type === "ellipse" &&
+        el.customData?.engineering?.kind !== "symbol_port",
+    )!;
+    const pt1MidY = pt1Circle.y + pt1Circle.height / 2;
+    const pt1Divider = pt1Els.find(
+      (el) =>
+        el.type === "line" &&
+        Math.abs(el.width - pt1Circle.width) < 1e-3 &&
+        Math.abs(el.y - pt1MidY) < 1e-3,
+    );
+    expect(pt1Divider).toBeTruthy();
+    const pt1Code = pt1Els.find((el) => isTextElement(el) && el.text === "PT")!;
+    const pt1Tag = pt1Els.find(
+      (el) => el.customData?.engineering?.kind === "pid_label",
+    )!;
+    expect(isTextElement(pt1Tag) ? pt1Tag.text : null).toBe("01");
+    expect(pt1Code.y + pt1Code.height / 2).toBeLessThan(pt1MidY);
+    expect(pt1Tag.y + pt1Tag.height / 2).toBeGreaterThan(pt1MidY);
+
+    const beforeSensor2Count = h.app.scene.getNonDeletedElements().length;
+    fireEvent.click(screen.getByTestId("pinned-pid-pressure_sensor"));
+    mouse.clickAt(480, 380);
+    const pt2Els = h.app.scene
+      .getNonDeletedElements()
+      .slice(beforeSensor2Count);
+    const pt2Tag = pt2Els.find(
       (el) => el.customData?.engineering?.kind === "pid_label",
     );
-    expect(pt1LabelRect).toBeTruthy();
-    expect(
-      getBoundTextElement(pt1LabelRect!, h.app.scene.getNonDeletedElementsMap())
-        ?.text,
-    ).toBe("PT-1");
+    expect(isTextElement(pt2Tag ?? null) ? (pt2Tag as any).text : null).toBe(
+      "02",
+    );
 
     const beforeElecCount = h.app.scene.getNonDeletedElements().length;
     act(() => {
@@ -596,17 +615,17 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
       elecEls.some((el) => el.customData?.engineering?.kind === "pid_label"),
     ).toBe(false);
 
-    // 6. Standard Excalidraw export compatibility keeps pid_label rectangle & bound text intact
-    expect(needsEngineeringExportBaking(sv1LabelRect!)).toBe(false);
-    expect(needsEngineeringExportBaking(sv1Text!)).toBe(false);
+    // 6. Standard Excalidraw export compatibility keeps pid_label text intact without baking
+    expect(needsEngineeringExportBaking(sv1Label!)).toBe(false);
+    expect(needsEngineeringExportBaking(pt1Tag)).toBe(false);
     const exported = bakeEngineeringElementsForStandardExcalidraw(
       h.app.scene.getNonDeletedElements(),
       h.state,
     );
-    expect(exported.some((el) => el.id === sv1LabelRect!.id)).toBe(true);
-    expect(exported.some((el) => el.id === sv1Text!.id)).toBe(true);
+    expect(exported.some((el) => el.id === sv1Label!.id)).toBe(true);
+    expect(exported.some((el) => el.id === pt1Tag.id)).toBe(true);
 
-    // 7. Toggle back OFF via pinned palette button -> subsequent P&ID symbols omit label box, existing ones stay
+    // 7. Toggle back OFF via pinned palette button -> subsequent P&ID symbols omit labels, existing ones stay
     fireEvent.click(pinnedLabelBtn);
     expect(pinnedLabelBtn.getAttribute("aria-pressed")).toBe("false");
     expect(h.app.engineering.getPidLabelsEnabled()).toBe(false);
@@ -614,7 +633,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     const existingLabelCount = h.app.scene
       .getNonDeletedElements()
       .filter((el) => el.customData?.engineering?.kind === "pid_label").length;
-    expect(existingLabelCount).toBe(3);
+    expect(existingLabelCount).toBe(4);
 
     fireEvent.click(screen.getByTestId("pinned-pid-ball_valve"));
     mouse.clickAt(200, 380);
@@ -622,7 +641,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
       h.app.scene
         .getNonDeletedElements()
         .filter((el) => el.customData?.engineering?.kind === "pid_label"),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
   it("renders grouped Grid/List toggle on expanded viewports, switches pinned palette to named list view, and hides on narrow viewports", async () => {

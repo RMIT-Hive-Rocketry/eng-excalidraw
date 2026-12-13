@@ -38,12 +38,12 @@ import {
 } from "@excalidraw/element";
 import {
   SCHEMATIC_DRAG_THRESHOLD,
+  applyPidLabelToLayout,
   computeAngularDimensionGeometry,
   computeClickSchematicLayout,
   computeDraggedSchematicLayout,
   computeLeaderPoints,
   computeLinearDimensionGeometry,
-  computePidLabelBox,
   formatAngleValue,
   formatBalloonLabel,
   formatLinearValue,
@@ -1864,8 +1864,7 @@ export class AppEngineering {
             ? getPidSymbolById(this.pendingPidSymbolId)
             : undefined;
         if (symbol) {
-          const layout = computeDraggedSchematicLayout(symbol, start, current);
-          let primitives = layout.primitives;
+          let layout = computeDraggedSchematicLayout(symbol, start, current);
           if (
             tool === "pid_symbol" &&
             this.pidLabelsEnabled &&
@@ -1875,34 +1874,11 @@ export class AppEngineering {
               this.app.scene.getNonDeletedElements(),
               this.pendingPidSymbolId,
             );
-            const labelBox = computePidLabelBox(layout, designator);
-            if (labelBox) {
-              primitives = [
-                ...layout.primitives,
-                {
-                  kind: "rectangle",
-                  cx: labelBox.x + labelBox.width / 2,
-                  cy: labelBox.y + labelBox.height / 2,
-                  width: labelBox.width,
-                  height: labelBox.height,
-                  angle: 0,
-                },
-                {
-                  kind: "text",
-                  cx: labelBox.x + labelBox.width / 2,
-                  cy: labelBox.y + labelBox.height / 2,
-                  text: designator,
-                  fontSize: 13,
-                  textAlign: "center",
-                  verticalAlign: "middle",
-                  centeredAtPoint: true,
-                },
-              ];
-            }
+            layout = applyPidLabelToLayout(layout, designator);
           }
           return {
             kind: "schematic_preview",
-            primitives,
+            primitives: layout.primitives,
             ports: layout.ports,
             snappedStart: this.dragState.snappedStart ?? null,
             snappedEnd: this.dragState.snappedEnd ?? null,
@@ -2435,6 +2411,9 @@ export class AppEngineering {
     pidLabelDesignator?: string,
     autoConnectPorts = true,
   ): void => {
+    const effectiveLayout = pidLabelDesignator
+      ? applyPidLabelToLayout(layout, pidLabelDesignator)
+      : layout;
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
     const strokeWidth = this.app.getCurrentItemStrokeWidth("line");
@@ -2444,7 +2423,7 @@ export class AppEngineering {
 
     const created: ExcalidrawElement[] = [];
 
-    for (const prim of layout.primitives) {
+    for (const prim of effectiveLayout.primitives) {
       if (prim.kind === "line") {
         const [firstX, firstY] = prim.points[0];
         const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
@@ -2574,6 +2553,14 @@ export class AppEngineering {
           groupIds: [groupId],
           locked: false,
           renderEnvironment: this.app.renderEnvironment,
+          customData: prim.isPidLabel
+            ? {
+                engineering: {
+                  kind: "pid_label",
+                  symbolId: symbolId ?? "",
+                },
+              }
+            : undefined,
         });
         created.push(
           prim.centeredAtPoint
@@ -2590,7 +2577,7 @@ export class AppEngineering {
     const SYMBOL_PORT_SIZE = 10;
     const createdPorts: ExcalidrawElement[] = [];
 
-    for (const [px, py] of layout.ports) {
+    for (const [px, py] of effectiveLayout.ports) {
       const portEl = newElement({
         type: "ellipse",
         x: px - SYMBOL_PORT_SIZE / 2,
@@ -2621,57 +2608,6 @@ export class AppEngineering {
       return;
     }
 
-    let boundLabelRect: ReturnType<typeof newElement> | null = null;
-    let labelText: ReturnType<typeof newTextElement> | null = null;
-
-    if (pidLabelDesignator) {
-      const labelBox = computePidLabelBox(layout, pidLabelDesignator);
-      if (labelBox) {
-        const labelRect = newElement({
-          type: "rectangle",
-          x: labelBox.x,
-          y: labelBox.y,
-          width: labelBox.width,
-          height: labelBox.height,
-          strokeColor,
-          backgroundColor: "transparent",
-          fillStyle,
-          strokeWidth,
-          strokeStyle: "solid",
-          roughness,
-          opacity,
-          roundness: null,
-          groupIds: [groupId],
-          locked: false,
-          customData: {
-            engineering: {
-              kind: "pid_label",
-              symbolId: symbolId ?? "",
-            },
-          },
-        });
-        labelText = newTextElement({
-          x: labelBox.x + labelBox.width / 2,
-          y: labelBox.y + labelBox.height / 2,
-          text: pidLabelDesignator,
-          fontSize: 13,
-          fontFamily: FONT_FAMILY.Cascadia,
-          strokeColor,
-          textAlign: TEXT_ALIGN.CENTER,
-          verticalAlign: VERTICAL_ALIGN.MIDDLE,
-          containerId: labelRect.id,
-          groupIds: [groupId],
-          locked: false,
-          renderEnvironment: this.app.renderEnvironment,
-        });
-        boundLabelRect = {
-          ...labelRect,
-          boundElements: [{ type: "text" as const, id: labelText.id }],
-        };
-        created.push(boundLabelRect, labelText);
-      }
-    }
-
     const selectedElementIds = created.reduce(
       (acc: Record<string, true>, el) => {
         acc[el.id] = true;
@@ -2681,9 +2617,6 @@ export class AppEngineering {
     );
 
     this.app.insertNewElements(created);
-    if (boundLabelRect && labelText) {
-      redrawTextBoundingBox(labelText, boundLabelRect, this.app.scene);
-    }
     if (autoConnectPorts && createdPorts.length > 0) {
       this.connectSymbolPortsToExisting(
         createdPorts,

@@ -45,6 +45,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       minSpan: 64,
       nonPolarized: true,
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 64],
+      normal: [0, 1],
+    },
     primitives: [
       {
         kind: "line",
@@ -111,6 +116,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       endAnchor: [100, 44],
       minSpan: 64,
       nonPolarized: true,
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 64],
+      normal: [0, 1],
     },
     primitives: [
       {
@@ -179,6 +189,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       minSpan: 64,
       nonPolarized: true,
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 0],
+      normal: [0, -1],
+    },
     primitives: [
       {
         kind: "line",
@@ -241,6 +256,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       endPortIndices: [1],
       minSpan: 64,
       nonPolarized: true,
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 76],
+      normal: [0, 1],
     },
     primitives: [
       {
@@ -315,6 +335,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       endAnchor: [100, 22],
       minSpan: 60,
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 0],
+      normal: [0, -1],
+    },
     primitives: [
       {
         kind: "line",
@@ -375,6 +400,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 56],
       endAnchor: [100, 56],
       minSpan: 96,
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 76],
+      normal: [0, 1],
     },
     primitives: [
       {
@@ -457,6 +487,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     dragPlacement: {
       mode: "rotate",
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [44, 22],
+      normal: [Math.SQRT1_2, -Math.SQRT1_2],
+    },
     primitives: [
       {
         kind: "line",
@@ -535,6 +570,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       minSpan: 52,
       nonPolarized: true,
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [48, 0],
+      normal: [0, -1],
+    },
     primitives: [
       {
         kind: "line",
@@ -599,6 +639,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       minSpan: 64,
       nonPolarized: true,
     },
+    labelPlacement: {
+      mode: "anchor",
+      point: [50, 0],
+      normal: [0, -1],
+    },
     primitives: [
       {
         kind: "line",
@@ -642,6 +687,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     ],
     dragPlacement: {
       mode: "rotate",
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [48, 64],
+      normal: [0, 1],
     },
     primitives: [
       {
@@ -692,6 +742,10 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       endAnchor: [36, 120],
       minSpan: 108,
       nonPolarized: true,
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [36, 60],
     },
     primitives: [
       {
@@ -760,6 +814,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       keepBodyUpright: true,
       bodyRadius: 28,
     },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -798,6 +858,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       bodyAnchor: [28, 28],
       keepBodyUpright: true,
       bodyRadius: 28,
+    },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
     },
     primitives: [
       {
@@ -838,6 +904,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       keepBodyUpright: true,
       bodyRadius: 28,
     },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -876,6 +948,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       bodyAnchor: [28, 28],
       keepBodyUpright: true,
       bodyRadius: 28,
+    },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
     },
     primitives: [
       {
@@ -916,6 +994,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       keepBodyUpright: true,
       bodyRadius: 28,
     },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -954,6 +1038,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       bodyAnchor: [28, 28],
       keepBodyUpright: true,
       bodyRadius: 28,
+    },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "capacitive",
     },
     primitives: [
       {
@@ -1022,6 +1112,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       keepBodyUpright: true,
       bodyRadius: 28,
     },
+    labelPlacement: {
+      mode: "bubble_split",
+      bubbleCenter: [28, 28],
+      bubbleRadius: 28,
+      variant: "standard",
+    },
     primitives: [
       {
         kind: "rectangle",
@@ -1074,6 +1170,11 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       endPortIndices: [1],
       minSpan: 72,
       nonPolarized: true,
+    },
+    labelPlacement: {
+      mode: "anchor",
+      point: [52 + 30 * Math.SQRT1_2, 30 - 30 * Math.SQRT1_2],
+      normal: [Math.SQRT1_2, -Math.SQRT1_2],
     },
     primitives: [
       {
@@ -1134,17 +1235,28 @@ export const PID_SYMBOL_DESIGNATORS: Record<PidSymbolId, string> = {
   heat_exchanger: "HX",
 };
 
+export const formatPidBubbleTag = (designator: string): string => {
+  const trimmed = designator.trim();
+  const match = /-(\d+)$/.exec(trimmed);
+  if (match) {
+    return match[1].padStart(2, "0");
+  }
+  return trimmed;
+};
+
 export const getNextPidDesignator = (
   elements: readonly {
     type?: string;
     isDeleted?: boolean;
     text?: string;
     originalText?: string;
+    customData?: Record<string, any>;
   }[],
   symbolId: PidSymbolId,
 ): string => {
   const prefix = PID_SYMBOL_DESIGNATORS[symbolId];
   const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  const numericPattern = /^(\d+)$/;
   let maxNum = 0;
 
   for (const el of elements) {
@@ -1157,6 +1269,17 @@ export const getNextPidDesignator = (
       const parsed = Number.parseInt(match[1], 10);
       if (Number.isFinite(parsed) && parsed > maxNum) {
         maxNum = parsed;
+      }
+      continue;
+    }
+    const eng = el.customData?.engineering;
+    if (eng?.kind === "pid_label" && eng.symbolId === symbolId) {
+      const numMatch = numericPattern.exec(raw);
+      if (numMatch) {
+        const parsed = Number.parseInt(numMatch[1], 10);
+        if (Number.isFinite(parsed) && parsed > maxNum) {
+          maxNum = parsed;
+        }
       }
     }
   }

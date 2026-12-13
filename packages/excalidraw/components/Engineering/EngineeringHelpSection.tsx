@@ -59,9 +59,9 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
       },
       {
         title: "Angular & radial dimensions",
-        hints: ["Shift 10°"],
+        hints: ["Double-click", "Shift 10°"],
         description:
-          "Drag out angles (hold Shift for 10° increments) or radius/diameter callouts. Configure offset, tolerance, arc radius, or label override in the left panel.",
+          "Drag out angles (hold Shift for 10° increments) or radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter. Configure offset, tolerance, arc radius, or label override in the left panel.",
       },
       {
         title: "Wire / Pipe tool",

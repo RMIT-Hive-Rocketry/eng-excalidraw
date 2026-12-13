@@ -96,6 +96,26 @@ export const parseDimensionLengthInput = (
   return (num * sourceMeters) / targetMeters;
 };
 
+export const parseDimensionAngleInput = (raw: string): number | null => {
+  const match =
+    /^\s*([+]?(?:\d+\.?\d*|\.\d+))\s*(°|deg|degs|degree|degrees|rad|rads|radian|radians)?\s*$/i.exec(
+      raw,
+    );
+  if (!match) {
+    return null;
+  }
+  const num = Number(match[1]);
+  if (!Number.isFinite(num) || num <= 0) {
+    return null;
+  }
+  const unitSuffix = match[2]?.toLowerCase() ?? "";
+  const degrees = unitSuffix.startsWith("rad") ? (num * 180) / Math.PI : num;
+  if (!Number.isFinite(degrees) || degrees <= 0 || degrees > 180) {
+    return null;
+  }
+  return degrees;
+};
+
 export const sanitizeDrawingScale = (raw: unknown): DrawingScaleConfig => {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_DRAWING_SCALE };

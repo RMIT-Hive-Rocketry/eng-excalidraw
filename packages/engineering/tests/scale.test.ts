@@ -9,6 +9,7 @@ import {
   formatLinearValue,
   formatRadialValue,
   getEstimatedScreenDrawingScale,
+  parseDimensionAngleInput,
   pxToWorld,
   sanitizeDrawingScale,
   worldToPx,
@@ -86,5 +87,20 @@ describe("scale & units", () => {
       precision: 4,
       showScaleBar: false,
     });
+  });
+
+  it("parses angular dimension inputs in degrees and radians within (0, 180]", () => {
+    expect(parseDimensionAngleInput("45")).toBe(45);
+    expect(parseDimensionAngleInput(" 90.5° ")).toBe(90.5);
+    expect(parseDimensionAngleInput("30 deg")).toBe(30);
+    expect(parseDimensionAngleInput("180 degrees")).toBe(180);
+    expect(parseDimensionAngleInput(`${Math.PI / 4} rad`)).toBeCloseTo(45, 5);
+    expect(parseDimensionAngleInput("1.5708 radians")).toBeCloseTo(90, 2);
+
+    expect(parseDimensionAngleInput("0")).toBeNull();
+    expect(parseDimensionAngleInput("-15")).toBeNull();
+    expect(parseDimensionAngleInput("180.1")).toBeNull();
+    expect(parseDimensionAngleInput("10 mm")).toBeNull();
+    expect(parseDimensionAngleInput("not-an-angle")).toBeNull();
   });
 });

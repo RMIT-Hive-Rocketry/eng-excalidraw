@@ -4,12 +4,18 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { sceneCoordsToViewportCoords } from "@excalidraw/common";
 import { getDimensionLabelInfo, isLinearElement } from "@excalidraw/element";
 import {
+  computeAngularDimensionGeometry,
   computeLinearDimensionGeometry,
   getEngineeringData,
   isDrawingScaleCalibrated,
   pxToWorld,
 } from "@excalidraw/engineering";
-import { pointFrom, pointRotateRads, type GlobalPoint } from "@excalidraw/math";
+import {
+  clamp,
+  pointFrom,
+  pointRotateRads,
+  type GlobalPoint,
+} from "@excalidraw/math";
 
 import { t } from "../../i18n";
 
@@ -31,14 +37,23 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
   const eng = element ? getEngineeringData(element) : null;
   const scale = app.state.engineeringScale;
 
-  const isVisible = Boolean(
+  const isLinearDim = Boolean(
     element &&
       !element.isDeleted &&
       isLinearElement(element) &&
       element.points.length >= 2 &&
       eng?.kind === "dimension_linear" &&
-      !app.state.viewModeEnabled &&
       isDrawingScaleCalibrated(scale),
+  );
+  const isAngularDim = Boolean(
+    element &&
+      !element.isDeleted &&
+      isLinearElement(element) &&
+      element.points.length >= 3 &&
+      eng?.kind === "dimension_angular",
+  );
+  const isVisible = Boolean(
+    !app.state.viewModeEnabled && (isLinearDim || isAngularDim),
   );
 
   useLayoutEffect(() => {
@@ -47,21 +62,33 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
       !element ||
       element.isDeleted ||
       !isLinearElement(element) ||
-      element.points.length < 2 ||
-      eng?.kind !== "dimension_linear" ||
-      !isDrawingScaleCalibrated(scale)
+      (!isLinearDim && !isAngularDim)
     ) {
       return;
     }
 
-    const geom = computeLinearDimensionGeometry(
-      element.points[0],
-      element.points[element.points.length - 1],
-      eng.offset,
-      eng.extGap,
-      eng.extOvershoot,
-    );
-    setDraftValue(pxToWorld(geom.lengthPx, scale).toFixed(scale.precision));
+    if (eng?.kind === "dimension_linear") {
+      const geom = computeLinearDimensionGeometry(
+        element.points[0],
+        element.points[element.points.length - 1],
+        eng.offset,
+        eng.extGap,
+        eng.extOvershoot,
+      );
+      setDraftValue(pxToWorld(geom.lengthPx, scale).toFixed(scale.precision));
+    } else if (eng?.kind === "dimension_angular") {
+      const geom = computeAngularDimensionGeometry(
+        element.points[0],
+        element.points[1],
+        element.points[2],
+        eng.arcRadius,
+      );
+      setDraftValue(
+        ((Math.abs(geom.angleRad) * 180) / Math.PI).toFixed(
+          clamp(scale.precision, 0, 2),
+        ),
+      );
+    }
     setIsInvalid(false);
 
     const input = inputRef.current;
@@ -71,12 +98,7 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
     }
   }, [editingDimensionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (
-    !isVisible ||
-    !element ||
-    !isLinearElement(element) ||
-    eng?.kind !== "dimension_linear"
-  ) {
+  if (!isVisible || !element || !isLinearElement(element)) {
     return null;
   }
 
@@ -141,7 +163,11 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
         type="text"
         className="engineering-dim-editor__input"
         data-testid="engineering-dim-label-input"
-        aria-label={t("engineering.editDimensionLengthLabel")}
+        aria-label={
+          isAngularDim
+            ? t("engineering.editDimensionAngleLabel")
+            : t("engineering.editDimensionLengthLabel")
+        }
         value={draftValue}
         style={{ width: `${Math.max(4, draftValue.length + 1)}ch` }}
         onChange={(e) => {
@@ -154,24 +180,31 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
           e.stopPropagation();
           if (e.key === "Enter") {
             e.preventDefault();
-            const ok = app.engineering.commitLinearDimensionLength(
-              element.id,
-              draftValue,
-            );
+            const ok = isAngularDim
+              ? app.engineering.commitAngularDimensionAngle(
+                  element.id,
+                  draftValue,
+                )
+              : app.engineering.commitLinearDimensionLength(
+                  element.id,
+                  draftValue,
+                );
             if (!ok) {
               setIsInvalid(true);
             }
           } else if (e.key === "Escape") {
             e.preventDefault();
-            app.engineering.stopEditingLinearDimension();
+            app.engineering.stopEditingDimension();
             app.focusContainer();
           }
         }}
         onBlur={() => {
-          app.engineering.stopEditingLinearDimension();
+          app.engineering.stopEditingDimension();
         }}
       />
-      <span className="engineering-dim-editor__unit">{scale.unit}</span>
+      <span className="engineering-dim-editor__unit">
+        {isAngularDim ? "°" : scale.unit}
+      </span>
     </div>
   );
 };

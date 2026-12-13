@@ -463,16 +463,11 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
 
     API.setElements([linearDim, radialDim, angularDim]);
 
-    // 1. Uncalibrated (unit === "px") double-click on linear, radial, and angular dims
+    // 1. Uncalibrated (unit === "px") double-click on linear and radial dims
     //    flashes the bottom scale box instead of showing a toast popup
     for (const [el, hitX, hitY] of [
       [linearDim, 200, 152],
       [radialDim, 140, 260],
-      [
-        angularDim,
-        420 + 40 * Math.cos(Math.PI / 4),
-        120 + 40 * Math.sin(Math.PI / 4),
-      ],
     ] as const) {
       act(() => {
         h.app.engineering.clearScaleBoxFlash();
@@ -871,5 +866,182 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     fireEvent.change(editorInput, { target: { value: "150" } });
     fireEvent.keyDown(editorInput, { key: "Enter" });
     expect(getDim().points[1][0]).toBeCloseTo(300, 3);
+  });
+
+  it("supports double-click editing of angular dimensions in degrees and radians while preserving sweep side", async () => {
+    await render(<Excalidraw />);
+    // Leave scale in px mode to verify angle editing does not require linear calibration
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    // Stored as `[rayA, vertex, rayB]` -> rayA=(480, 200), vertex=(400, 200), rayB=(400, 300) (90°)
+    const angularDim = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 480,
+        y: 200,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(-80, 0),
+          pointFrom<LocalPoint>(-80, 100),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+            overrideText: "CUSTOM",
+          },
+        },
+      },
+    );
+    API.setElements([angularDim]);
+    API.setSelectedElements([angularDim]);
+
+    // 1. Double-clicking opens inline angle editor initialized with 90.0 and unit °
+    const labelInfo = getDimensionLabelInfo(
+      angularDim,
+      h.state.engineeringScale,
+    )!;
+    mouse.doubleClickAt(angularDim.x + labelInfo.x, angularDim.y + labelInfo.y);
+
+    const input = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("90.0");
+    expect(input.getAttribute("aria-label")).toBe(
+      "Edit angular dimension angle",
+    );
+    expect(
+      screen.getByTestId("engineering-dim-label-editor").textContent,
+    ).toContain("°");
+
+    // 2. Enter "45" + Enter -> updates rayB (points[2]) to 45° while preserving rayA, vertex (-80, 0), and rayB length (100px), and clears overrideText
+    fireEvent.change(input, { target: { value: "45" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    const getAngular = () => h.app.scene.getNonDeletedElements()[0] as any;
+    expect(getAngular().x).toBeCloseTo(480, 4);
+    expect(getAngular().y).toBeCloseTo(200, 4);
+    expect(getAngular().points[0]).toEqual([0, 0]);
+    expect(getAngular().points[1]).toEqual([-80, 0]);
+    expect(getAngular().points[2][0]).toBeCloseTo(
+      -80 + 100 * Math.cos(Math.PI / 4),
+      3,
+    );
+    expect(getAngular().points[2][1]).toBeCloseTo(
+      100 * Math.sin(Math.PI / 4),
+      3,
+    );
+    expect(getAngular().customData.engineering.overrideText).toBeUndefined();
+
+    const svgAfterEdit = await exportScene({
+      type: "svg",
+      data: {
+        elements: h.app.scene.getNonDeletedElements(),
+        appState: h.state,
+        files: {},
+      },
+    });
+    const svgText = new XMLSerializer().serializeToString(svgAfterEdit);
+    expect(svgText).toContain("45.0°");
+
+    // 3. Supports degree suffix ("60°") and radians ("1.5708 rad"), rejects invalid inputs
+    const infoAfter = getDimensionLabelInfo(
+      getAngular(),
+      h.state.engineeringScale,
+    )!;
+    API.setSelectedElements([getAngular()]);
+    mouse.doubleClickAt(
+      getAngular().x + infoAfter.x,
+      getAngular().y + infoAfter.y,
+    );
+    const input2 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: "200" } });
+    fireEvent.keyDown(input2, { key: "Enter" });
+    expect(
+      screen
+        .getByTestId("engineering-dim-label-editor")
+        .classList.contains("is-invalid"),
+    ).toBe(true);
+
+    fireEvent.change(input2, { target: { value: "60°" } });
+    fireEvent.keyDown(input2, { key: "Enter" });
+    expect(getAngular().points[2][0]).toBeCloseTo(
+      -80 + 100 * Math.cos(Math.PI / 3),
+      3,
+    );
+    expect(getAngular().points[2][1]).toBeCloseTo(
+      100 * Math.sin(Math.PI / 3),
+      3,
+    );
+
+    const info60 = getDimensionLabelInfo(
+      getAngular(),
+      h.state.engineeringScale,
+    )!;
+    API.setSelectedElements([getAngular()]);
+    mouse.doubleClickAt(getAngular().x + info60.x, getAngular().y + info60.y);
+    const input3 = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(input3, { target: { value: `${Math.PI / 2} rad` } });
+    fireEvent.keyDown(input3, { key: "Enter" });
+    expect(getAngular().points[2][0]).toBeCloseTo(-80, 3);
+    expect(getAngular().points[2][1]).toBeCloseTo(100, 3);
+
+    // 4. Preserves negative sweep side (ccwDelta > pi: rayA=[80, 0] from vertex, rayB=[0, -80] from vertex)
+    const negSweepDim = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 580,
+        y: 300,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(-80, 0),
+          pointFrom<LocalPoint>(-80, -80),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+          },
+        },
+      },
+    );
+    API.setElements([negSweepDim]);
+    API.setSelectedElements([negSweepDim]);
+    const negInfo = getDimensionLabelInfo(
+      negSweepDim,
+      h.state.engineeringScale,
+    )!;
+    mouse.doubleClickAt(negSweepDim.x + negInfo.x, negSweepDim.y + negInfo.y);
+    const negInput = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(negInput, { target: { value: "30" } });
+    fireEvent.keyDown(negInput, { key: "Enter" });
+    const updatedNeg = h.app.scene.getNonDeletedElements()[0] as any;
+    expect(updatedNeg.points[2][0]).toBeCloseTo(
+      -80 + 80 * Math.cos(-Math.PI / 6),
+      3,
+    );
+    expect(updatedNeg.points[2][1]).toBeCloseTo(80 * Math.sin(-Math.PI / 6), 3);
+    expect(updatedNeg.points[2][1]).toBeLessThan(0);
   });
 });

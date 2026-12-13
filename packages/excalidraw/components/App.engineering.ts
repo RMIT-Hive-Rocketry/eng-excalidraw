@@ -55,6 +55,7 @@ import {
   isDrawingScaleCalibrated,
   parseBalloonLabel,
   parseBalloonTextParts,
+  parseDimensionAngleInput,
   parseDimensionLengthInput,
   snapDragEndToOrthogonal,
   snapPointToAngleIncrement,
@@ -546,14 +547,14 @@ export class AppEngineering {
 
   public getEditingDimensionId = (): string | null => this.editingDimensionId;
 
-  public startEditingLinearDimension = (elementId: string): void => {
+  public startEditingDimension = (elementId: string): void => {
     if (this.editingDimensionId !== elementId) {
       this.editingDimensionId = elementId;
       this.notify();
     }
   };
 
-  public stopEditingLinearDimension = (): void => {
+  public stopEditingDimension = (): void => {
     if (this.editingDimensionId !== null) {
       this.editingDimensionId = null;
       this.notify();
@@ -578,6 +579,18 @@ export class AppEngineering {
       return false;
     }
 
+    if (eng.kind === "dimension_angular") {
+      if (isLinearElement(element) && element.points.length >= 3) {
+        if (!this.app.state.selectedElementIds[element.id]) {
+          this.app.setState({
+            selectedElementIds: { [element.id]: true },
+          });
+        }
+        this.startEditingDimension(element.id);
+      }
+      return true;
+    }
+
     if (
       eng.kind === "dimension_linear" &&
       isLinearDimensionBoundToObject(
@@ -585,7 +598,7 @@ export class AppEngineering {
         this.app.scene.getNonDeletedElementsMap(),
       )
     ) {
-      this.stopEditingLinearDimension();
+      this.stopEditingDimension();
       if (!this.app.state.selectedElementIds[element.id]) {
         this.app.setState({
           selectedElementIds: { [element.id]: true },
@@ -596,7 +609,7 @@ export class AppEngineering {
     }
 
     if (!isDrawingScaleCalibrated(this.app.state.engineeringScale)) {
-      this.stopEditingLinearDimension();
+      this.stopEditingDimension();
       this.triggerScaleBoxFlash();
       return true;
     }
@@ -607,11 +620,11 @@ export class AppEngineering {
           selectedElementIds: { [element.id]: true },
         });
       }
-      this.startEditingLinearDimension(element.id);
+      this.startEditingDimension(element.id);
       return true;
     }
 
-    // Radial and angular dimensions cannot be inline-resized yet; swallow double-click
+    // Radial dimensions cannot be inline-resized yet; swallow double-click
     // so Excalidraw does not attach bound text or enter multi-point vertex editing.
     return true;
   };
@@ -676,7 +689,7 @@ export class AppEngineering {
   ): boolean => {
     const element = this.app.scene.getElement(elementId);
     if (!element || element.isDeleted || !isLinearElement(element)) {
-      this.stopEditingLinearDimension();
+      this.stopEditingDimension();
       return false;
     }
     const eng = getEngineeringData(element);
@@ -687,11 +700,11 @@ export class AppEngineering {
       element.points.length < 2 ||
       !isDrawingScaleCalibrated(scale)
     ) {
-      this.stopEditingLinearDimension();
+      this.stopEditingDimension();
       return false;
     }
     if (isLinearDimensionBoundToObject(element, elementsMap)) {
-      this.stopEditingLinearDimension();
+      this.stopEditingDimension();
       this.warnBoundDimensionLengthUnsupported();
       return false;
     }
@@ -719,27 +732,100 @@ export class AppEngineering {
       pointFrom<LocalPoint>(ux * targetPx, uy * targetPx),
     ];
 
+    this.finalizeDimensionPointsEdit(element, eng, p0, newPoints, true);
+    return true;
+  };
+
+  public commitAngularDimensionAngle = (
+    elementId: string,
+    rawInput: string,
+  ): boolean => {
+    const element = this.app.scene.getElement(elementId);
+    if (!element || element.isDeleted || !isLinearElement(element)) {
+      this.stopEditingDimension();
+      return false;
+    }
+    const eng = getEngineeringData(element);
+    if (eng?.kind !== "dimension_angular" || element.points.length < 3) {
+      this.stopEditingDimension();
+      return false;
+    }
+
+    const targetDeg = parseDimensionAngleInput(rawInput);
+    if (targetDeg === null) {
+      return false;
+    }
+    const targetRad = (targetDeg * Math.PI) / 180;
+
+    // Points are stored in `[rayA, vertex, rayB]` order (`p1` is the vertex).
+    const [p0, p1, p2] = element.points;
+    const dxA = p0[0] - p1[0];
+    const dyA = p0[1] - p1[1];
+    const lenA = Math.hypot(dxA, dyA);
+    const angleA = lenA > 1e-6 ? Math.atan2(dyA, dxA) : 0;
+
+    const dxB = p2[0] - p1[0];
+    const dyB = p2[1] - p1[1];
+    const lenB = Math.hypot(dxB, dyB);
+    const angleB = lenB > 1e-6 ? Math.atan2(dyB, dxB) : Math.PI / 4;
+
+    const ccwDelta =
+      (((angleB - angleA) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const nextAngleB =
+      ccwDelta > Math.PI ? angleA - targetRad : angleA + targetRad;
+    const nextLenB = lenB > 1e-6 ? lenB : Math.max(eng.arcRadius + 16, 40);
+
+    const vx = p1[0] - p0[0];
+    const vy = p1[1] - p0[1];
+    const newPoints: LocalPoint[] = [
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(vx, vy),
+      pointFrom<LocalPoint>(
+        vx + Math.cos(nextAngleB) * nextLenB,
+        vy + Math.sin(nextAngleB) * nextLenB,
+      ),
+    ];
+
+    this.finalizeDimensionPointsEdit(element, eng, p0, newPoints, false);
+    return true;
+  };
+
+  private finalizeDimensionPointsEdit = (
+    element: ReturnType<App["scene"]["getElement"]> & {},
+    eng: NonNullable<ReturnType<typeof getEngineeringData>>,
+    p0: LocalPoint,
+    newPoints: LocalPoint[],
+    unbindEnd: boolean,
+  ): void => {
+    if (!isLinearElement(element)) {
+      return;
+    }
+    const oldPoints = element.points;
     let nextX = element.x + p0[0];
     let nextY = element.y + p0[1];
     if (element.angle) {
-      let oldMinX = Infinity;
-      let oldMinY = Infinity;
-      let oldMaxX = -Infinity;
-      let oldMaxY = -Infinity;
-      for (const [px, py] of oldPoints) {
-        if (px < oldMinX) {
-          oldMinX = px;
+      const boundsOf = (pts: readonly LocalPoint[]) => {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const [px, py] of pts) {
+          if (px < minX) {
+            minX = px;
+          }
+          if (py < minY) {
+            minY = py;
+          }
+          if (px > maxX) {
+            maxX = px;
+          }
+          if (py > maxY) {
+            maxY = py;
+          }
         }
-        if (py < oldMinY) {
-          oldMinY = py;
-        }
-        if (px > oldMaxX) {
-          oldMaxX = px;
-        }
-        if (py > oldMaxY) {
-          oldMaxY = py;
-        }
-      }
+        return [minX, minY, maxX, maxY] as const;
+      };
+      const [oldMinX, oldMinY, oldMaxX, oldMaxY] = boundsOf(oldPoints);
       const oldCenter = pointFrom<GlobalPoint>(
         element.x + (oldMinX + oldMaxX) / 2,
         element.y + (oldMinY + oldMaxY) / 2,
@@ -750,10 +836,7 @@ export class AppEngineering {
         element.angle,
       );
 
-      const newMinX = Math.min(0, newPoints[1][0]);
-      const newMinY = Math.min(0, newPoints[1][1]);
-      const newMaxX = Math.max(0, newPoints[1][0]);
-      const newMaxY = Math.max(0, newPoints[1][1]);
+      const [newMinX, newMinY, newMaxX, newMaxY] = boundsOf(newPoints);
       const newCenter = pointFrom<GlobalPoint>(
         nextX + (newMinX + newMaxX) / 2,
         nextY + (newMinY + newMaxY) / 2,
@@ -768,8 +851,10 @@ export class AppEngineering {
       nextY += oldP0Scene[1] - newP0Scene[1];
     }
 
+    const hasOverrideText =
+      "overrideText" in eng && eng.overrideText !== undefined;
     let nextCustomData = element.customData;
-    if (eng.overrideText !== undefined) {
+    if (hasOverrideText) {
       const { overrideText: _removed, ...restEng } = eng;
       nextCustomData = {
         ...element.customData,
@@ -778,7 +863,7 @@ export class AppEngineering {
     }
 
     this.app.store.scheduleCapture();
-    if (isArrowElement(element) && element.endBinding) {
+    if (unbindEnd && isArrowElement(element) && element.endBinding) {
       unbindBindingElement(element, "end", this.app.scene);
     }
     const updated = this.app.scene.mutateElement(element, {
@@ -786,7 +871,7 @@ export class AppEngineering {
       y: nextY,
       points: newPoints,
       ...getSizeFromPoints(newPoints),
-      ...(eng.overrideText !== undefined ? { customData: nextCustomData } : {}),
+      ...(hasOverrideText ? { customData: nextCustomData } : {}),
     });
 
     if (
@@ -804,7 +889,6 @@ export class AppEngineering {
     this.editingDimensionId = null;
     this.notify();
     this.app.focusContainer();
-    return true;
   };
 
   public subscribe = (cb: () => void): (() => void) => {

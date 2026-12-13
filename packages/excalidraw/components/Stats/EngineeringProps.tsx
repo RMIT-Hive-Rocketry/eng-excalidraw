@@ -20,6 +20,8 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
+import { useExcalidrawSetAppState } from "../App.context";
+import { isLinearDimensionBoundToObject } from "../App.engineering";
 
 import type { AppClassProperties, AppState } from "../../types";
 
@@ -36,10 +38,15 @@ const EngineeringProps = ({
   appState,
   app,
 }: EngineeringPropsProps) => {
+  const setAppState = useExcalidrawSetAppState();
   const eng = getEngineeringData(element);
   const scale = appState.engineeringScale;
 
   const isLinear = element.type === "line" || element.type === "arrow";
+  const isBoundLinearDim = isLinearDimensionBoundToObject(
+    element,
+    scene.getNonDeletedElementsMap(),
+  );
   const points = isLinear ? element.points : null;
   const p0 = points?.[0];
   const pLast = points && points.length >= 2 ? points[points.length - 1] : null;
@@ -105,7 +112,21 @@ const EngineeringProps = ({
     });
   };
 
+  const warnBoundDimensionLengthUnsupported = () => {
+    setAppState({
+      toast: {
+        message: t("engineering.boundDimensionLengthEditUnsupportedToast"),
+        closable: true,
+      },
+    });
+  };
+
   const commitLength = () => {
+    if (isBoundLinearDim) {
+      setLengthInput(String(displayLength));
+      warnBoundDimensionLengthUnsupported();
+      return;
+    }
     if (!isLinear || !points || !p0 || lengthPx <= 1e-4) {
       return;
     }
@@ -183,8 +204,18 @@ const EngineeringProps = ({
               className="exc-stats__eng-input"
               aria-label={t("engineering.lengthLabel")}
               value={lengthInput}
-              onChange={(e) => setLengthInput(e.target.value)}
-              onBlur={commitLength}
+              readOnly={isBoundLinearDim}
+              onClick={() => {
+                if (isBoundLinearDim) {
+                  warnBoundDimensionLengthUnsupported();
+                }
+              }}
+              onChange={(e) => {
+                if (!isBoundLinearDim) {
+                  setLengthInput(e.target.value);
+                }
+              }}
+              onBlur={isBoundLinearDim ? undefined : commitLength}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   commitLength();

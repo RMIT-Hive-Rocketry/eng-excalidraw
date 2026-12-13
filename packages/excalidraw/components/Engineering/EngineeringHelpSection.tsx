@@ -55,7 +55,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Edit calibrated length",
         hints: ["Double-click", "Enter"],
         description:
-          "Double-click a calibrated linear dimension to enter a new real-world length and press Enter to resize it. Uncalibrated pixel dimensions prompt you to calibrate scale first.",
+          "Double-click an unbound, calibrated linear dimension to enter a new real-world length and press Enter to resize it. Dimensions connected to an object follow the object's size instead; uncalibrated dimensions prompt you to calibrate scale first.",
       },
       {
         title: "Angular & radial dimensions",

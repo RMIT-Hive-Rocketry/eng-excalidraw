@@ -94,6 +94,25 @@ export type EngineeringSymbolPalette = "electrical" | "pid";
 
 export type PinnedPaletteViewMode = "grid" | "list";
 
+export const isLinearDimensionBoundToObject = (
+  element: ExcalidrawElement,
+  elementsMap: ReturnType<App["scene"]["getNonDeletedElementsMap"]>,
+): boolean => {
+  if (
+    !isArrowElement(element) ||
+    getEngineeringData(element)?.kind !== "dimension_linear"
+  ) {
+    return false;
+  }
+  const hasLiveBinding = (binding: typeof element.startBinding) => {
+    const target = binding ? elementsMap.get(binding.elementId) : undefined;
+    return Boolean(target && !target.isDeleted);
+  };
+  return (
+    hasLiveBinding(element.startBinding) || hasLiveBinding(element.endBinding)
+  );
+};
+
 export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
   "eng-excalidraw-pinned-symbol-palettes";
 
@@ -541,6 +560,13 @@ export class AppEngineering {
     }
   };
 
+  public warnBoundDimensionLengthUnsupported = (): void => {
+    this.app.setToast({
+      message: t("engineering.boundDimensionLengthEditUnsupportedToast"),
+      closable: true,
+    });
+  };
+
   public handleDimensionDoubleClick = (element: ExcalidrawElement): boolean => {
     const eng = getEngineeringData(element);
     if (
@@ -550,6 +576,23 @@ export class AppEngineering {
         eng.kind !== "dimension_radial")
     ) {
       return false;
+    }
+
+    if (
+      eng.kind === "dimension_linear" &&
+      isLinearDimensionBoundToObject(
+        element,
+        this.app.scene.getNonDeletedElementsMap(),
+      )
+    ) {
+      this.stopEditingLinearDimension();
+      if (!this.app.state.selectedElementIds[element.id]) {
+        this.app.setState({
+          selectedElementIds: { [element.id]: true },
+        });
+      }
+      this.warnBoundDimensionLengthUnsupported();
+      return true;
     }
 
     if (!isDrawingScaleCalibrated(this.app.state.engineeringScale)) {
@@ -638,12 +681,18 @@ export class AppEngineering {
     }
     const eng = getEngineeringData(element);
     const scale = this.app.state.engineeringScale;
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
     if (
       eng?.kind !== "dimension_linear" ||
       element.points.length < 2 ||
       !isDrawingScaleCalibrated(scale)
     ) {
       this.stopEditingLinearDimension();
+      return false;
+    }
+    if (isLinearDimensionBoundToObject(element, elementsMap)) {
+      this.stopEditingLinearDimension();
+      this.warnBoundDimensionLengthUnsupported();
       return false;
     }
 

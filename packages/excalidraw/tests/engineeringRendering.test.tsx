@@ -768,4 +768,108 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     expect(unSnappedDim.x).toBe(53);
     expect(unSnappedDim.y).toBe(403);
   });
+
+  it("shows a soft warning toast when trying to adjust the length of a bound linear dimension", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 120,
+      width: 200,
+      height: 120,
+    });
+    API.setElements([rect]);
+
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+
+    // Place a linear dimension snapped/bound to rect's top edge
+    mouse.downAt(104, 123);
+    mouse.moveTo(296, 124);
+    mouse.upAt(296, 124);
+
+    const getDim = () =>
+      h.app.scene
+        .getNonDeletedElements()
+        .find(
+          (el) => el.customData?.engineering?.kind === "dimension_linear",
+        ) as any;
+
+    expect(getDim().startBinding?.elementId).toBe(rect.id);
+    expect(getDim().endBinding?.elementId).toBe(rect.id);
+    expect(getDim().points[1][0]).toBeCloseTo(200, 3);
+
+    // 1. Double-click the bound dimension -> soft warning toast, no inline editor
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    const labelInfo = getDimensionLabelInfo(
+      getDim(),
+      h.state.engineeringScale,
+    )!;
+    expect(labelInfo).toBeTruthy();
+    mouse.doubleClickAt(getDim().x + labelInfo.x, getDim().y + labelInfo.y);
+
+    expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
+    const expectedMsg =
+      "Adjusting the length of a dimension connected to an object is not supported. Resize the object or detach the dimension first.";
+    const toastMessage = document.querySelector(".Toast__message");
+    expect(toastMessage?.textContent).toBe(expectedMsg);
+    expect(getDim().points[1][0]).toBeCloseTo(200, 3);
+    expect(getDim().startBinding?.elementId).toBe(rect.id);
+    expect(getDim().endBinding?.elementId).toBe(rect.id);
+
+    // 2. Stats panel Length input is readOnly and warns when clicked
+    act(() => {
+      h.app.setToast(null);
+      API.setSelectedElements([getDim()]);
+    });
+    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+      button: 2,
+      clientX: 1,
+      clientY: 1,
+    });
+    const contextMenu = UI.queryContextMenu();
+    fireEvent.click(queryByTestId(contextMenu!, "stats")!);
+    const stats = UI.queryStats();
+    expect(stats).toBeTruthy();
+    const lengthInput = stats!.querySelector(
+      'input[aria-label="Length"]',
+    ) as HTMLInputElement;
+    expect(lengthInput.readOnly).toBe(true);
+    fireEvent.click(lengthInput);
+    expect(document.querySelector(".Toast__message")?.textContent).toBe(
+      expectedMsg,
+    );
+    expect(getDim().points[1][0]).toBeCloseTo(200, 3);
+
+    // 3. Deleting the bound object allows editing the now-unbound linear dimension
+    act(() => {
+      h.app.setToast(null);
+      h.app.scene.mapElements((el) =>
+        el.id === rect.id ? newElementWith(el, { isDeleted: true }) : el,
+      );
+      API.setAppState({ stats: { ...h.state.stats, open: false } });
+    });
+    API.setSelectedElements([getDim()]);
+    mouse.doubleClickAt(getDim().x + labelInfo.x, getDim().y + labelInfo.y);
+    const editorInput = (await screen.findByTestId(
+      "engineering-dim-label-input",
+    )) as HTMLInputElement;
+    fireEvent.change(editorInput, { target: { value: "150" } });
+    fireEvent.keyDown(editorInput, { key: "Enter" });
+    expect(getDim().points[1][0]).toBeCloseTo(300, 3);
+  });
 });

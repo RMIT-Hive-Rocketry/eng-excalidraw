@@ -14,47 +14,22 @@ An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering 
 > [!NOTE]
 > `eng-excalidraw` is a conceptual diagramming tool — it is **not** a recommended or certified CAD tool and should not be used for manufacturing drawings or safety-critical engineering sign-off.
 
-![eng-excalidraw superset overview highlighting added engineering tools, pinned symbols, sidebar, status bar, and on-canvas elements over dimmed stock Excalidraw](docs/images/superset-overview.png)
+![eng-excalidraw superset overview highlighting the Engineering tools menu, pinnable symbol palettes, drafting sidebar, bottom status bar with live coordinates, and on-canvas dimensions, schematics, and LaTeX over dimmed stock Excalidraw](docs/images/superset-overview.png)
 
 ## What's Added
 
-- **Drafting mode & grids** — One-click `Clean CAD` vs `Sketchy` toggle, `Blank` / `Cartesian` / `Isometric` / `Polar` grids, and a bottom scale & mode status bar.
-- **Scale & dimensioning** — Calibrated canvas scale (`px`, `mm`, `cm`, `m`, `in`, `mil`, `ft`), optional on-canvas scale bar, linear (with double-click length editing once calibrated), angular (10° Shift snapping), and radial/diameter dimensions.
-- **Annotations & math** — Auto-prompted leader callouts, persistent auto-incrementing numbered balloons (live-tracked across edits and deletions), pure-SVG LaTeX equations, and an inline engineering symbol picker.
-- **Schematic symbol libraries** — Click-to-place and Falstad-style drag-to-extend leads for **Electrical symbols** (ANSI & IEC standards), **P&ID symbols** (valves, regulators, PRV, burst disc, filter, pump, tank, heat exchanger, PT/TT/FT/LC/TC sensors), and **Aerospace CG / CP markers** with transparent arrow snap ports and pinnable palettes.
-- **Mermaid P&ID & URL import** — Add `%% pid` to a Mermaid flowchart to generate native P&ID symbols, snap ports, ISO 10628 labels, and piped wires, or open diagrams directly via `#mermaid=` / `#mermaidUrl=` URL hashes.
+- **Drafting mode, grids & status bar** — Segmented `Sketchy` / `Clean CAD` toggle (preserving stroke width), `Blank` / `Cartesian` / `Isometric` / `Polar` grids, independent **Grid snapping** override (sidebar checkbox and bottom-bar magnet toggle), **Center** / **Phantom** engineering strokes and architectural tick arrowheads, and a bottom status bar displaying scale, grid/snap, sloppiness, and live `(X, Y)` cursor coordinates.
+- **Scale & dimensioning** — Auto-estimated physical screen scale rounded to clean grid multiples (`4 px/mm`, `100 px/in`, Metric/Imperial region-aware when hosted on Cloudflare) plus manual calibration (`px`, `mm`, `cm`, `m`, `in`, `mil`, `ft`) and an optional on-canvas scale bar; **associative linear dimensions** with edge/corner proximity snapping and double-click inline length editing; **angular dimensions** with 3-step placement, `Shift` 10° snapping, double-click exact angle editing (`°`/`rad`), and a **Smaller / Larger** (reflex > 180°) toggle; **radial / diameter dimensions** with offset, tolerance, and label overrides.
+- **Wire / Pipe tool (`W` / `Shift+W`)** — Dedicated schematic routing tool defaulting to **sharp 90° elbow corners** (toggleable between Sharp and Rounded for wires/pipes and elbow arrows), port/shape proximity snapping, automatic wire linking when joining symbols port-to-port, and automatic **junction dots** at T-junctions and 3+ branch nodes.
+- **Annotations & math** — Auto-prompted bent leader callouts, persistent auto-incrementing numbered balloons (`1, 2, 3` or `A, B, C` with custom prefix, live-tracked across edits/deletions until `Esc`), editable pure-SVG LaTeX equations, and an inline engineering symbol picker (Greek, Math, Electrical, Mech / GD&T).
+- **Schematic symbol libraries** — EasyEDA-style port-anchored hover ghost preview (`Shift+R` 90° rotation), Falstad-style drag-to-extend leads, 20 px grid-aligned snap ports, and pinnable palettes with **Grid / categorized List** views — covering **Electrical** (14 ANSI & IEC symbols including NO/NC momentary buttons and N/P-MOSFETs, with automatic `Ω`/`H` suffixes), **P&ID** (19 symbols with toggleable automatic **ISO 10628** designators and split sensor bubbles), and **Aerospace CG / CP markers**.
+- **Mermaid P&ID & URL import** — Add `%% pid` to a Mermaid flowchart to generate native grouped P&ID symbols, snap ports, ISO 10628 labels, and piped wires, or open diagrams directly via `#mermaid=` / `#mermaidUrl=` URL hashes — see the [Mermaid P&ID & URL import guide](docs/mermaid-pid.md).
 
-![Engineering workspace with Clean CAD mode, grid, calibrated dimensions, callouts, balloons, LaTeX, and drafting sidebar](docs/images/engineering-workspace.png)
+![Engineering workspace with Clean CAD mode, Cartesian grid, grid snapping, calibrated dimensions, callouts, balloons, LaTeX, drafting sidebar, and live status bar](docs/images/engineering-workspace.png)
 
-![Engineering tools dropdown and P&ID symbols submenu](docs/images/tools-menu.png)
+![Engineering tools dropdown and P&ID symbols submenu with ISO designator, view mode, and pin controls](docs/images/tools-menu.png)
 
-![P&ID and electrical schematic symbols](docs/images/symbols-showcase.png)
-
-## Mermaid P&ID & URL Import
-
-Add a `%% pid` (or `%% eng:pid`) comment anywhere in a Mermaid `flowchart LR` / `flowchart TD` diagram to translate matched nodes into grouped P&ID symbols, snap ports, ISO 10628 labels, and piped wires:
-
-- **ISO designator shorthand**: Prefix node IDs or labels with `<PREFIX>-<NUM>` (`MV`, `NV`, `BV`, `SV`, `CV`, `PR`, `PRV`, `BD`, `F`, `P`, `TK`, `PT`, `TT`, `FT`, `TC`, `LC`, `LT`, `IMU`, `HX`) — e.g., `TK-01[LOX Tank]`, `SV-01[Main LOX]`, `PT-01`.
-- **Explicit symbol ID**: Reference any canonical P&ID symbol ID with `node[solenoid_valve: Main LOX]` or `node[pid:filter: 10 micron]`.
-- **Flow orientation & mixed graphs**: Inline valves and equipment rotate automatically to match `LR`, `RL`, `TD`, or `BT` flow direction; unmatched nodes, subgraphs, and dashed signal lines remain standard Excalidraw shapes and wires.
-
-```mermaid
-%% pid
-flowchart LR
-  He[GN2 Supply] --> PR-01[Pressurant Reg]
-  PR-01 --> TK-01[LOX Tank]
-  TK-01 --- PT-01
-  TK-01 -->|LOX| F-01[10 micron]
-  F-01 --> SV-01[Main LOX]
-  SV-01 --> Chamber[Combustion Chamber]
-```
-
-Pre-fill the Mermaid import preview dialog without overwriting your existing canvas via URL hash:
-
-- **Inline Mermaid**: `https://eng-excalidraw.hiverocketry.com/#mermaid=<URL-encoded or base64 Mermaid>` (plain `encodeURIComponent`, `base64:<...>`, or URL-safe base64 up to 50 KB)
-- **Remote `.mmd` file**: `https://eng-excalidraw.hiverocketry.com/#mermaidUrl=<URL-encoded https://... .mmd URL>` (requires CORS access from the browser)
-
-See [`https://eng-excalidraw.hiverocketry.com/llms.txt`](https://eng-excalidraw.hiverocketry.com/llms.txt) for the full symbol ID and prefix reference.
+![P&ID symbols with ISO 10628 split sensor bubbles, ANSI and IEC electrical symbols, aerospace CG/CP markers, and sharp 90-degree wire routing with junction dot](docs/images/symbols-showcase.png)
 
 ## Superset Architecture & Compatibility
 

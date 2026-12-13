@@ -1,4 +1,10 @@
-# eng-excalidraw
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.svg" />
+    <img alt="eng-excalidraw" src="docs/images/logo-light.svg" width="460" />
+  </picture>
+</h1>
 
 An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com). Runs locally in the browser (no live collaboration, cloud links, or Excalidraw+), and saves standard `.excalidraw` files that open cleanly in regular Excalidraw while restoring full live engineering metadata in another `eng-excalidraw` client.
 

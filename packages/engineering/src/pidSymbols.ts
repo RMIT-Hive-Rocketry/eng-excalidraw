@@ -43,6 +43,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 44],
       endAnchor: [100, 44],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -109,6 +110,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 44],
       endAnchor: [100, 44],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -175,6 +177,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 20],
       endAnchor: [100, 20],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -237,6 +240,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startPortIndices: [0],
       endPortIndices: [1],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -529,6 +533,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 24],
       endAnchor: [96, 24],
       minSpan: 52,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -592,6 +597,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [0, 24],
       endAnchor: [100, 24],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -685,6 +691,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startAnchor: [36, 0],
       endAnchor: [36, 120],
       minSpan: 108,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -1066,6 +1073,7 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       startPortIndices: [0],
       endPortIndices: [1],
       minSpan: 72,
+      nonPolarized: true,
     },
     primitives: [
       {

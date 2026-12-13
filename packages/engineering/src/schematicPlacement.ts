@@ -349,7 +349,13 @@ export const computeDraggedSchematicLayout = (
     const uLocal: [number, number] = [nativeDx / L0, nativeDy / L0];
     const negULocal: [number, number] = [-uLocal[0], -uLocal[1]];
     const nativeAngle = Math.atan2(nativeDy, nativeDx);
-    const theta = dragAngle - nativeAngle;
+    let theta = dragAngle - nativeAngle;
+    if (placement.nonPolarized && Math.cos(theta) < -1e-6) {
+      theta = Math.atan2(Math.sin(theta + Math.PI), Math.cos(theta + Math.PI));
+    }
+    if (Math.abs(theta) < 1e-6) {
+      theta = 0;
+    }
     const localMid: [number, number] = [
       (startAnchor[0] + endAnchor[0]) / 2,
       (startAnchor[1] + endAnchor[1]) / 2,

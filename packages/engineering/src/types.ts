@@ -149,6 +149,11 @@ export type SchematicDragPlacement =
       startPortIndices?: readonly number[];
       endPortIndices?: readonly number[];
       minSpan?: number;
+      /**
+       * When true, dragging in reverse (`cos(theta) < 0`) normalizes rotation by π
+       * so the symbol stays right-side-up instead of flipping upside down.
+       */
+      nonPolarized?: boolean;
     }
   | {
       mode: "stem";

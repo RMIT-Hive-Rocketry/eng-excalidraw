@@ -1145,4 +1145,138 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(finalResRight.x + finalResRight.width / 2).toBeCloseTo(320, 0);
     expect(finalResRight.y + finalResRight.height / 2).toBeCloseTo(230, 0);
   });
+
+  it("keeps non-polarised symbols upright when dragged in reverse while reversing polarised symbols", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. Solenoid valve dragged right-to-left [320, 200] -> [100, 200] stays upright above the pipe
+    act(() => {
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    mouse.downAt(320, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+
+    const solRevEls = h.app.scene.getNonDeletedElements();
+    const solRect = solRevEls.find((el) => el.type === "rectangle");
+    expect(solRect).toBeTruthy();
+    expect(solRect!.angle).toBeCloseTo(0, 3);
+    expect(solRect!.y).toBeLessThan(200);
+    const solPorts = solRevEls.filter(
+      (el) => el.customData?.engineering?.kind === "symbol_port",
+    );
+    expect(solPorts).toHaveLength(3);
+    const pipePortXs = solPorts
+      .slice(0, 2)
+      .map((p) => Math.round(p.x + p.width / 2))
+      .sort((a, b) => a - b);
+    expect(pipePortXs).toEqual([100, 320]);
+    expect(solPorts[2].y + solPorts[2].height / 2).toBeCloseTo(144, 1);
+
+    // 2. Vertical drag down vs up still selects right vs left actuator side
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    mouse.downAt(200, 100);
+    mouse.moveTo(200, 320);
+    mouse.upAt(200, 320);
+    const solDownPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(solDownPorts[2].x + solDownPorts[2].width / 2).toBeGreaterThan(240);
+
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    mouse.downAt(200, 320);
+    mouse.moveTo(200, 100);
+    mouse.upAt(200, 100);
+    const solUpPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(solUpPorts[2].x + solUpPorts[2].width / 2).toBeLessThan(160);
+
+    // 3. Non-polarised electrical symbols dragged right-to-left stay right-side-up
+    // 3a. ANSI Inductor humps stay above lead (y < 200)
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.setElectricalStandard("ansi");
+      h.app.engineering.selectElectricalSymbol("inductor");
+    });
+    mouse.downAt(340, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+    const [, indMinY, , indMaxY] = getCommonBounds(
+      h.app.scene.getNonDeletedElements(),
+    );
+    expect(indMinY).toBeLessThan(190);
+    expect(indMaxY).toBeCloseTo(205, 1); // only port ellipse bottom extends slightly past y=200
+
+    // 3b. IEC Resistor stays unflipped (angle ~ 0)
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.setElectricalStandard("iec");
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.downAt(340, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+    const iecRevRect = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => el.type === "rectangle");
+    expect(iecRevRect).toBeTruthy();
+    expect(iecRevRect!.angle).toBeCloseTo(0, 3);
+
+    // 3c. Switch lever stays above the lead line (y < 200)
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("switch");
+    });
+    mouse.downAt(340, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+    const [, swMinY] = getCommonBounds(
+      h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.customData?.engineering?.kind !== "symbol_port"),
+    );
+    expect(swMinY).toBeLessThan(190);
+
+    // 4. Polarised symbols dragged right-to-left STILL reverse direction
+    // 4a. Diode points left -> cathode vertical bar sits at x < 200 (184 vs center 200)
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("diode");
+    });
+    mouse.downAt(300, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+    const diodeBar = h.app.scene
+      .getNonDeletedElements()
+      .find(
+        (el) =>
+          el.type === "line" &&
+          el.points.length === 2 &&
+          Math.abs(el.points[1][0]) < 1,
+      );
+    expect(diodeBar).toBeTruthy();
+    expect(diodeBar!.x).toBeLessThan(200);
+
+    // 4b. Check valve points left -> arrow points leftward (points[1][0] < 0)
+    API.setElements([]);
+    act(() => {
+      h.app.engineering.selectPidSymbol("check_valve");
+    });
+    mouse.downAt(300, 200);
+    mouse.moveTo(100, 200);
+    mouse.upAt(100, 200);
+    const checkArrow = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => isArrowElement(el));
+    expect(checkArrow).toBeTruthy();
+    expect(checkArrow!.points[1][0]).toBeLessThan(0);
+  });
 });

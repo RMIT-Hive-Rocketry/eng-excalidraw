@@ -37,6 +37,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 18],
       endAnchor: [120, 18],
       minSpan: 80,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -70,6 +71,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 24],
       endAnchor: [100, 24],
       minSpan: 36,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -116,6 +118,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 24],
       endAnchor: [120, 24],
       minSpan: 88,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -391,6 +394,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 28],
       endAnchor: [104, 28],
       minSpan: 68,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -441,6 +445,7 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 26],
       endAnchor: [108, 26],
       minSpan: 64,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -569,6 +574,7 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 18],
       endAnchor: [120, 18],
       minSpan: 80,
+      nonPolarized: true,
     },
     primitives: [
       {
@@ -613,6 +619,7 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       startAnchor: [0, 16],
       endAnchor: [120, 16],
       minSpan: 80,
+      nonPolarized: true,
     },
     primitives: [
       {

@@ -387,16 +387,16 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   {
     id: "ac_source",
     label: "AC source",
-    width: 104,
+    width: 100,
     height: 56,
     ports: [
       [0, 28],
-      [104, 28],
+      [100, 28],
     ],
     dragPlacement: {
       mode: "inline",
       startAnchor: [0, 28],
-      endAnchor: [104, 28],
+      endAnchor: [100, 28],
       minSpan: 68,
       nonPolarized: true,
     },
@@ -405,12 +405,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
         kind: "line",
         points: [
           [0, 28],
-          [24, 28],
+          [22, 28],
         ],
       },
       {
         kind: "ellipse",
-        x: 24,
+        x: 22,
         y: 0,
         width: 56,
         height: 56,
@@ -418,19 +418,19 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "line",
         points: [
-          [36, 28],
-          [42, 18],
-          [48, 18],
-          [56, 38],
-          [62, 38],
-          [68, 28],
+          [34, 28],
+          [40, 18],
+          [46, 18],
+          [54, 38],
+          [60, 38],
+          [66, 28],
         ],
       },
       {
         kind: "line",
         points: [
-          [80, 28],
-          [104, 28],
+          [78, 28],
+          [100, 28],
         ],
       },
     ],
@@ -438,16 +438,16 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   {
     id: "switch",
     label: "SPST switch",
-    width: 108,
+    width: 100,
     height: 36,
     ports: [
       [0, 26],
-      [108, 26],
+      [100, 26],
     ],
     dragPlacement: {
       mode: "inline",
       startAnchor: [0, 26],
-      endAnchor: [108, 26],
+      endAnchor: [100, 26],
       minSpan: 64,
       nonPolarized: true,
     },
@@ -456,12 +456,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
         kind: "line",
         points: [
           [0, 26],
-          [28, 26],
+          [24, 26],
         ],
       },
       {
         kind: "ellipse",
-        x: 28,
+        x: 24,
         y: 22,
         width: 8,
         height: 8,
@@ -470,13 +470,13 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "line",
         points: [
-          [35, 24],
-          [72, 6],
+          [31, 24],
+          [68, 6],
         ],
       },
       {
         kind: "ellipse",
-        x: 72,
+        x: 68,
         y: 22,
         width: 8,
         height: 8,
@@ -485,8 +485,8 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "line",
         points: [
-          [80, 26],
-          [108, 26],
+          [76, 26],
+          [100, 26],
         ],
       },
     ],
@@ -637,8 +637,8 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     width: 120,
     height: 80,
     ports: [
-      [0, 22],
-      [0, 58],
+      [0, 20],
+      [0, 60],
       [120, 40],
     ],
     dragPlacement: {
@@ -653,15 +653,15 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "line",
         points: [
-          [0, 22],
-          [28, 22],
+          [0, 20],
+          [28, 20],
         ],
       },
       {
         kind: "line",
         points: [
-          [0, 58],
-          [28, 58],
+          [0, 60],
+          [28, 60],
         ],
       },
       {
@@ -684,14 +684,14 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "text",
         x: 34,
-        y: 12,
+        y: 10,
         text: "-",
         fontSize: 16,
       },
       {
         kind: "text",
         x: 34,
-        y: 48,
+        y: 50,
         text: "+",
         fontSize: 16,
       },
@@ -1117,8 +1117,8 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
     width: 120,
     height: 80,
     ports: [
-      [0, 22],
-      [0, 58],
+      [0, 20],
+      [0, 60],
       [120, 40],
     ],
     dragPlacement: {
@@ -1133,15 +1133,15 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "line",
         points: [
-          [0, 22],
-          [26, 22],
+          [0, 20],
+          [26, 20],
         ],
       },
       {
         kind: "line",
         points: [
-          [0, 58],
-          [26, 58],
+          [0, 60],
+          [26, 60],
         ],
       },
       {
@@ -1168,14 +1168,14 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       {
         kind: "text",
         x: 32,
-        y: 14,
+        y: 12,
         text: "-",
         fontSize: 15,
       },
       {
         kind: "text",
         x: 32,
-        y: 50,
+        y: 52,
         text: "+",
         fontSize: 15,
       },

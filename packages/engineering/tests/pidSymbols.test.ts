@@ -274,12 +274,12 @@ describe("P&ID symbols library", () => {
 
   it("computes EasyEDA-style anchored layouts pinned to ports[0] and rotates around the anchor", () => {
     const svSym = getPidSymbolById("solenoid_valve")!;
-    expect(getSchematicPlacementAnchor(svSym)).toEqual([0, 56]);
+    expect(getSchematicPlacementAnchor(svSym)).toEqual([0, 60]);
 
     const layout0 = computeAnchoredSchematicLayout(svSym, [200, 300], 0);
     expect(layout0.ports[0][0]).toBeCloseTo(200, 5);
     expect(layout0.ports[0][1]).toBeCloseTo(300, 5);
-    expect(layout0.ports[1][0]).toBeCloseTo(300, 5);
+    expect(layout0.ports[1][0]).toBeCloseTo(320, 5);
     expect(layout0.ports[1][1]).toBeCloseTo(300, 5);
 
     const layout90 = computeAnchoredSchematicLayout(
@@ -290,7 +290,7 @@ describe("P&ID symbols library", () => {
     expect(layout90.ports[0][0]).toBeCloseTo(200, 5);
     expect(layout90.ports[0][1]).toBeCloseTo(300, 5);
     expect(layout90.ports[1][0]).toBeCloseTo(200, 5);
-    expect(layout90.ports[1][1]).toBeCloseTo(400, 5);
+    expect(layout90.ports[1][1]).toBeCloseTo(420, 5);
 
     // Falls back to symbol center if a symbol defines no ports
     const customNoPort = {
@@ -301,5 +301,31 @@ describe("P&ID symbols library", () => {
       svSym.width / 2,
       svSym.height / 2,
     ]);
+  });
+
+  it("keeps all P&ID symbol ports aligned to 20px grid increments across 90-degree rotations", () => {
+    const GRID = 20;
+    for (const sym of PID_SYMBOLS) {
+      expect(sym.ports.length).toBeGreaterThanOrEqual(1);
+      const [p0x, p0y] = sym.ports[0];
+      for (const [px, py] of sym.ports) {
+        const dx = Math.abs(px - p0x);
+        const dy = Math.abs(py - p0y);
+        expect(Math.abs(dx - Math.round(dx / GRID) * GRID)).toBeLessThan(1e-6);
+        expect(Math.abs(dy - Math.round(dy / GRID) * GRID)).toBeLessThan(1e-6);
+      }
+
+      for (const rot of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+        const layout = computeAnchoredSchematicLayout(sym, [0, 0], rot);
+        for (const [gx, gy] of layout.ports) {
+          expect(Math.abs(gx - Math.round(gx / GRID) * GRID)).toBeLessThan(
+            1e-5,
+          );
+          expect(Math.abs(gy - Math.round(gy / GRID) * GRID)).toBeLessThan(
+            1e-5,
+          );
+        }
+      }
+    }
   });
 });

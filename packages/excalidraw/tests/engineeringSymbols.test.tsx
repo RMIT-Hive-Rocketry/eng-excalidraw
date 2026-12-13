@@ -206,7 +206,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     ).toBeCloseTo(240, 1);
     expect(
       solenoidPortsAfterClick[1].x + solenoidPortsAfterClick[1].width / 2,
-    ).toBeCloseTo(420, 1);
+    ).toBeCloseTo(440, 1);
     expect(
       solenoidPortsAfterClick[1].y + solenoidPortsAfterClick[1].height / 2,
     ).toBeCloseTo(240, 1);
@@ -313,7 +313,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       [260, 300],
     ]);
 
-    // Place Heat Exchanger centered at (500, 300) -> 104x60 => 4 ports
+    // Place Heat Exchanger centered at (500, 300) -> 120x80 => 4 ports
     act(() => {
       h.app.engineering.insertPidSymbol("heat_exchanger", [500, 300]);
     });
@@ -329,10 +329,10 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     );
     expect(hxPorts.map((p) => [p.x + p.width / 2, p.y + p.height / 2])).toEqual(
       [
-        [448, 300],
-        [552, 300],
-        [500, 270],
-        [500, 330],
+        [440, 300],
+        [560, 300],
+        [500, 260],
+        [500, 340],
       ],
     );
 
@@ -642,7 +642,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     );
     expect(solenoidPorts[2].x + solenoidPorts[2].width / 2).toBeCloseTo(210, 1);
     expect(solenoidPorts[2].y + solenoidPorts[2].height / 2).toBeCloseTo(
-      144,
+      140,
       1,
     );
 
@@ -1213,7 +1213,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       .map((p) => Math.round(p.x + p.width / 2))
       .sort((a, b) => a - b);
     expect(pipePortXs).toEqual([100, 320]);
-    expect(solPorts[2].y + solPorts[2].height / 2).toBeCloseTo(144, 1);
+    expect(solPorts[2].y + solPorts[2].height / 2).toBeCloseTo(140, 1);
 
     // 2. Vertical drag down vs up still selects right vs left actuator side
     API.setElements([]);
@@ -1621,7 +1621,7 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       expect(pidGhost90.ports[0][0]).toBeCloseTo(420, 1);
       expect(pidGhost90.ports[0][1]).toBeCloseTo(260, 1);
       expect(pidGhost90.ports[1][0]).toBeCloseTo(420, 1);
-      expect(pidGhost90.ports[1][1]).toBeCloseTo(360, 1);
+      expect(pidGhost90.ports[1][1]).toBeCloseTo(380, 1);
       expect(
         pidGhost90.primitives.some(
           (prim) => prim.kind === "text" && prim.text === "SV-1",

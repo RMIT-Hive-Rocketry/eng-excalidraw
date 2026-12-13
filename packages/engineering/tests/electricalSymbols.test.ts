@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { AEROSPACE_MARKERS } from "../src/aerospaceSymbols";
 import {
   ELECTRICAL_SYMBOLS,
   ELECTRICAL_SYMBOLS_IEC,
   getElectricalSymbolById,
 } from "../src/electricalSymbols";
-import { computeDraggedSchematicLayout } from "../src/schematicPlacement";
+import {
+  computeAnchoredSchematicLayout,
+  computeDraggedSchematicLayout,
+} from "../src/schematicPlacement";
 
 describe("electrical symbols library", () => {
   it("defines 14 electrical schematic symbols with valid positive geometry", () => {
@@ -83,4 +87,34 @@ describe("electrical symbols library", () => {
     }
   });
 
+  it("keeps all Electrical (ANSI/IEC) and Aerospace symbol ports aligned to 20px grid increments across 90-degree rotations", () => {
+    const GRID = 20;
+    const allSymbols = [
+      ...ELECTRICAL_SYMBOLS,
+      ...ELECTRICAL_SYMBOLS_IEC,
+      ...AEROSPACE_MARKERS,
+    ];
+    for (const sym of allSymbols) {
+      expect(sym.ports.length).toBeGreaterThanOrEqual(1);
+      const [p0x, p0y] = sym.ports[0];
+      for (const [px, py] of sym.ports) {
+        const dx = Math.abs(px - p0x);
+        const dy = Math.abs(py - p0y);
+        expect(Math.abs(dx - Math.round(dx / GRID) * GRID)).toBeLessThan(1e-6);
+        expect(Math.abs(dy - Math.round(dy / GRID) * GRID)).toBeLessThan(1e-6);
+      }
+
+      for (const rot of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+        const layout = computeAnchoredSchematicLayout(sym, [0, 0], rot);
+        for (const [gx, gy] of layout.ports) {
+          expect(Math.abs(gx - Math.round(gx / GRID) * GRID)).toBeLessThan(
+            1e-5,
+          );
+          expect(Math.abs(gy - Math.round(gy / GRID) * GRID)).toBeLessThan(
+            1e-5,
+          );
+        }
+      }
+    }
+  });
 });

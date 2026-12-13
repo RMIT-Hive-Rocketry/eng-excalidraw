@@ -1,38 +1,27 @@
 import {
-  ARROW_TYPE,
   getGridPoint,
   getLineHeight,
   getSizeFromPoints,
   KEYS,
   matchKey,
   randomId,
-  ROUNDNESS,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
   FONT_FAMILY,
-  viewportCoordsToSceneCoords,
-  type ArrowType,
 } from "@excalidraw/common";
 import {
   bindBindingElementToFixedPoint,
   computeLinearDimensionOffsetForSnaps,
   findDimensionSnapTarget,
-  getContainerCenter,
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
-  getSelectedGroupIdForElement,
-  isArrowElement,
   isBindableElement,
-  isLinearElement,
-  isNonDeletedElement,
-  isTextBindableContainer,
   LinearElementEditor,
   newArrowElement,
   newElement,
   newLinearElement,
   newTextElement,
   redrawTextBoundingBox,
-  unbindBindingElement,
   type DimensionSnapKind,
   type DimensionSnapTarget,
 } from "@excalidraw/element";
@@ -41,7 +30,6 @@ import {
   applyPidLabelToLayout,
   computeAnchoredSchematicLayout,
   computeAngularDimensionGeometry,
-  computeClickSchematicLayout,
   computeDraggedSchematicLayout,
   computeLeaderPoints,
   computeLinearDimensionGeometry,
@@ -49,97 +37,64 @@ import {
   formatBalloonLabel,
   formatLinearValue,
   formatRadialValue,
+  getAerospaceMarkerById,
   getElectricalSymbolById,
   getEngineeringData,
   getNextBalloonNumber,
-  getNextPidDesignator,
   getPidSymbolById,
-  getAerospaceMarkerById,
-  isDrawingScaleCalibrated,
   parseBalloonLabel,
   parseBalloonTextParts,
-  parseDimensionAngleInput,
-  parseDimensionLengthInput,
   snapDragEndToOrthogonal,
   snapPointToAngleIncrement,
-  worldToPx,
   type AerospaceMarkerId,
   type ElectricalStandard,
   type ElectricalSymbolId,
   type PidSymbolId,
-  type ResolvedSchematicLayout,
   type ResolvedSchematicPrimitive,
   type SchematicSymbolDefinition,
 } from "@excalidraw/engineering";
-import {
-  pointDistance,
-  pointFrom,
-  pointRotateRads,
-  type GlobalPoint,
-  type LocalPoint,
-} from "@excalidraw/math";
+import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
 
-import type {
-  Arrowhead,
-  ExcalidrawArrowElement,
-  ExcalidrawBindableElement,
-  ExcalidrawElement,
-  NonDeleted,
-  NonDeletedSceneElementsMap,
-  ToolType,
-} from "@excalidraw/element/types";
+import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 
-import { selectGroupsForSelectedElements } from "./App.selection";
-import { buildSchematicElementsFromLayout } from "./Engineering/schematicElements";
+import {
+  EngineeringDimensionEditor,
+  isLinearDimensionBoundToObject,
+} from "./Engineering/engineeringDimensionEditing";
+import {
+  canExpandPinnedPalettes,
+  ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+  EngineeringPreferencesStore,
+  PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX,
+  type ArrowPrefsSnapshot,
+  type EngineeringSymbolPalette,
+  type PinnedPaletteViewMode,
+} from "./Engineering/engineeringPreferences";
+import { EngineeringSceneCaches } from "./Engineering/engineeringSceneCaches";
+import { EngineeringSchematicInserter } from "./Engineering/engineeringSchematicInserter";
 
 import type React from "react";
 
 import type App from "./App";
 import type { PointerDownState } from "../types";
 
-export type EngineeringSymbolPalette = "electrical" | "pid";
-
-export type PinnedPaletteViewMode = "grid" | "list";
-
-export const isLinearDimensionBoundToObject = (
-  element: ExcalidrawElement,
-  elementsMap: ReturnType<App["scene"]["getNonDeletedElementsMap"]>,
-): boolean => {
-  if (
-    !isArrowElement(element) ||
-    getEngineeringData(element)?.kind !== "dimension_linear"
-  ) {
-    return false;
-  }
-  const hasLiveBinding = (binding: typeof element.startBinding) => {
-    const target = binding ? elementsMap.get(binding.elementId) : undefined;
-    return Boolean(target && !target.isDeleted);
-  };
-  return (
-    hasLiveBinding(element.startBinding) || hasLiveBinding(element.endBinding)
-  );
+export {
+  canExpandPinnedPalettes,
+  ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+  isLinearDimensionBoundToObject,
+  PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX,
+  type EngineeringSymbolPalette,
+  type PinnedPaletteViewMode,
 };
-
-export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
-  "eng-excalidraw-pinned-symbol-palettes";
-
-export const ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY =
-  "eng-excalidraw-pinned-palette-view-modes";
-
-export const PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX = 960;
-
-export const canExpandPinnedPalettes = (viewportWidth: number): boolean =>
-  viewportWidth <= 0 ||
-  viewportWidth >= PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX;
-
-export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
-  "eng-excalidraw-electrical-standard";
-
-export const ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY =
-  "eng-excalidraw-symbol-rotate-hint-seen";
 
 export type EngineeringToolType =
   | "wire"
@@ -170,12 +125,6 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "cp_marker",
 ]);
 
-interface ArrowPrefsSnapshot {
-  currentItemArrowType: ArrowType;
-  currentItemStartArrowhead: Arrowhead | null;
-  currentItemEndArrowhead: Arrowhead | null;
-}
-
 export const isEngineeringTool = (
   type: ToolType | "custom",
 ): type is EngineeringToolType => ENGINEERING_TOOL_SET.has(type);
@@ -183,10 +132,6 @@ export const isEngineeringTool = (
 export const ANGULAR_STEP_1_LABEL = "1/3: Click vertex";
 export const ANGULAR_STEP_2_LABEL = "2/3: Click 1st ray";
 export const ANGULAR_STEP_3_LABEL = "3/3: Click 2nd ray (Shift: 10°)";
-
-const SYMBOL_PORT_GRID_CELL_SIZE = 64;
-
-const getSymbolPortCellKey = (cx: number, cy: number): string => `${cx},${cy}`;
 
 export type EngineeringLiveOverlay =
   | {
@@ -238,6 +183,11 @@ export type EngineeringLiveOverlay =
     };
 
 export class AppEngineering {
+  private readonly prefs: EngineeringPreferencesStore;
+  private readonly caches: EngineeringSceneCaches;
+  private readonly dimensionEditor: EngineeringDimensionEditor;
+  private readonly schematicInserter: EngineeringSchematicInserter;
+
   private dragState: {
     tool:
       | "calibrate_scale"
@@ -277,107 +227,39 @@ export class AppEngineering {
   } | null = null;
 
   private listeners = new Set<() => void>();
-  private cursorListeners = new Set<() => void>();
-  private cursorScenePos: readonly [number, number] | null = null;
-  private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
   private symbolPlacementRotationSteps: 0 | 1 | 2 | 3 = 0;
-  private symbolRotateHintSeenLoaded = false;
-  private symbolRotateHintSeen = false;
-  private symbolPortGridCache: {
-    nonce: number;
-    ports: readonly [number, number][];
-    cells: Map<string, [number, number][]>;
-  } | null = null;
-  private pidDesignatorCache: {
-    nonce: number;
-    values: Map<PidSymbolId, string>;
-  } | null = null;
-  private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
-  private pinnedPalettesLoaded = false;
-  private pinnedPaletteViewModes: Readonly<
-    Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
-  > = {
-    electrical: "grid",
-    pid: "grid",
-  };
-  private pinnedPaletteViewModesLoaded = false;
-  private electricalStandard: ElectricalStandard = "ansi";
-  private electricalStandardLoaded = false;
-  private pidLabelsEnabled = false;
-  private gridSnapOverride: boolean | null = null;
-  private angularUseLargerAngle = false;
-  private editingDimensionId: string | null = null;
   private lastBalloonFingerprint = "";
   private pendingSyncedBalloonCounter: number | null = null;
-  private wireArrowPrefs: ArrowPrefsSnapshot = {
-    currentItemArrowType: ARROW_TYPE.elbow,
-    currentItemStartArrowhead: null,
-    currentItemEndArrowhead: null,
-  };
-  private savedStandardArrowPrefs: ArrowPrefsSnapshot | null = null;
 
-  private scaleFlashActive = false;
-  private scaleFlashToken = 0;
-  private scaleFlashTimer: ReturnType<typeof setTimeout> | null = null;
-  private hasFlashedScaleForLinearDim = false;
-
-  constructor(private app: App) {}
-
-  public isScaleBoxFlashing = (): boolean => this.scaleFlashActive;
-
-  public getScaleFlashToken = (): number => this.scaleFlashToken;
-
-  public clearScaleBoxFlash = (): void => {
-    if (this.scaleFlashTimer !== null) {
-      clearTimeout(this.scaleFlashTimer);
-      this.scaleFlashTimer = null;
-    }
-    if (this.scaleFlashActive) {
-      this.scaleFlashActive = false;
-      this.notify();
-    }
-  };
-
-  public triggerScaleBoxFlash = (): void => {
-    if (this.scaleFlashTimer !== null) {
-      clearTimeout(this.scaleFlashTimer);
-      this.scaleFlashTimer = null;
-    }
-    this.scaleFlashToken += 1;
-    this.scaleFlashActive = true;
-    this.scaleFlashTimer = setTimeout(() => {
-      this.scaleFlashTimer = null;
-      if (this.scaleFlashActive) {
-        this.scaleFlashActive = false;
-        this.notify();
-      }
-    }, 1800);
-    this.notify();
-  };
-
-  public notifyLinearDimensionToolSelected = (): void => {
-    if (!this.hasFlashedScaleForLinearDim) {
-      this.hasFlashedScaleForLinearDim = true;
-      this.triggerScaleBoxFlash();
-    }
-  };
-
-  private ensureSymbolRotateHintSeenLoaded(): void {
-    if (this.symbolRotateHintSeenLoaded) {
-      return;
-    }
-    this.symbolRotateHintSeenLoaded = true;
-    try {
-      this.symbolRotateHintSeen =
-        this.app.ownerWindow?.localStorage?.getItem(
-          ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
-        ) === "1";
-    } catch {
-      // Ignore storage restrictions
-    }
+  constructor(private app: App) {
+    this.prefs = new EngineeringPreferencesStore(app, this.notify);
+    this.caches = new EngineeringSceneCaches(app);
+    this.dimensionEditor = new EngineeringDimensionEditor(app, {
+      notify: this.notify,
+      triggerScaleBoxFlash: this.triggerScaleBoxFlash,
+    });
+    this.schematicInserter = new EngineeringSchematicInserter(app, {
+      notify: this.notify,
+      getElectricalStandard: this.getElectricalStandard,
+      getPidLabelsEnabled: this.getPidLabelsEnabled,
+      getNextPidDesignator: this.getNextPidDesignator,
+      getSymbolPlacementRotation: this.getSymbolPlacementRotation,
+      getWireArrowPrefs: () => this.prefs.getWireArrowPrefs(),
+    });
   }
+
+  public isScaleBoxFlashing = (): boolean => this.prefs.isScaleBoxFlashing();
+
+  public getScaleFlashToken = (): number => this.prefs.getScaleFlashToken();
+
+  public clearScaleBoxFlash = (): void => this.prefs.clearScaleBoxFlash();
+
+  public triggerScaleBoxFlash = (): void => this.prefs.triggerScaleBoxFlash();
+
+  public notifyLinearDimensionToolSelected = (): void =>
+    this.prefs.notifyLinearDimensionToolSelected();
 
   public getSymbolPlacementRotation = (): number =>
     (this.symbolPlacementRotationSteps * Math.PI) / 2;
@@ -394,36 +276,17 @@ export class AppEngineering {
     prevToolType: ToolType | "custom",
     nextToolType: ToolType | "custom",
   ): void => {
-    if (
-      nextToolType === "dimension_linear" &&
-      prevToolType !== "dimension_linear"
-    ) {
-      this.notifyLinearDimensionToolSelected();
-    }
-
+    this.prefs.handleToolSelected(
+      prevToolType,
+      nextToolType,
+      this.isSymbolPlacementTool,
+    );
     if (!this.isSymbolPlacementTool(nextToolType)) {
       this.symbolPlacementRotationSteps = 0;
       return;
     }
-
     if (!this.isSymbolPlacementTool(prevToolType)) {
       this.symbolPlacementRotationSteps = 0;
-      this.ensureSymbolRotateHintSeenLoaded();
-      if (!this.symbolRotateHintSeen) {
-        this.symbolRotateHintSeen = true;
-        try {
-          this.app.ownerWindow?.localStorage?.setItem(
-            ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
-            "1",
-          );
-        } catch {
-          // Ignore storage quota / privacy restrictions
-        }
-        this.app.setToast({
-          message: t("engineering.symbolRotateHintToast"),
-          closable: true,
-        });
-      }
     }
   };
 
@@ -431,203 +294,49 @@ export class AppEngineering {
     prevToolType: string,
     nextToolType: string,
     currentState: ArrowPrefsSnapshot,
-  ): ArrowPrefsSnapshot | null => {
-    const captureSnapshot = (): ArrowPrefsSnapshot => ({
-      currentItemArrowType: currentState.currentItemArrowType,
-      currentItemStartArrowhead: currentState.currentItemStartArrowhead,
-      currentItemEndArrowhead: currentState.currentItemEndArrowhead,
-    });
-    if (prevToolType === "wire" && nextToolType !== "wire") {
-      this.wireArrowPrefs = captureSnapshot();
-      return this.savedStandardArrowPrefs
-        ? { ...this.savedStandardArrowPrefs }
-        : null;
-    }
-    if (prevToolType !== "wire" && nextToolType === "wire") {
-      this.savedStandardArrowPrefs = captureSnapshot();
-      return { ...this.wireArrowPrefs };
-    }
-    return null;
-  };
+  ): ArrowPrefsSnapshot | null =>
+    this.prefs.getArrowPrefPatchForToolSwitch(
+      prevToolType,
+      nextToolType,
+      currentState,
+    );
 
   public resolveArrowPrefPatch = (
     prevState: ArrowPrefsSnapshot,
     patch: ArrowPrefsSnapshot | null,
-  ): ArrowPrefsSnapshot =>
-    patch ?? {
-      currentItemArrowType: prevState.currentItemArrowType,
-      currentItemStartArrowhead: prevState.currentItemStartArrowhead,
-      currentItemEndArrowhead: prevState.currentItemEndArrowhead,
-    };
+  ): ArrowPrefsSnapshot => this.prefs.resolveArrowPrefPatch(prevState, patch);
 
-  private ensurePinnedPalettesLoaded(): void {
-    if (this.pinnedPalettesLoaded) {
-      return;
-    }
-    this.pinnedPalettesLoaded = true;
-    try {
-      const raw = this.app.ownerWindow?.localStorage?.getItem(
-        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
-      );
-      if (!raw) {
-        return;
-      }
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) {
-        return;
-      }
-      const valid = parsed.filter(
-        (item): item is EngineeringSymbolPalette =>
-          item === "electrical" || item === "pid",
-      );
-      this.pinnedSymbolPalettes = Array.from(new Set(valid));
-    } catch {
-      // Ignore invalid JSON or storage restrictions
-    }
-  }
-
-  private savePinnedPalettes(next: readonly EngineeringSymbolPalette[]): void {
-    this.pinnedSymbolPalettes = next;
-    try {
-      this.app.ownerWindow?.localStorage?.setItem(
-        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
-        JSON.stringify(next),
-      );
-    } catch {
-      // Ignore storage quota / privacy restrictions
-    }
-    this.notify();
-  }
-
-  public getPinnedSymbolPalettes = (): readonly EngineeringSymbolPalette[] => {
-    this.ensurePinnedPalettesLoaded();
-    return this.pinnedSymbolPalettes;
-  };
+  public getPinnedSymbolPalettes = (): readonly EngineeringSymbolPalette[] =>
+    this.prefs.getPinnedSymbolPalettes();
 
   public isSymbolPalettePinned = (palette: EngineeringSymbolPalette): boolean =>
-    this.getPinnedSymbolPalettes().includes(palette);
+    this.prefs.isSymbolPalettePinned(palette);
 
   public togglePinnedSymbolPalette = (
     palette: EngineeringSymbolPalette,
-  ): void => {
-    const cur = this.getPinnedSymbolPalettes();
-    this.savePinnedPalettes(
-      cur.includes(palette)
-        ? cur.filter((p) => p !== palette)
-        : [...cur, palette],
-    );
-  };
+  ): void => this.prefs.togglePinnedSymbolPalette(palette);
 
-  public unpinSymbolPalette = (palette: EngineeringSymbolPalette): void => {
-    const cur = this.getPinnedSymbolPalettes();
-    if (cur.includes(palette)) {
-      this.savePinnedPalettes(cur.filter((p) => p !== palette));
-    }
-  };
-
-  private ensurePinnedPaletteViewModesLoaded(): void {
-    if (this.pinnedPaletteViewModesLoaded) {
-      return;
-    }
-    this.pinnedPaletteViewModesLoaded = true;
-    try {
-      const raw = this.app.ownerWindow?.localStorage?.getItem(
-        ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
-      );
-      if (!raw) {
-        return;
-      }
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") {
-        return;
-      }
-      this.pinnedPaletteViewModes = {
-        electrical: parsed.electrical === "list" ? "list" : "grid",
-        pid: parsed.pid === "list" ? "list" : "grid",
-      };
-    } catch {
-      // Ignore invalid JSON or storage restrictions
-    }
-  }
+  public unpinSymbolPalette = (palette: EngineeringSymbolPalette): void =>
+    this.prefs.unpinSymbolPalette(palette);
 
   public getPinnedPaletteViewModes = (): Readonly<
     Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
-  > => {
-    this.ensurePinnedPaletteViewModesLoaded();
-    return this.pinnedPaletteViewModes;
-  };
+  > => this.prefs.getPinnedPaletteViewModes();
 
   public setPinnedPaletteViewMode = (
     palette: EngineeringSymbolPalette,
     mode: PinnedPaletteViewMode,
-  ): void => {
-    this.ensurePinnedPaletteViewModesLoaded();
-    if (this.pinnedPaletteViewModes[palette] === mode) {
-      return;
-    }
-    const next: Readonly<
-      Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
-    > = {
-      ...this.pinnedPaletteViewModes,
-      [palette]: mode,
-    };
-    this.pinnedPaletteViewModes = next;
-    try {
-      this.app.ownerWindow?.localStorage?.setItem(
-        ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
-        JSON.stringify(next),
-      );
-    } catch {
-      // Ignore storage quota / privacy restrictions
-    }
-    this.notify();
-  };
+  ): void => this.prefs.setPinnedPaletteViewMode(palette, mode);
 
   public togglePinnedPaletteViewMode = (
     palette: EngineeringSymbolPalette,
-  ): void => {
-    const cur = this.getPinnedPaletteViewModes()[palette];
-    this.setPinnedPaletteViewMode(palette, cur === "list" ? "grid" : "list");
-  };
+  ): void => this.prefs.togglePinnedPaletteViewMode(palette);
 
-  private ensureElectricalStandardLoaded(): void {
-    if (this.electricalStandardLoaded) {
-      return;
-    }
-    this.electricalStandardLoaded = true;
-    try {
-      const raw = this.app.ownerWindow?.localStorage?.getItem(
-        ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
-      );
-      if (raw === "iec" || raw === "ansi") {
-        this.electricalStandard = raw;
-      }
-    } catch {
-      // Ignore storage restrictions
-    }
-  }
+  public getElectricalStandard = (): ElectricalStandard =>
+    this.prefs.getElectricalStandard();
 
-  public getElectricalStandard = (): ElectricalStandard => {
-    this.ensureElectricalStandardLoaded();
-    return this.electricalStandard;
-  };
-
-  public setElectricalStandard = (standard: ElectricalStandard): void => {
-    this.ensureElectricalStandardLoaded();
-    if (this.electricalStandard === standard) {
-      return;
-    }
-    this.electricalStandard = standard;
-    try {
-      this.app.ownerWindow?.localStorage?.setItem(
-        ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
-        standard,
-      );
-    } catch {
-      // Ignore storage quota / privacy restrictions
-    }
-    this.notify();
-  };
+  public setElectricalStandard = (standard: ElectricalStandard): void =>
+    this.prefs.setElectricalStandard(standard);
 
   public getSelectedElectricalSymbol = (): ElectricalSymbolId | null =>
     this.pendingElectricalSymbolId;
@@ -653,47 +362,28 @@ export class AppEngineering {
     this.notify();
   };
 
-  public getPidLabelsEnabled = (): boolean => this.pidLabelsEnabled;
+  public getPidLabelsEnabled = (): boolean => this.prefs.getPidLabelsEnabled();
 
-  public setPidLabelsEnabled = (enabled: boolean): void => {
-    if (this.pidLabelsEnabled === enabled) {
-      return;
-    }
-    this.pidLabelsEnabled = enabled;
-    this.notify();
-  };
+  public setPidLabelsEnabled = (enabled: boolean): void =>
+    this.prefs.setPidLabelsEnabled(enabled);
 
-  public isAngularUseLargerAngle = (): boolean => this.angularUseLargerAngle;
+  public isAngularUseLargerAngle = (): boolean =>
+    this.prefs.isAngularUseLargerAngle();
 
-  public setAngularUseLargerAngle = (enabled: boolean): void => {
-    if (this.angularUseLargerAngle === enabled) {
-      return;
-    }
-    this.angularUseLargerAngle = enabled;
-    this.notify();
-  };
+  public setAngularUseLargerAngle = (enabled: boolean): void =>
+    this.prefs.setAngularUseLargerAngle(enabled);
 
-  public togglePidLabelsEnabled = (): void => {
-    this.setPidLabelsEnabled(!this.pidLabelsEnabled);
-  };
+  public togglePidLabelsEnabled = (): void =>
+    this.prefs.togglePidLabelsEnabled();
 
-  public getGridSnapOverride = (): boolean | null => this.gridSnapOverride;
+  public getGridSnapOverride = (): boolean | null =>
+    this.prefs.getGridSnapOverride();
 
   public isGridSnappingEnabled = (): boolean =>
-    this.gridSnapOverride ??
-    Boolean(this.app.props.gridModeEnabled ?? this.app.state.gridModeEnabled);
+    this.prefs.isGridSnappingEnabled();
 
-  public setGridSnappingEnabled = (enabled: boolean): void => {
-    const defaultEnabled = Boolean(
-      this.app.props.gridModeEnabled ?? this.app.state.gridModeEnabled,
-    );
-    const nextOverride = enabled === defaultEnabled ? null : enabled;
-    if (this.gridSnapOverride === nextOverride) {
-      return;
-    }
-    this.gridSnapOverride = nextOverride;
-    this.notify();
-  };
+  public setGridSnappingEnabled = (enabled: boolean): void =>
+    this.prefs.setGridSnappingEnabled(enabled);
 
   public handleToolShortcut = (
     event: React.KeyboardEvent | KeyboardEvent,
@@ -730,386 +420,53 @@ export class AppEngineering {
     return true;
   };
 
-  public getEditingDimensionId = (): string | null => this.editingDimensionId;
+  public getEditingDimensionId = (): string | null =>
+    this.dimensionEditor.getEditingDimensionId();
 
-  public startEditingDimension = (elementId: string): void => {
-    if (this.editingDimensionId !== elementId) {
-      this.editingDimensionId = elementId;
-      this.notify();
-    }
-  };
+  public startEditingDimension = (elementId: string): void =>
+    this.dimensionEditor.startEditingDimension(elementId);
 
-  public stopEditingDimension = (): void => {
-    if (this.editingDimensionId !== null) {
-      this.editingDimensionId = null;
-      this.notify();
-    }
-  };
+  public stopEditingDimension = (): void =>
+    this.dimensionEditor.stopEditingDimension();
 
-  public warnBoundDimensionLengthUnsupported = (): void => {
-    this.app.setToast({
-      message: t("engineering.boundDimensionLengthEditUnsupportedToast"),
-      closable: true,
-    });
-  };
+  public warnBoundDimensionLengthUnsupported = (): void =>
+    this.dimensionEditor.warnBoundDimensionLengthUnsupported();
 
-  public handleDimensionDoubleClick = (element: ExcalidrawElement): boolean => {
-    const eng = getEngineeringData(element);
-    if (
-      !eng ||
-      (eng.kind !== "dimension_linear" &&
-        eng.kind !== "dimension_angular" &&
-        eng.kind !== "dimension_radial")
-    ) {
-      return false;
-    }
-
-    if (eng.kind === "dimension_angular") {
-      if (isLinearElement(element) && element.points.length >= 3) {
-        if (!this.app.state.selectedElementIds[element.id]) {
-          this.app.setState({
-            selectedElementIds: { [element.id]: true },
-          });
-        }
-        this.startEditingDimension(element.id);
-      }
-      return true;
-    }
-
-    if (
-      eng.kind === "dimension_linear" &&
-      isLinearDimensionBoundToObject(
-        element,
-        this.app.scene.getNonDeletedElementsMap(),
-      )
-    ) {
-      this.stopEditingDimension();
-      if (!this.app.state.selectedElementIds[element.id]) {
-        this.app.setState({
-          selectedElementIds: { [element.id]: true },
-        });
-      }
-      this.warnBoundDimensionLengthUnsupported();
-      return true;
-    }
-
-    if (!isDrawingScaleCalibrated(this.app.state.engineeringScale)) {
-      this.stopEditingDimension();
-      this.triggerScaleBoxFlash();
-      return true;
-    }
-
-    if (eng.kind === "dimension_linear") {
-      if (!this.app.state.selectedElementIds[element.id]) {
-        this.app.setState({
-          selectedElementIds: { [element.id]: true },
-        });
-      }
-      this.startEditingDimension(element.id);
-      return true;
-    }
-
-    // Radial dimensions cannot be inline-resized yet; swallow double-click
-    // so Excalidraw does not attach bound text or enter multi-point vertex editing.
-    return true;
-  };
+  public handleDimensionDoubleClick = (element: ExcalidrawElement): boolean =>
+    this.dimensionEditor.handleDimensionDoubleClick(element);
 
   public handleSymbolBodyDoubleClick = (
     sceneX: number,
     sceneY: number,
     hitElement: ExcalidrawElement | null,
-  ): boolean => {
-    const candidate =
-      hitElement && getEngineeringData(hitElement)?.kind === "symbol_body"
-        ? hitElement
-        : (() => {
-            const containerHit =
-              this.app.text.getTextBindableContainerAtPosition(sceneX, sceneY);
-            return containerHit &&
-              getEngineeringData(containerHit)?.kind === "symbol_body"
-              ? containerHit
-              : null;
-          })();
-
-    if (!candidate || !isTextBindableContainer(candidate, false)) {
-      return false;
-    }
-
-    const selectedGroupId = getSelectedGroupIdForElement(
-      candidate,
-      this.app.state.selectedGroupIds,
+  ): boolean =>
+    this.dimensionEditor.handleSymbolBodyDoubleClick(
+      sceneX,
+      sceneY,
+      hitElement,
     );
-    if (selectedGroupId) {
-      this.app.store.scheduleCapture();
-      this.app.setState((prevState) => ({
-        ...prevState,
-        ...selectGroupsForSelectedElements(
-          {
-            editingGroupId: selectedGroupId,
-            selectedElementIds: { [candidate.id]: true },
-          },
-          this.app.scene.getNonDeletedElements(),
-          prevState,
-          this.app,
-        ),
-      }));
-    }
-
-    const midPoint = getContainerCenter(
-      candidate,
-      this.app.scene.getNonDeletedElementsMap(),
-    );
-    this.app.text.startTextEditing({
-      sceneX: midPoint.x,
-      sceneY: midPoint.y,
-      insertAtParentCenter: true,
-      container: candidate,
-    });
-    return true;
-  };
 
   public commitLinearDimensionLength = (
     elementId: string,
     rawInput: string,
     options?: { focusCanvas?: boolean },
-  ): boolean => {
-    const element = this.app.scene.getElement(elementId);
-    if (!element || element.isDeleted || !isLinearElement(element)) {
-      this.stopEditingDimension();
-      return false;
-    }
-    const eng = getEngineeringData(element);
-    const scale = this.app.state.engineeringScale;
-    const elementsMap = this.app.scene.getNonDeletedElementsMap();
-    if (
-      eng?.kind !== "dimension_linear" ||
-      element.points.length < 2 ||
-      !isDrawingScaleCalibrated(scale)
-    ) {
-      this.stopEditingDimension();
-      return false;
-    }
-    if (isLinearDimensionBoundToObject(element, elementsMap)) {
-      this.stopEditingDimension();
-      this.warnBoundDimensionLengthUnsupported();
-      return false;
-    }
-
-    const worldLength = parseDimensionLengthInput(rawInput, scale.unit);
-    if (worldLength === null) {
-      return false;
-    }
-    const targetPx = worldToPx(worldLength, scale);
-    if (!Number.isFinite(targetPx) || targetPx < 1) {
-      return false;
-    }
-
-    const oldPoints = element.points;
-    const p0 = oldPoints[0];
-    const pLast = oldPoints[oldPoints.length - 1];
-    const dx = pLast[0] - p0[0];
-    const dy = pLast[1] - p0[1];
-    const span = Math.hypot(dx, dy);
-    const ux = span > 1e-6 ? dx / span : 1;
-    const uy = span > 1e-6 ? dy / span : 0;
-
-    const newPoints: LocalPoint[] = [
-      pointFrom<LocalPoint>(0, 0),
-      pointFrom<LocalPoint>(ux * targetPx, uy * targetPx),
-    ];
-
-    this.finalizeDimensionPointsEdit(
-      element,
-      eng,
-      p0,
-      newPoints,
-      true,
-      options?.focusCanvas ?? true,
+  ): boolean =>
+    this.dimensionEditor.commitLinearDimensionLength(
+      elementId,
+      rawInput,
+      options,
     );
-    return true;
-  };
 
   public commitAngularDimensionAngle = (
     elementId: string,
     rawInput: string,
     options?: { focusCanvas?: boolean },
-  ): boolean => {
-    const element = this.app.scene.getElement(elementId);
-    if (!element || element.isDeleted || !isLinearElement(element)) {
-      this.stopEditingDimension();
-      return false;
-    }
-    const eng = getEngineeringData(element);
-    if (eng?.kind !== "dimension_angular" || element.points.length < 3) {
-      this.stopEditingDimension();
-      return false;
-    }
-
-    const targetDeg = parseDimensionAngleInput(rawInput, {
-      allowReflex: Boolean(eng.useLargerAngle),
-    });
-    if (targetDeg === null) {
-      return false;
-    }
-    const targetRad = (targetDeg * Math.PI) / 180;
-
-    // Points are stored in `[rayA, vertex, rayB]` order (`p1` is the vertex).
-    const [p0, p1, p2] = element.points;
-    const dxA = p0[0] - p1[0];
-    const dyA = p0[1] - p1[1];
-    const lenA = Math.hypot(dxA, dyA);
-    const angleA = lenA > 1e-6 ? Math.atan2(dyA, dxA) : 0;
-
-    const dxB = p2[0] - p1[0];
-    const dyB = p2[1] - p1[1];
-    const lenB = Math.hypot(dxB, dyB);
-    const angleB = lenB > 1e-6 ? Math.atan2(dyB, dxB) : Math.PI / 4;
-
-    const ccwDelta =
-      (((angleB - angleA) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    const nextUseLargerAngle = Boolean(eng.useLargerAngle) && targetDeg >= 180;
-    const interiorRad = nextUseLargerAngle
-      ? Math.PI * 2 - targetRad
-      : targetRad;
-    const nextAngleB =
-      ccwDelta > Math.PI ? angleA - interiorRad : angleA + interiorRad;
-    const nextLenB = lenB > 1e-6 ? lenB : Math.max(eng.arcRadius + 16, 40);
-
-    const vx = p1[0] - p0[0];
-    const vy = p1[1] - p0[1];
-    const newPoints: LocalPoint[] = [
-      pointFrom<LocalPoint>(0, 0),
-      pointFrom<LocalPoint>(vx, vy),
-      pointFrom<LocalPoint>(
-        vx + Math.cos(nextAngleB) * nextLenB,
-        vy + Math.sin(nextAngleB) * nextLenB,
-      ),
-    ];
-
-    const nextEng =
-      nextUseLargerAngle === Boolean(eng.useLargerAngle)
-        ? eng
-        : { ...eng, useLargerAngle: nextUseLargerAngle };
-
-    this.finalizeDimensionPointsEdit(
-      element,
-      nextEng,
-      p0,
-      newPoints,
-      false,
-      options?.focusCanvas ?? true,
+  ): boolean =>
+    this.dimensionEditor.commitAngularDimensionAngle(
+      elementId,
+      rawInput,
+      options,
     );
-    return true;
-  };
-
-  private finalizeDimensionPointsEdit = (
-    element: ReturnType<App["scene"]["getElement"]> & {},
-    eng: NonNullable<ReturnType<typeof getEngineeringData>>,
-    p0: LocalPoint,
-    newPoints: LocalPoint[],
-    unbindEnd: boolean,
-    focusCanvas = true,
-  ): void => {
-    if (!isLinearElement(element)) {
-      return;
-    }
-    const oldPoints = element.points;
-    let nextX = element.x + p0[0];
-    let nextY = element.y + p0[1];
-    if (element.angle) {
-      const boundsOf = (pts: readonly LocalPoint[]) => {
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (const [px, py] of pts) {
-          if (px < minX) {
-            minX = px;
-          }
-          if (py < minY) {
-            minY = py;
-          }
-          if (px > maxX) {
-            maxX = px;
-          }
-          if (py > maxY) {
-            maxY = py;
-          }
-        }
-        return [minX, minY, maxX, maxY] as const;
-      };
-      const [oldMinX, oldMinY, oldMaxX, oldMaxY] = boundsOf(oldPoints);
-      const oldCenter = pointFrom<GlobalPoint>(
-        element.x + (oldMinX + oldMaxX) / 2,
-        element.y + (oldMinY + oldMaxY) / 2,
-      );
-      const oldP0Scene = pointRotateRads(
-        pointFrom<GlobalPoint>(element.x + p0[0], element.y + p0[1]),
-        oldCenter,
-        element.angle,
-      );
-
-      const [newMinX, newMinY, newMaxX, newMaxY] = boundsOf(newPoints);
-      const newCenter = pointFrom<GlobalPoint>(
-        nextX + (newMinX + newMaxX) / 2,
-        nextY + (newMinY + newMaxY) / 2,
-      );
-      const newP0Scene = pointRotateRads(
-        pointFrom<GlobalPoint>(nextX, nextY),
-        newCenter,
-        element.angle,
-      );
-
-      nextX += oldP0Scene[0] - newP0Scene[0];
-      nextY += oldP0Scene[1] - newP0Scene[1];
-    }
-
-    const engChanged = eng !== getEngineeringData(element);
-    const hasOverrideText =
-      "overrideText" in eng && eng.overrideText !== undefined;
-    let nextCustomData = element.customData;
-    if (engChanged || hasOverrideText) {
-      let nextEng = eng;
-      if (hasOverrideText) {
-        const { overrideText: _removed, ...restEng } = eng;
-        nextEng = restEng;
-      }
-      nextCustomData = {
-        ...element.customData,
-        engineering: nextEng,
-      };
-    }
-
-    this.app.store.scheduleCapture();
-    if (unbindEnd && isArrowElement(element) && element.endBinding) {
-      unbindBindingElement(element, "end", this.app.scene);
-    }
-    const updated = this.app.scene.mutateElement(element, {
-      x: nextX,
-      y: nextY,
-      points: newPoints,
-      ...getSizeFromPoints(newPoints),
-      ...(engChanged || hasOverrideText ? { customData: nextCustomData } : {}),
-    });
-
-    if (
-      this.app.state.selectedLinearElement?.elementId === element.id &&
-      isNonDeletedElement(updated)
-    ) {
-      this.app.setState({
-        selectedLinearElement: new LinearElementEditor(
-          updated,
-          this.app.scene.getNonDeletedElementsMap(),
-        ),
-      });
-    }
-
-    this.editingDimensionId = null;
-    this.notify();
-    if (focusCanvas) {
-      this.app.focusContainer();
-    }
-  };
 
   public subscribe = (cb: () => void): (() => void) => {
     this.listeners.add(cb);
@@ -1122,41 +479,16 @@ export class AppEngineering {
     this.listeners.forEach((cb) => cb());
   };
 
-  public subscribeCursor = (cb: () => void): (() => void) => {
-    this.cursorListeners.add(cb);
-    return () => {
-      this.cursorListeners.delete(cb);
-    };
-  };
+  public subscribeCursor = (cb: () => void): (() => void) =>
+    this.caches.subscribeCursor(cb);
 
   public getCursorScenePos = (): readonly [number, number] | null =>
-    this.cursorScenePos;
+    this.caches.getCursorScenePos();
 
-  private notifyCursor = (): void => {
-    for (const cb of this.cursorListeners) {
-      cb();
-    }
-  };
+  public setCursorScenePos = (x: number, y: number): void =>
+    this.caches.setCursorScenePos(x, y);
 
-  public setCursorScenePos = (x: number, y: number): void => {
-    const prev = this.cursorScenePos;
-    if (
-      prev &&
-      Math.abs(prev[0] - x) <= 0.01 &&
-      Math.abs(prev[1] - y) <= 0.01
-    ) {
-      return;
-    }
-    this.cursorScenePos = [x, y];
-    this.notifyCursor();
-  };
-
-  public clearCursorScenePos = (): void => {
-    if (this.cursorScenePos !== null) {
-      this.cursorScenePos = null;
-      this.notifyCursor();
-    }
-  };
+  public clearCursorScenePos = (): void => this.caches.clearCursorScenePos();
 
   public hasPendingGesture = (): boolean =>
     Boolean(this.dragState || this.angularState || this.leaderState);
@@ -1166,6 +498,28 @@ export class AppEngineering {
     tool === "pid_symbol" ||
     tool === "cg_marker" ||
     tool === "cp_marker";
+
+  private resolveActiveSchematicSymbol = (
+    tool: ToolType | "custom",
+  ): SchematicSymbolDefinition | undefined => {
+    if (tool === "electrical_symbol") {
+      return this.pendingElectricalSymbolId
+        ? getElectricalSymbolById(
+            this.pendingElectricalSymbolId,
+            this.getElectricalStandard(),
+          )
+        : undefined;
+    }
+    if (tool === "pid_symbol") {
+      return this.pendingPidSymbolId
+        ? getPidSymbolById(this.pendingPidSymbolId)
+        : undefined;
+    }
+    if (tool === "cg_marker" || tool === "cp_marker") {
+      return getAerospaceMarkerById(tool);
+    }
+    return undefined;
+  };
 
   public clearHoverPreview = (): void => {
     const hadHover = Boolean(
@@ -1354,123 +708,13 @@ export class AppEngineering {
     return [gx, gy];
   };
 
-  private getSymbolPortGrid = (): {
-    ports: readonly [number, number][];
-    cells: Map<string, [number, number][]>;
-  } => {
-    const nonce = this.app.scene.getSceneNonce();
-    if (nonce !== undefined && this.symbolPortGridCache?.nonce === nonce) {
-      return this.symbolPortGridCache;
-    }
-
-    const ports: [number, number][] = [];
-    const cells = new Map<string, [number, number][]>();
-
-    for (const el of this.app.scene.getNonDeletedElements()) {
-      if (getEngineeringData(el)?.kind !== "symbol_port") {
-        continue;
-      }
-      const px = el.x + el.width / 2;
-      const py = el.y + el.height / 2;
-      const point: [number, number] = [px, py];
-      ports.push(point);
-
-      const cx = Math.floor(px / SYMBOL_PORT_GRID_CELL_SIZE);
-      const cy = Math.floor(py / SYMBOL_PORT_GRID_CELL_SIZE);
-      const key = getSymbolPortCellKey(cx, cy);
-      const bucket = cells.get(key);
-      if (bucket) {
-        bucket.push(point);
-      } else {
-        cells.set(key, [point]);
-      }
-    }
-
-    const result = { ports, cells };
-    if (nonce !== undefined) {
-      this.symbolPortGridCache = { nonce, ...result };
-    }
-    return result;
-  };
-
   public findNearestSymbolPort = (
     x: number,
     y: number,
-  ): [number, number] | null => {
-    const { ports, cells } = this.getSymbolPortGrid();
-    if (ports.length === 0) {
-      return null;
-    }
+  ): [number, number] | null => this.caches.findNearestSymbolPort(x, y);
 
-    const threshold = 14 / this.app.state.zoom.value;
-    let bestPort: [number, number] | null = null;
-    let bestDistSq = threshold * threshold;
-
-    const minCx = Math.floor((x - threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
-    const maxCx = Math.floor((x + threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
-    const minCy = Math.floor((y - threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
-    const maxCy = Math.floor((y + threshold) / SYMBOL_PORT_GRID_CELL_SIZE);
-    const cellCount = (maxCx - minCx + 1) * (maxCy - minCy + 1);
-
-    if (cellCount > ports.length) {
-      for (const point of ports) {
-        const dx = point[0] - x;
-        const dy = point[1] - y;
-        const distSq = dx * dx + dy * dy;
-        if (distSq <= bestDistSq) {
-          bestDistSq = distSq;
-          bestPort = point;
-        }
-      }
-      return bestPort;
-    }
-
-    for (let cx = minCx; cx <= maxCx; cx++) {
-      for (let cy = minCy; cy <= maxCy; cy++) {
-        const bucket = cells.get(getSymbolPortCellKey(cx, cy));
-        if (!bucket) {
-          continue;
-        }
-        for (const point of bucket) {
-          const dx = point[0] - x;
-          const dy = point[1] - y;
-          const distSq = dx * dx + dy * dy;
-          if (distSq <= bestDistSq) {
-            bestDistSq = distSq;
-            bestPort = point;
-          }
-        }
-      }
-    }
-
-    return bestPort;
-  };
-
-  public getNextPidDesignator = (symbolId: PidSymbolId): string => {
-    const nonce = this.app.scene.getSceneNonce();
-    if (nonce === undefined) {
-      return getNextPidDesignator(
-        this.app.scene.getNonDeletedElements(),
-        symbolId,
-      );
-    }
-
-    if (this.pidDesignatorCache?.nonce === nonce) {
-      const cached = this.pidDesignatorCache.values.get(symbolId);
-      if (cached !== undefined) {
-        return cached;
-      }
-    } else {
-      this.pidDesignatorCache = { nonce, values: new Map() };
-    }
-
-    const designator = getNextPidDesignator(
-      this.app.scene.getNonDeletedElements(),
-      symbolId,
-    );
-    this.pidDesignatorCache.values.set(symbolId, designator);
-    return designator;
-  };
+  public getNextPidDesignator = (symbolId: PidSymbolId): string =>
+    this.caches.getNextPidDesignator(symbolId);
 
   public handlePointerDown = (
     event: React.PointerEvent<HTMLElement>,
@@ -1558,7 +802,9 @@ export class AppEngineering {
               engineering: {
                 kind: "dimension_angular",
                 arcRadius: 40,
-                ...(this.angularUseLargerAngle ? { useLargerAngle: true } : {}),
+                ...(this.isAngularUseLargerAngle()
+                  ? { useLargerAngle: true }
+                  : {}),
               },
             },
           });
@@ -2204,17 +1450,7 @@ export class AppEngineering {
         };
       }
       if (tool === "electrical_symbol" || tool === "pid_symbol") {
-        const symbol =
-          tool === "electrical_symbol"
-            ? this.pendingElectricalSymbolId
-              ? getElectricalSymbolById(
-                  this.pendingElectricalSymbolId,
-                  this.getElectricalStandard(),
-                )
-              : undefined
-            : this.pendingPidSymbolId
-            ? getPidSymbolById(this.pendingPidSymbolId)
-            : undefined;
+        const symbol = this.resolveActiveSchematicSymbol(tool);
         if (symbol) {
           const isDragged = span >= SCHEMATIC_DRAG_THRESHOLD;
           let layout = isDragged
@@ -2226,7 +1462,7 @@ export class AppEngineering {
               );
           if (
             tool === "pid_symbol" &&
-            this.pidLabelsEnabled &&
+            this.getPidLabelsEnabled() &&
             this.pendingPidSymbolId
           ) {
             const designator = this.getNextPidDesignator(
@@ -2245,7 +1481,7 @@ export class AppEngineering {
         }
       }
       if (tool === "cg_marker" || tool === "cp_marker") {
-        const marker = getAerospaceMarkerById(tool);
+        const marker = this.resolveActiveSchematicSymbol(tool);
         if (marker) {
           const layout = computeAnchoredSchematicLayout(
             marker,
@@ -2278,7 +1514,7 @@ export class AppEngineering {
         vertex,
         hover,
         40,
-        this.angularUseLargerAngle,
+        this.isAngularUseLargerAngle(),
       );
       return {
         kind: "angular",
@@ -2314,21 +1550,7 @@ export class AppEngineering {
       this.isSymbolPlacementTool(this.app.state.activeTool.type)
     ) {
       const activeToolType = this.app.state.activeTool.type;
-      const symbol =
-        activeToolType === "electrical_symbol"
-          ? this.pendingElectricalSymbolId
-            ? getElectricalSymbolById(
-                this.pendingElectricalSymbolId,
-                this.getElectricalStandard(),
-              )
-            : undefined
-          : activeToolType === "pid_symbol"
-          ? this.pendingPidSymbolId
-            ? getPidSymbolById(this.pendingPidSymbolId)
-            : undefined
-          : activeToolType === "cg_marker" || activeToolType === "cp_marker"
-          ? getAerospaceMarkerById(activeToolType)
-          : undefined;
+      const symbol = this.resolveActiveSchematicSymbol(activeToolType);
       if (symbol) {
         let layout = computeAnchoredSchematicLayout(
           symbol,
@@ -2337,7 +1559,7 @@ export class AppEngineering {
         );
         if (
           activeToolType === "pid_symbol" &&
-          this.pidLabelsEnabled &&
+          this.getPidLabelsEnabled() &&
           this.pendingPidSymbolId
         ) {
           const designator = this.getNextPidDesignator(this.pendingPidSymbolId);
@@ -2496,392 +1718,61 @@ export class AppEngineering {
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
-  ): void => {
-    const symbol = getElectricalSymbolById(
+  ): void =>
+    this.schematicInserter.insertElectricalSymbol(
       symbolId,
-      this.getElectricalStandard(),
+      point,
+      autoConnectPorts,
+      anchorMode,
     );
-    if (symbol) {
-      this.insertSchematicSymbol(
-        symbol,
-        point,
-        undefined,
-        autoConnectPorts,
-        anchorMode,
-      );
-    }
-  };
 
   public insertDraggedElectricalSymbol = (
     symbolId: ElectricalSymbolId,
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
-  ): void => {
-    const symbol = getElectricalSymbolById(
+  ): void =>
+    this.schematicInserter.insertDraggedElectricalSymbol(
       symbolId,
-      this.getElectricalStandard(),
+      start,
+      end,
+      autoConnectPorts,
     );
-    if (symbol) {
-      this.insertSchematicLayout(
-        computeDraggedSchematicLayout(symbol, start, end),
-        false,
-        symbol.id,
-        undefined,
-        autoConnectPorts,
-      );
-    }
-  };
 
   public insertPidSymbol = (
     symbolId: PidSymbolId,
     point?: [number, number],
     autoConnectPorts = true,
     anchorMode: "center" | "anchor" = "center",
-  ): void => {
-    const symbol = getPidSymbolById(symbolId);
-    if (symbol) {
-      const labelDesignator = this.pidLabelsEnabled
-        ? this.getNextPidDesignator(symbolId)
-        : undefined;
-      this.insertSchematicSymbol(
-        symbol,
-        point,
-        labelDesignator,
-        autoConnectPorts,
-        anchorMode,
-      );
-    }
-  };
+  ): void =>
+    this.schematicInserter.insertPidSymbol(
+      symbolId,
+      point,
+      autoConnectPorts,
+      anchorMode,
+    );
 
   public insertDraggedPidSymbol = (
     symbolId: PidSymbolId,
     start: [number, number],
     end: [number, number],
     autoConnectPorts = true,
-  ): void => {
-    const symbol = getPidSymbolById(symbolId);
-    if (symbol) {
-      const labelDesignator = this.pidLabelsEnabled
-        ? this.getNextPidDesignator(symbolId)
-        : undefined;
-      this.insertSchematicLayout(
-        computeDraggedSchematicLayout(symbol, start, end),
-        false,
-        symbol.id,
-        labelDesignator,
-        autoConnectPorts,
-      );
-    }
-  };
+  ): void =>
+    this.schematicInserter.insertDraggedPidSymbol(
+      symbolId,
+      start,
+      end,
+      autoConnectPorts,
+    );
 
   public insertAerospaceMarker = (
     markerId: AerospaceMarkerId,
     point?: [number, number],
     anchorMode: "center" | "anchor" = "center",
-  ): void => {
-    const marker = getAerospaceMarkerById(markerId);
-    if (marker) {
-      this.insertSchematicSymbol(marker, point, undefined, false, anchorMode);
-    }
-  };
-
-  private hasDirectPortConnection = (
-    portAId: string,
-    portBId: string,
-    elementsMap: NonDeletedSceneElementsMap,
-  ): boolean => {
-    const portA = elementsMap.get(portAId);
-    if (!portA?.boundElements) {
-      return false;
-    }
-    for (const bound of portA.boundElements) {
-      if (bound.type !== "arrow") {
-        continue;
-      }
-      const arrow = elementsMap.get(bound.id);
-      if (!isArrowElement(arrow)) {
-        continue;
-      }
-      const startId = arrow.startBinding?.elementId;
-      const endId = arrow.endBinding?.elementId;
-      if (
-        (startId === portAId && endId === portBId) ||
-        (startId === portBId && endId === portAId)
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  private createPortJoinWire = (
-    portA: NonDeleted<ExcalidrawBindableElement>,
-    portB: NonDeleted<ExcalidrawBindableElement>,
-  ): ExcalidrawArrowElement => {
-    const ax = portA.x + portA.width / 2;
-    const ay = portA.y + portA.height / 2;
-    const bx = portB.x + portB.width / 2;
-    const by = portB.y + portB.height / 2;
-    const dx = bx - ax;
-    const dy = by - ay;
-    const {
-      currentItemArrowType,
-      currentItemStartArrowhead,
-      currentItemEndArrowhead,
-    } = this.wireArrowPrefs;
-    const elbowed = currentItemArrowType === ARROW_TYPE.elbow;
-    const roundness =
-      currentItemArrowType === ARROW_TYPE.round
-        ? { type: ROUNDNESS.PROPORTIONAL_RADIUS }
-        : null;
-    const points: LocalPoint[] =
-      elbowed && Math.abs(dx) >= 1e-3 && Math.abs(dy) >= 1e-3
-        ? [
-            pointFrom<LocalPoint>(0, 0),
-            pointFrom<LocalPoint>(dx, 0),
-            pointFrom<LocalPoint>(dx, dy),
-          ]
-        : [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(dx, dy)];
-
-    const wire = newArrowElement({
-      type: "arrow",
-      x: ax,
-      y: ay,
-      points,
-      ...getSizeFromPoints(points),
-      strokeColor: this.app.state.currentItemStrokeColor,
-      backgroundColor: "transparent",
-      fillStyle: this.app.state.currentItemFillStyle,
-      strokeWidth: this.app.getCurrentItemStrokeWidth("line"),
-      strokeStyle: this.app.state.currentItemStrokeStyle,
-      roughness: this.app.state.currentItemRoughness,
-      opacity: this.app.state.currentItemOpacity,
-      roundness,
-      elbowed,
-      startArrowhead: currentItemStartArrowhead,
-      endArrowhead: currentItemEndArrowhead,
-      groupIds: [],
-      locked: false,
-      customData: {
-        engineering: {
-          kind: "wire",
-        },
-      },
-    });
-
-    this.app.insertNewElement(wire);
-    const elementsMap = this.app.scene.getNonDeletedElementsMap();
-    const latestWire = (elementsMap.get(wire.id) ?? wire) as typeof wire;
-    const latestPortA = (elementsMap.get(portA.id) ?? portA) as typeof portA;
-    const latestPortB = (elementsMap.get(portB.id) ?? portB) as typeof portB;
-    bindBindingElementToFixedPoint(
-      latestWire,
-      latestPortA,
-      "start",
-      [0.5001, 0.5001],
-      this.app.scene,
-      "inside",
-    );
-    bindBindingElementToFixedPoint(
-      latestWire,
-      latestPortB,
-      "end",
-      [0.5001, 0.5001],
-      this.app.scene,
-      "inside",
-    );
-    return latestWire;
-  };
-
-  private connectSymbolPortsToExisting = (
-    ports: readonly ExcalidrawElement[],
-    excludedIds?: ReadonlySet<string>,
-  ): number => {
-    const threshold = Math.min(
-      12,
-      10 / Math.max(this.app.state.zoom.value, 0.25),
-    );
-    const portIds = new Set(ports.map((p) => p.id));
-    let elementsMap = this.app.scene.getNonDeletedElementsMap();
-    const candidatePorts = this.app.scene
-      .getNonDeletedElements()
-      .filter(
-        (el) =>
-          isBindableElement(el) &&
-          getEngineeringData(el)?.kind === "symbol_port" &&
-          !portIds.has(el.id) &&
-          !excludedIds?.has(el.id),
-      );
-    if (candidatePorts.length === 0) {
-      return 0;
-    }
-
-    let createdCount = 0;
-    for (const rawPort of ports) {
-      const port = elementsMap.get(rawPort.id);
-      if (!port || !isBindableElement(port)) {
-        continue;
-      }
-      const px = port.x + port.width / 2;
-      const py = port.y + port.height / 2;
-      const portGroups = new Set(port.groupIds);
-
-      let bestCandidate: NonDeleted<ExcalidrawBindableElement> | null = null;
-      let bestDist = threshold;
-      for (const rawCandidate of candidatePorts) {
-        const candidate = elementsMap.get(rawCandidate.id);
-        if (
-          !candidate ||
-          !isBindableElement(candidate) ||
-          candidate.groupIds.some((gid) => portGroups.has(gid))
-        ) {
-          continue;
-        }
-        const cx = candidate.x + candidate.width / 2;
-        const cy = candidate.y + candidate.height / 2;
-        const dist = Math.hypot(cx - px, cy - py);
-        if (dist <= bestDist) {
-          bestDist = dist;
-          bestCandidate = candidate;
-        }
-      }
-
-      if (
-        bestCandidate &&
-        !this.hasDirectPortConnection(bestCandidate.id, port.id, elementsMap)
-      ) {
-        this.createPortJoinWire(bestCandidate, port);
-        createdCount += 1;
-        elementsMap = this.app.scene.getNonDeletedElementsMap();
-      }
-    }
-
-    return createdCount;
-  };
+  ): void =>
+    this.schematicInserter.insertAerospaceMarker(markerId, point, anchorMode);
 
   public connectMovedSymbolPorts = (
     movedElements: readonly ExcalidrawElement[],
-  ): number => {
-    const movedPorts = movedElements.filter(
-      (el) =>
-        isBindableElement(el) && getEngineeringData(el)?.kind === "symbol_port",
-    );
-    if (movedPorts.length === 0) {
-      return 0;
-    }
-    const movedIds = new Set(movedElements.map((el) => el.id));
-    const createdCount = this.connectSymbolPortsToExisting(
-      movedPorts,
-      movedIds,
-    );
-    if (createdCount > 0) {
-      this.app.store.scheduleCapture();
-      this.notify();
-    }
-    return createdCount;
-  };
-
-  private insertSchematicSymbol = (
-    symbol: SchematicSymbolDefinition,
-    point?: [number, number],
-    pidLabelDesignator?: string,
-    autoConnectPorts = true,
-    anchorMode: "center" | "anchor" = "center",
-  ): void => {
-    let layout: ResolvedSchematicLayout;
-    if (point) {
-      layout =
-        anchorMode === "anchor"
-          ? computeAnchoredSchematicLayout(
-              symbol,
-              point,
-              this.getSymbolPlacementRotation(),
-            )
-          : computeClickSchematicLayout(
-              symbol,
-              point[0] - symbol.width / 2,
-              point[1] - symbol.height / 2,
-              this.getSymbolPlacementRotation(),
-            );
-    } else {
-      const center = viewportCoordsToSceneCoords(
-        {
-          clientX: this.app.state.offsetLeft + this.app.state.width / 2,
-          clientY: this.app.state.offsetTop + this.app.state.height / 2,
-        },
-        this.app.state,
-      );
-      const stagger = (this.symbolInsertCount % 5) * 18;
-      this.symbolInsertCount += 1;
-      layout = computeClickSchematicLayout(
-        symbol,
-        center.x - symbol.width / 2 + stagger,
-        center.y - symbol.height / 2 + stagger,
-        this.getSymbolPlacementRotation(),
-      );
-    }
-    this.insertSchematicLayout(
-      layout,
-      !point,
-      symbol.id,
-      pidLabelDesignator,
-      autoConnectPorts,
-    );
-  };
-
-  private insertSchematicLayout = (
-    layout: ResolvedSchematicLayout,
-    revertToSelection: boolean,
-    symbolId?: string,
-    pidLabelDesignator?: string,
-    autoConnectPorts = true,
-  ): void => {
-    const effectiveLayout = pidLabelDesignator
-      ? applyPidLabelToLayout(layout, pidLabelDesignator)
-      : layout;
-    const {
-      elements: created,
-      ports: createdPorts,
-      groupId,
-    } = buildSchematicElementsFromLayout({
-      layout: effectiveLayout,
-      symbolId,
-      strokeColor: this.app.state.currentItemStrokeColor,
-      strokeWidth: this.app.getCurrentItemStrokeWidth("line"),
-      roughness: this.app.state.currentItemRoughness,
-      opacity: this.app.state.currentItemOpacity,
-      fillStyle: this.app.state.currentItemFillStyle,
-      renderEnvironment: this.app.renderEnvironment,
-    });
-
-    if (created.length === 0) {
-      return;
-    }
-
-    const selectedElementIds = created.reduce(
-      (acc: Record<string, true>, el) => {
-        acc[el.id] = true;
-        return acc;
-      },
-      {},
-    );
-
-    this.app.insertNewElements(created);
-    if (autoConnectPorts && createdPorts.length > 0) {
-      this.connectSymbolPortsToExisting(
-        createdPorts,
-        new Set(created.map((el) => el.id)),
-      );
-    }
-    if (revertToSelection) {
-      this.app.setActiveTool({ type: "selection" });
-    }
-    this.app.setState({
-      selectedElementIds,
-      selectedGroupIds: { [groupId]: true },
-    });
-    this.app.store.scheduleCapture();
-    this.notify();
-  };
+  ): number => this.schematicInserter.connectMovedSymbolPorts(movedElements);
 }

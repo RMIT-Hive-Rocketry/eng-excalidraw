@@ -234,7 +234,51 @@ export class AppEngineering {
   };
   private savedStandardArrowPrefs: ArrowPrefsSnapshot | null = null;
 
+  private scaleFlashActive = false;
+  private scaleFlashToken = 0;
+  private scaleFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private hasFlashedScaleForLinearDim = false;
+
   constructor(private app: App) {}
+
+  public isScaleBoxFlashing = (): boolean => this.scaleFlashActive;
+
+  public getScaleFlashToken = (): number => this.scaleFlashToken;
+
+  public clearScaleBoxFlash = (): void => {
+    if (this.scaleFlashTimer !== null) {
+      clearTimeout(this.scaleFlashTimer);
+      this.scaleFlashTimer = null;
+    }
+    if (this.scaleFlashActive) {
+      this.scaleFlashActive = false;
+      this.notify();
+    }
+  };
+
+  public triggerScaleBoxFlash = (): void => {
+    if (this.scaleFlashTimer !== null) {
+      clearTimeout(this.scaleFlashTimer);
+      this.scaleFlashTimer = null;
+    }
+    this.scaleFlashToken += 1;
+    this.scaleFlashActive = true;
+    this.scaleFlashTimer = setTimeout(() => {
+      this.scaleFlashTimer = null;
+      if (this.scaleFlashActive) {
+        this.scaleFlashActive = false;
+        this.notify();
+      }
+    }, 1800);
+    this.notify();
+  };
+
+  public notifyLinearDimensionToolSelected = (): void => {
+    if (!this.hasFlashedScaleForLinearDim) {
+      this.hasFlashedScaleForLinearDim = true;
+      this.triggerScaleBoxFlash();
+    }
+  };
 
   public getArrowPrefPatchForToolSwitch = (
     prevToolType: string,
@@ -410,18 +454,7 @@ export class AppEngineering {
 
     if (!isDrawingScaleCalibrated(this.app.state.engineeringScale)) {
       this.stopEditingLinearDimension();
-      this.app.setToast({
-        message: t("engineering.calibrateScaleBeforeEditToast"),
-        closable: true,
-        duration: 5000,
-        action: {
-          label: t("toolBar.calibrate_scale"),
-          onClick: () => {
-            this.app.setActiveTool({ type: "calibrate_scale" });
-            this.app.focusContainer();
-          },
-        },
-      });
+      this.triggerScaleBoxFlash();
       return true;
     }
 

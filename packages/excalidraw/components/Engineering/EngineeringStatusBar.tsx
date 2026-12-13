@@ -1,11 +1,14 @@
 import clsx from "clsx";
 
+import { useSyncExternalStore } from "react";
+
 import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
 import { actionToggleCleanCadPreset } from "../../actions";
 import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import {
+  useApp,
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
@@ -13,9 +16,26 @@ import {
 import "./Engineering.scss";
 
 export const EngineeringStatusBar = () => {
+  const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
   const actionManager = useExcalidrawActionManager();
+  const isScaleFlashing = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.isScaleBoxFlashing,
+  );
+  const scaleFlashToken = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getScaleFlashToken,
+  );
+
+  const scaleLabel =
+    appState.engineeringScale.pixelsPerUnit === 1 &&
+    appState.engineeringScale.unit === "px"
+      ? "Scale: 1:1 px"
+      : `Scale: ${appState.engineeringScale.pixelsPerUnit.toFixed(1)}px/${
+          appState.engineeringScale.unit
+        }`;
 
   return (
     <div
@@ -24,23 +44,23 @@ export const EngineeringStatusBar = () => {
     >
       <button
         type="button"
-        className="engineering-status-bar__chip"
+        className={clsx("engineering-status-bar__chip", {
+          "is-flashing": isScaleFlashing,
+        })}
         title={t("engineering.calibrateScaleTooltip")}
-        onClick={() =>
+        onClick={() => {
+          app.engineering.clearScaleBoxFlash();
           setAppState({
             openSidebar: {
               name: DEFAULT_SIDEBAR.name,
               tab: ENGINEERING_SIDEBAR_TAB,
             },
-          })
-        }
+          });
+        }}
+        data-flash-token={scaleFlashToken}
         data-testid="engineering-status-scale-btn"
       >
-        {appState.engineeringScale.pixelsPerUnit === 1
-          ? `1:1 ${appState.engineeringScale.unit}`
-          : `${appState.engineeringScale.pixelsPerUnit.toFixed(1)} px/${
-              appState.engineeringScale.unit
-            }`}
+        {scaleLabel}
       </button>
       <span className="engineering-status-bar__divider" />
       <button

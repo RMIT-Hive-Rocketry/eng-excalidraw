@@ -5831,6 +5831,13 @@ class App extends React.Component<AppProps, AppState> {
       this.state,
     );
 
+    if (
+      nextActiveTool.type === "dimension_linear" &&
+      this.state.activeTool.type !== "dimension_linear"
+    ) {
+      this.engineering.notifyLinearDimensionToolSelected();
+    }
+
     this.setState((prevState) => {
       const commonResets = {
         snapLines: prevState.snapLines.length ? [] : prevState.snapLines,

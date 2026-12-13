@@ -153,12 +153,38 @@
         color: var(--color-surface-lowest);
         border-color: var(--color-primary);
       }
+
+      &.is-flashing {
+        animation: engineering-scale-flash 0.6s ease-in-out 3;
+
+        @media (prefers-reduced-motion: reduce) {
+          animation: none;
+          background: var(--color-surface-primary-container);
+          border-color: var(--color-primary);
+          box-shadow: 0 0 0 2px var(--color-primary);
+        }
+      }
     }
 
     &__divider {
       width: 1px;
       height: 14px;
       background: var(--default-border-color);
+    }
+  }
+
+  @keyframes engineering-scale-flash {
+    0%,
+    100% {
+      background: transparent;
+      border-color: var(--default-border-color);
+      box-shadow: none;
+    }
+
+    50% {
+      background: var(--color-surface-primary-container);
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 2px var(--color-primary);
     }
   }
 

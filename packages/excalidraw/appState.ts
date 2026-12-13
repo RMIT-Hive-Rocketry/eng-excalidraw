@@ -15,7 +15,7 @@ import {
   DEFAULT_STICKY_NOTE_BG,
 } from "@excalidraw/common";
 
-import { DEFAULT_DRAWING_SCALE } from "@excalidraw/engineering";
+import { getEstimatedScreenDrawingScale } from "@excalidraw/engineering";
 
 import type {
   ActiveTool,
@@ -138,7 +138,7 @@ export const getDefaultAppState = (
     engineeringGridMode: "cartesian",
     engineeringCadPresetActive: false,
     engineeringSavedSketchyPrefs: null,
-    engineeringScale: { ...DEFAULT_DRAWING_SCALE },
+    engineeringScale: getEstimatedScreenDrawingScale(ownerWindow?.document),
     engineeringBalloonCounter: 1,
     engineeringBalloonPrefix: "",
     engineeringBalloonStyle: "numeric",

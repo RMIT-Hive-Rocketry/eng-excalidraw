@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   computeScaleBarSpec,
   DEFAULT_DRAWING_SCALE,
+  DEFAULT_SCREEN_PIXELS_PER_MM,
+  estimateScreenPixelsPerMm,
   formatAngleValue,
   formatLinearValue,
   formatRadialValue,
+  getEstimatedScreenDrawingScale,
   pxToWorld,
   sanitizeDrawingScale,
   worldToPx,
@@ -55,7 +58,20 @@ describe("scale & units", () => {
     expect(spec.label).toContain("cm");
   });
 
-  it("sanitizes invalid drawing scale input", () => {
+  it("sanitizes invalid drawing scale input and estimates default screen scale", () => {
+    expect(DEFAULT_SCREEN_PIXELS_PER_MM).toBe(3.78);
+    expect(DEFAULT_DRAWING_SCALE).toEqual({
+      pixelsPerUnit: 3.78,
+      unit: "mm",
+      precision: 1,
+      showScaleBar: false,
+    });
+    expect(estimateScreenPixelsPerMm(undefined)).toBe(
+      DEFAULT_SCREEN_PIXELS_PER_MM,
+    );
+    expect(getEstimatedScreenDrawingScale(undefined)).toEqual(
+      DEFAULT_DRAWING_SCALE,
+    );
     expect(sanitizeDrawingScale(null)).toEqual(DEFAULT_DRAWING_SCALE);
     expect(
       sanitizeDrawingScale({
@@ -65,8 +81,8 @@ describe("scale & units", () => {
         showScaleBar: "yes",
       }),
     ).toEqual({
-      pixelsPerUnit: 1,
-      unit: "px",
+      pixelsPerUnit: DEFAULT_SCREEN_PIXELS_PER_MM,
+      unit: "mm",
       precision: 4,
       showScaleBar: false,
     });

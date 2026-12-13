@@ -356,12 +356,51 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
     expect(parseDimensionLengthInput("10 px", "mm")).toBeNull();
   });
 
-  it("alerts on uncalibrated dimension double-click and edits calibrated linear dimension length inline", async () => {
+  it("defaults scale to estimated screen size with 'Scale:' prefix, flashes scale box without popup, and edits linear dimension length inline", async () => {
     await render(<Excalidraw />);
+
+    // Default boot estimates real-world screen mm scale (~3.78 px/mm) and labels bottom scale box
+    expect(h.state.engineeringScale).toEqual({
+      pixelsPerUnit: 3.78,
+      unit: "mm",
+      precision: 1,
+      showScaleBar: false,
+    });
+    const scaleBtn = screen.getByTestId("engineering-status-scale-btn");
+    expect(scaleBtn.textContent).toBe("Scale: 3.8px/mm");
+    expect(scaleBtn.classList.contains("is-flashing")).toBe(false);
+
+    // Selecting linear dimension for the first time flashes bottom scale box with no dialog/toast popup
+    act(() => {
+      h.app.setActiveTool({ type: "dimension_linear" });
+    });
+    expect(h.state.toast).toBeNull();
+    expect(h.state.openDialog).toBeNull();
+    expect(h.app.engineering.isScaleBoxFlashing()).toBe(true);
+    expect(scaleBtn.classList.contains("is-flashing")).toBe(true);
+
+    // Clicking the flashing scale box clears the flash and opens the Engineering sidebar
+    fireEvent.click(scaleBtn);
+    expect(h.app.engineering.isScaleBoxFlashing()).toBe(false);
+    expect(scaleBtn.classList.contains("is-flashing")).toBe(false);
+    expect(h.state.openSidebar?.tab).toBe("engineering");
+
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+
     API.setAppState({
       width: 1200,
       height: 800,
+      openSidebar: null,
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 2,
+        showScaleBar: false,
+      },
     });
+    expect(scaleBtn.textContent).toBe("Scale: 1:1 px");
 
     const linearDim = newElementWith(
       API.createElement({
@@ -424,7 +463,8 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
 
     API.setElements([linearDim, radialDim, angularDim]);
 
-    // 1. Uncalibrated (unit === "px") double-click on linear, radial, and angular dims -> soft toast alert
+    // 1. Uncalibrated (unit === "px") double-click on linear, radial, and angular dims
+    //    flashes the bottom scale box instead of showing a toast popup
     for (const [el, hitX, hitY] of [
       [linearDim, 200, 152],
       [radialDim, 140, 260],
@@ -434,24 +474,19 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
         120 + 40 * Math.sin(Math.PI / 4),
       ],
     ] as const) {
+      act(() => {
+        h.app.engineering.clearScaleBoxFlash();
+      });
       API.setAppState({ toast: null });
       API.setSelectedElements([el]);
       mouse.doubleClickAt(hitX, hitY);
-      expect(h.state.toast?.message).toContain("Calibrate scale");
+      expect(h.state.toast).toBeNull();
+      expect(h.app.engineering.isScaleBoxFlashing()).toBe(true);
+      expect(scaleBtn.classList.contains("is-flashing")).toBe(true);
       expect(h.state.editingTextElement).toBeNull();
       expect(h.state.selectedLinearElement?.isEditing).toBeFalsy();
       expect(screen.queryByTestId("engineering-dim-label-editor")).toBeNull();
     }
-
-    // Calibrate scale action button inside toast activates calibrate_scale tool
-    const calibrateToastBtn = screen.getByRole("button", {
-      name: "Calibrate scale",
-    });
-    fireEvent.click(calibrateToastBtn);
-    expect(h.state.activeTool.type).toBe("calibrate_scale");
-    act(() => {
-      h.app.setActiveTool({ type: "selection" });
-    });
 
     // 2. Calibrate drawing scale (2 px/mm) and double-click linear dimension
     API.setAppState({

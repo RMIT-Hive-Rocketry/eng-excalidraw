@@ -277,4 +277,44 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
       expect(screen.getByText(group.caption)).toBeTruthy();
     }
   });
+
+  it("renders graphical version compatibility diagram in the JSON export dialog", async () => {
+    await render(<Excalidraw />);
+
+    act(() => {
+      API.setAppState({ openDialog: { name: "jsonExport" } });
+    });
+
+    const compatDiagram = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-testid="engineering-export-compat"]',
+      );
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+
+    expect(compatDiagram.closest(".ExportDialog--json")).toBeTruthy();
+    expect(screen.getByText("Excalidraw file compatibility")).toBeTruthy();
+    expect(screen.getByText("Works in both")).toBeTruthy();
+    expect(screen.getByText("eng-excalidraw only")).toBeTruthy();
+
+    expect(
+      screen.getByRole("img", { name: "Square with text in eng-excalidraw" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Square with text in standard Excalidraw",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Live linear dimension in eng-excalidraw",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Baked grouped primitives in standard Excalidraw",
+      }),
+    ).toBeTruthy();
+  });
 });

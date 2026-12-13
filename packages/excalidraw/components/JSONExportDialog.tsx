@@ -12,6 +12,7 @@ import { t } from "../i18n";
 
 import { Card } from "./Card";
 import { Dialog } from "./Dialog";
+import { ExportCompatDiagram } from "./Engineering/ExportCompatDiagram";
 import { IconButton } from "./IconButton";
 import { exportToFileIcon, LinkIcon } from "./icons";
 
@@ -96,6 +97,7 @@ const JSONExportModal = ({
         {exportOpts.renderCustomUI &&
           exportOpts.renderCustomUI(elements, appState, files, canvas)}
       </div>
+      <ExportCompatDiagram />
     </div>
   );
 };

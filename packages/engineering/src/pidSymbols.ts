@@ -33,6 +33,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 44],
       [100, 44],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 44],
+      endAnchor: [100, 44],
+      minSpan: 64,
+    },
     primitives: [
       {
         kind: "line",
@@ -93,6 +99,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 20],
       [100, 20],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 20],
+      endAnchor: [100, 20],
+      minSpan: 64,
+    },
     primitives: [
       {
         kind: "line",
@@ -147,6 +159,14 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [100, 56],
       [50, 0],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 56],
+      endAnchor: [100, 56],
+      startPortIndices: [0],
+      endPortIndices: [1],
+      minSpan: 64,
+    },
     primitives: [
       {
         kind: "rectangle",
@@ -214,6 +234,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 22],
       [100, 22],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 22],
+      endAnchor: [100, 22],
+      minSpan: 60,
+    },
     primitives: [
       {
         kind: "line",
@@ -269,6 +295,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 56],
       [100, 56],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 56],
+      endAnchor: [100, 56],
+      minSpan: 96,
+    },
     primitives: [
       {
         kind: "line",
@@ -347,6 +379,9 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [20, 84],
       [72, 42],
     ],
+    dragPlacement: {
+      mode: "rotate",
+    },
     primitives: [
       {
         kind: "line",
@@ -418,6 +453,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 24],
       [96, 24],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 24],
+      endAnchor: [96, 24],
+      minSpan: 52,
+    },
     primitives: [
       {
         kind: "line",
@@ -475,6 +516,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 24],
       [100, 24],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 24],
+      endAnchor: [100, 24],
+      minSpan: 64,
+    },
     primitives: [
       {
         kind: "line",
@@ -516,6 +563,9 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [0, 32],
       [96, 0],
     ],
+    dragPlacement: {
+      mode: "rotate",
+    },
     primitives: [
       {
         kind: "line",
@@ -559,6 +609,12 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [36, 0],
       [36, 120],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [36, 0],
+      endAnchor: [36, 120],
+      minSpan: 108,
+    },
     primitives: [
       {
         kind: "line",
@@ -619,6 +675,13 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     width: 56,
     height: 80,
     ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -651,6 +714,13 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     width: 56,
     height: 80,
     ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -683,6 +753,13 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
     width: 56,
     height: 80,
     ports: [[28, 80]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 80],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: true,
+      bodyRadius: 28,
+    },
     primitives: [
       {
         kind: "ellipse",
@@ -720,6 +797,14 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
       [52, 0],
       [52, 60],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 30],
+      endAnchor: [104, 30],
+      startPortIndices: [0],
+      endPortIndices: [1],
+      minSpan: 72,
+    },
     primitives: [
       {
         kind: "line",

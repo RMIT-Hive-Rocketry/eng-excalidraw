@@ -1,0 +1,637 @@
+import type {
+  ResolvedSchematicLayout,
+  ResolvedSchematicPrimitive,
+  SchematicDragPlacement,
+  SchematicSymbolDefinition,
+} from "./types";
+
+export const SCHEMATIC_DRAG_THRESHOLD = 12;
+
+const POINT_MATCH_EPSILON = 0.5;
+
+const distance = (a: readonly [number, number], b: readonly [number, number]) =>
+  Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+const isPointNear = (
+  a: readonly [number, number],
+  b: readonly [number, number],
+  eps = POINT_MATCH_EPSILON,
+): boolean => distance(a, b) <= eps;
+
+const isDirectionAligned = (
+  from: readonly [number, number],
+  to: readonly [number, number],
+  dir: readonly [number, number],
+): boolean => {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const len = Math.hypot(dx, dy);
+  if (len <= 1e-6) {
+    return false;
+  }
+  return (dx * dir[0] + dy * dir[1]) / len > 0.99;
+};
+
+const transformPoint = (
+  lx: number,
+  ly: number,
+  originLocal: readonly [number, number],
+  targetWorld: readonly [number, number],
+  theta: number,
+): [number, number] => {
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const rx = lx - originLocal[0];
+  const ry = ly - originLocal[1];
+  return [
+    targetWorld[0] + rx * cos - ry * sin,
+    targetWorld[1] + rx * sin + ry * cos,
+  ];
+};
+
+const estimateTextVisualCenter = (prim: {
+  x: number;
+  y: number;
+  text: string;
+  fontSize: number;
+  textAlign?: "left" | "center" | "right";
+  verticalAlign?: "top" | "middle" | "bottom";
+}): [number, number] => {
+  if (prim.textAlign === "center" && prim.verticalAlign === "middle") {
+    return [prim.x, prim.y];
+  }
+  return [
+    prim.x + prim.text.length * prim.fontSize * 0.3,
+    prim.y + prim.fontSize * 0.625,
+  ];
+};
+
+/**
+ * Snaps a dragged end point to exact horizontal or vertical alignment when
+ * within `toleranceDeg` of a cardinal axis and longer than the drag threshold.
+ */
+export const snapDragEndToOrthogonal = (
+  start: readonly [number, number],
+  current: readonly [number, number],
+  toleranceDeg = 4,
+): [number, number] => {
+  const dx = current[0] - start[0];
+  const dy = current[1] - start[1];
+  if (Math.hypot(dx, dy) < SCHEMATIC_DRAG_THRESHOLD) {
+    return [current[0], current[1]];
+  }
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  const tolRad = (toleranceDeg * Math.PI) / 180;
+  if (Math.atan2(absDy, absDx) <= tolRad) {
+    return [current[0], start[1]];
+  }
+  if (Math.atan2(absDx, absDy) <= tolRad) {
+    return [start[0], current[1]];
+  }
+  return [current[0], current[1]];
+};
+
+/**
+ * Produces the unmodified click-to-place layout anchored at `(originX, originY)`.
+ */
+export const computeClickSchematicLayout = (
+  symbol: SchematicSymbolDefinition,
+  originX: number,
+  originY: number,
+): ResolvedSchematicLayout => {
+  const primitives: ResolvedSchematicPrimitive[] = symbol.primitives.map(
+    (prim) => {
+      if (prim.kind === "line") {
+        return {
+          kind: "line",
+          points: prim.points.map(([px, py]) => [originX + px, originY + py]),
+          polygon: prim.polygon,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "rectangle") {
+        return {
+          kind: "rectangle",
+          cx: originX + prim.x + prim.width / 2,
+          cy: originY + prim.y + prim.height / 2,
+          width: prim.width,
+          height: prim.height,
+          angle: 0,
+          filled: prim.filled,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "ellipse") {
+        return {
+          kind: "ellipse",
+          cx: originX + prim.x + prim.width / 2,
+          cy: originY + prim.y + prim.height / 2,
+          width: prim.width,
+          height: prim.height,
+          angle: 0,
+          filled: prim.filled,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "arrow") {
+        return {
+          kind: "arrow",
+          points: prim.points.map(([px, py]) => [originX + px, originY + py]),
+        };
+      }
+      return {
+        kind: "text",
+        cx: originX + prim.x,
+        cy: originY + prim.y,
+        text: prim.text,
+        fontSize: prim.fontSize,
+        textAlign: prim.textAlign,
+        verticalAlign: prim.verticalAlign,
+        centeredAtPoint: false,
+      };
+    },
+  );
+
+  const ports: [number, number][] = symbol.ports.map(([px, py]) => [
+    originX + px,
+    originY + py,
+  ]);
+
+  return { primitives, ports };
+};
+
+const getDefaultDragPlacement = (
+  symbol: SchematicSymbolDefinition,
+): SchematicDragPlacement => {
+  if (symbol.dragPlacement) {
+    return symbol.dragPlacement;
+  }
+  if (symbol.ports.length >= 2) {
+    return {
+      mode: "inline",
+      startAnchor: symbol.ports[0],
+      endAnchor: symbol.ports[1],
+    };
+  }
+  return { mode: "rotate" };
+};
+
+const transformLayoutRigidly = (
+  symbol: SchematicSymbolDefinition,
+  localOrigin: readonly [number, number],
+  worldTarget: readonly [number, number],
+  theta: number,
+  localPointsOverride?: Map<number, [number, number][]>,
+  extraLocalLines: readonly {
+    points: readonly [number, number][];
+    strokeStyle?: "solid" | "dashed" | "dotted";
+  }[] = [],
+  localPorts: readonly [number, number][] = symbol.ports.map(([px, py]) => [
+    px,
+    py,
+  ]),
+): ResolvedSchematicLayout => {
+  const primitives: ResolvedSchematicPrimitive[] = symbol.primitives.map(
+    (prim, index) => {
+      if (prim.kind === "line") {
+        const sourcePoints = localPointsOverride?.get(index) ?? prim.points;
+        return {
+          kind: "line",
+          points: sourcePoints.map(([px, py]) =>
+            transformPoint(px, py, localOrigin, worldTarget, theta),
+          ),
+          polygon: prim.polygon,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "rectangle") {
+        const [cx, cy] = transformPoint(
+          prim.x + prim.width / 2,
+          prim.y + prim.height / 2,
+          localOrigin,
+          worldTarget,
+          theta,
+        );
+        return {
+          kind: "rectangle",
+          cx,
+          cy,
+          width: prim.width,
+          height: prim.height,
+          angle: theta,
+          filled: prim.filled,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "ellipse") {
+        const [cx, cy] = transformPoint(
+          prim.x + prim.width / 2,
+          prim.y + prim.height / 2,
+          localOrigin,
+          worldTarget,
+          theta,
+        );
+        return {
+          kind: "ellipse",
+          cx,
+          cy,
+          width: prim.width,
+          height: prim.height,
+          angle: Math.abs(prim.width - prim.height) < 1e-6 ? 0 : theta,
+          filled: prim.filled,
+          strokeStyle: prim.strokeStyle,
+        };
+      }
+      if (prim.kind === "arrow") {
+        return {
+          kind: "arrow",
+          points: prim.points.map(([px, py]) =>
+            transformPoint(px, py, localOrigin, worldTarget, theta),
+          ),
+        };
+      }
+      const [lcx, lcy] = estimateTextVisualCenter(prim);
+      const [cx, cy] = transformPoint(
+        lcx,
+        lcy,
+        localOrigin,
+        worldTarget,
+        theta,
+      );
+      return {
+        kind: "text",
+        cx,
+        cy,
+        text: prim.text,
+        fontSize: prim.fontSize,
+        textAlign: prim.textAlign,
+        verticalAlign: prim.verticalAlign,
+        centeredAtPoint: true,
+      };
+    },
+  );
+
+  for (const extra of extraLocalLines) {
+    primitives.push({
+      kind: "line",
+      points: extra.points.map(([px, py]) =>
+        transformPoint(px, py, localOrigin, worldTarget, theta),
+      ),
+      strokeStyle: extra.strokeStyle,
+    });
+  }
+
+  const ports: [number, number][] = localPorts.map(([px, py]) =>
+    transformPoint(px, py, localOrigin, worldTarget, theta),
+  );
+
+  return { primitives, ports };
+};
+
+/**
+ * Computes world-space geometry and port positions for a Falstad-style
+ * click-and-drag symbol placement from `start` to `end`.
+ */
+export const computeDraggedSchematicLayout = (
+  symbol: SchematicSymbolDefinition,
+  start: readonly [number, number],
+  end: readonly [number, number],
+): ResolvedSchematicLayout => {
+  const dragDx = end[0] - start[0];
+  const dragDy = end[1] - start[1];
+  const dragLen = Math.hypot(dragDx, dragDy);
+
+  if (dragLen < 1e-6) {
+    return computeClickSchematicLayout(
+      symbol,
+      start[0] - symbol.width / 2,
+      start[1] - symbol.height / 2,
+    );
+  }
+
+  const dragAngle = Math.atan2(dragDy, dragDx);
+  const dragMid: [number, number] = [
+    (start[0] + end[0]) / 2,
+    (start[1] + end[1]) / 2,
+  ];
+  const placement = getDefaultDragPlacement(symbol);
+
+  if (placement.mode === "rotate") {
+    const theta = dragAngle - (placement.referenceAngle ?? 0);
+    return transformLayoutRigidly(
+      symbol,
+      [symbol.width / 2, symbol.height / 2],
+      dragMid,
+      theta,
+    );
+  }
+
+  if (placement.mode === "inline") {
+    const { startAnchor, endAnchor } = placement;
+    const nativeDx = endAnchor[0] - startAnchor[0];
+    const nativeDy = endAnchor[1] - startAnchor[1];
+    const L0 = Math.hypot(nativeDx, nativeDy);
+    if (L0 < 1e-6) {
+      return computeClickSchematicLayout(
+        symbol,
+        dragMid[0] - symbol.width / 2,
+        dragMid[1] - symbol.height / 2,
+      );
+    }
+
+    const uLocal: [number, number] = [nativeDx / L0, nativeDy / L0];
+    const negULocal: [number, number] = [-uLocal[0], -uLocal[1]];
+    const nativeAngle = Math.atan2(nativeDy, nativeDx);
+    const theta = dragAngle - nativeAngle;
+    const localMid: [number, number] = [
+      (startAnchor[0] + endAnchor[0]) / 2,
+      (startAnchor[1] + endAnchor[1]) / 2,
+    ];
+    const effectiveLen = Math.max(dragLen, placement.minSpan ?? L0);
+    const ext = (effectiveLen - L0) / 2;
+
+    const startPortIndices = placement.startPortIndices ?? [0];
+    const endPortIndices = placement.endPortIndices ?? [1];
+    const startPortSet = new Set(startPortIndices);
+    const endPortSet = new Set(endPortIndices);
+    const handledPortIndices = new Set<number>();
+
+    const localPointsOverride = new Map<number, [number, number][]>();
+
+    symbol.primitives.forEach((prim, primIdx) => {
+      if (prim.kind !== "line" || prim.polygon || prim.points.length < 2) {
+        return;
+      }
+
+      const origFirst = prim.points[0];
+      const origSecond = prim.points[1];
+      const origLast = prim.points[prim.points.length - 1];
+      const origPrev = prim.points[prim.points.length - 2];
+
+      let nextPoints: [number, number][] | null = null;
+      const ensureMutable = () => {
+        if (!nextPoints) {
+          nextPoints = prim.points.map(([px, py]) => [px, py]);
+        }
+        return nextPoints;
+      };
+
+      // Check start vertex against original points before mutating
+      for (const pIdx of startPortIndices) {
+        const port = symbol.ports[pIdx];
+        if (
+          port &&
+          isPointNear(origFirst, port) &&
+          isDirectionAligned(origFirst, origSecond, uLocal)
+        ) {
+          ensureMutable()[0] = [
+            origFirst[0] - uLocal[0] * ext,
+            origFirst[1] - uLocal[1] * ext,
+          ];
+          handledPortIndices.add(pIdx);
+        }
+      }
+      for (const pIdx of endPortIndices) {
+        const port = symbol.ports[pIdx];
+        if (
+          port &&
+          isPointNear(origFirst, port) &&
+          isDirectionAligned(origFirst, origSecond, negULocal)
+        ) {
+          ensureMutable()[0] = [
+            origFirst[0] + uLocal[0] * ext,
+            origFirst[1] + uLocal[1] * ext,
+          ];
+          handledPortIndices.add(pIdx);
+        }
+      }
+
+      // Check end vertex against original points before mutating
+      const lastIdx = prim.points.length - 1;
+      for (const pIdx of endPortIndices) {
+        const port = symbol.ports[pIdx];
+        if (
+          port &&
+          isPointNear(origLast, port) &&
+          isDirectionAligned(origPrev, origLast, uLocal)
+        ) {
+          ensureMutable()[lastIdx] = [
+            origLast[0] + uLocal[0] * ext,
+            origLast[1] + uLocal[1] * ext,
+          ];
+          handledPortIndices.add(pIdx);
+        }
+      }
+      for (const pIdx of startPortIndices) {
+        const port = symbol.ports[pIdx];
+        if (
+          port &&
+          isPointNear(origLast, port) &&
+          isDirectionAligned(origPrev, origLast, negULocal)
+        ) {
+          ensureMutable()[lastIdx] = [
+            origLast[0] - uLocal[0] * ext,
+            origLast[1] - uLocal[1] * ext,
+          ];
+          handledPortIndices.add(pIdx);
+        }
+      }
+
+      if (nextPoints) {
+        localPointsOverride.set(primIdx, nextPoints);
+      }
+    });
+
+    const localPorts: [number, number][] = symbol.ports.map(([px, py], idx) => {
+      if (startPortSet.has(idx)) {
+        return [px - uLocal[0] * ext, py - uLocal[1] * ext];
+      }
+      if (endPortSet.has(idx)) {
+        return [px + uLocal[0] * ext, py + uLocal[1] * ext];
+      }
+      return [px, py];
+    });
+
+    const extraLocalLines: { points: readonly [number, number][] }[] = [];
+    if (ext > 0.5) {
+      symbol.ports.forEach((origPort, idx) => {
+        if (
+          (startPortSet.has(idx) || endPortSet.has(idx)) &&
+          !handledPortIndices.has(idx)
+        ) {
+          extraLocalLines.push({
+            points: [localPorts[idx], origPort],
+          });
+        }
+      });
+    }
+
+    return transformLayoutRigidly(
+      symbol,
+      localMid,
+      dragMid,
+      theta,
+      localPointsOverride,
+      extraLocalLines,
+      localPorts,
+    );
+  }
+
+  // Stem mode (e.g. Ground, PT, TT, FT)
+  const { terminalAnchor, bodyAnchor, keepBodyUpright, bodyRadius } = placement;
+  const stemDx = bodyAnchor[0] - terminalAnchor[0];
+  const stemDy = bodyAnchor[1] - terminalAnchor[1];
+  const L0 = Math.hypot(stemDx, stemDy);
+  if (L0 < 1e-6) {
+    return computeClickSchematicLayout(
+      symbol,
+      start[0] - symbol.width / 2,
+      start[1] - symbol.height / 2,
+    );
+  }
+
+  if (keepBodyUpright) {
+    const radius = bodyRadius ?? 28;
+    const uWorld: [number, number] = [dragDx / dragLen, dragDy / dragLen];
+    const effectiveLen =
+      dragLen >= radius + SCHEMATIC_DRAG_THRESHOLD ? dragLen : L0;
+    const bodyWorld: [number, number] = [
+      start[0] + uWorld[0] * effectiveLen,
+      start[1] + uWorld[1] * effectiveLen,
+    ];
+    const deltaX = bodyWorld[0] - bodyAnchor[0];
+    const deltaY = bodyWorld[1] - bodyAnchor[1];
+
+    const primitives: ResolvedSchematicPrimitive[] = symbol.primitives.map(
+      (prim) => {
+        if (
+          prim.kind === "line" &&
+          !prim.polygon &&
+          prim.points.length >= 2 &&
+          (isPointNear(prim.points[0], terminalAnchor) ||
+            isPointNear(prim.points[prim.points.length - 1], terminalAnchor))
+        ) {
+          return {
+            kind: "line",
+            points: [
+              [start[0], start[1]],
+              [
+                bodyWorld[0] - uWorld[0] * radius,
+                bodyWorld[1] - uWorld[1] * radius,
+              ],
+            ],
+            strokeStyle: prim.strokeStyle,
+          };
+        }
+        if (prim.kind === "line") {
+          return {
+            kind: "line",
+            points: prim.points.map(([px, py]) => [px + deltaX, py + deltaY]),
+            polygon: prim.polygon,
+            strokeStyle: prim.strokeStyle,
+          };
+        }
+        if (prim.kind === "rectangle") {
+          return {
+            kind: "rectangle",
+            cx: deltaX + prim.x + prim.width / 2,
+            cy: deltaY + prim.y + prim.height / 2,
+            width: prim.width,
+            height: prim.height,
+            angle: 0,
+            filled: prim.filled,
+            strokeStyle: prim.strokeStyle,
+          };
+        }
+        if (prim.kind === "ellipse") {
+          return {
+            kind: "ellipse",
+            cx: deltaX + prim.x + prim.width / 2,
+            cy: deltaY + prim.y + prim.height / 2,
+            width: prim.width,
+            height: prim.height,
+            angle: 0,
+            filled: prim.filled,
+            strokeStyle: prim.strokeStyle,
+          };
+        }
+        if (prim.kind === "arrow") {
+          return {
+            kind: "arrow",
+            points: prim.points.map(([px, py]) => [px + deltaX, py + deltaY]),
+          };
+        }
+        return {
+          kind: "text",
+          cx: deltaX + prim.x,
+          cy: deltaY + prim.y,
+          text: prim.text,
+          fontSize: prim.fontSize,
+          textAlign: prim.textAlign,
+          verticalAlign: prim.verticalAlign,
+          centeredAtPoint: false,
+        };
+      },
+    );
+
+    const ports: [number, number][] = symbol.ports.map(([px, py], idx) =>
+      idx === 0 || isPointNear([px, py], terminalAnchor)
+        ? [start[0], start[1]]
+        : [px + deltaX, py + deltaY],
+    );
+
+    return { primitives, ports };
+  }
+
+  // Rotating stem mode (e.g. Ground)
+  const uLocal: [number, number] = [stemDx / L0, stemDy / L0];
+  const nativeAngle = Math.atan2(stemDy, stemDx);
+  const theta = dragAngle - nativeAngle;
+  const effectiveLen = Math.max(dragLen, SCHEMATIC_DRAG_THRESHOLD);
+  const extStart = effectiveLen - L0;
+  const bodyWorld: [number, number] = [
+    start[0] + Math.cos(dragAngle) * effectiveLen,
+    start[1] + Math.sin(dragAngle) * effectiveLen,
+  ];
+
+  const localPointsOverride = new Map<number, [number, number][]>();
+  symbol.primitives.forEach((prim, primIdx) => {
+    if (prim.kind !== "line" || prim.polygon || prim.points.length < 2) {
+      return;
+    }
+    const origFirst = prim.points[0];
+    const origLast = prim.points[prim.points.length - 1];
+    if (isPointNear(origFirst, terminalAnchor)) {
+      const next = prim.points.map(([px, py]) => [px, py] as [number, number]);
+      next[0] = [
+        origFirst[0] - uLocal[0] * extStart,
+        origFirst[1] - uLocal[1] * extStart,
+      ];
+      localPointsOverride.set(primIdx, next);
+    } else if (isPointNear(origLast, terminalAnchor)) {
+      const next = prim.points.map(([px, py]) => [px, py] as [number, number]);
+      next[next.length - 1] = [
+        origLast[0] - uLocal[0] * extStart,
+        origLast[1] - uLocal[1] * extStart,
+      ];
+      localPointsOverride.set(primIdx, next);
+    }
+  });
+
+  const localPorts: [number, number][] = symbol.ports.map(([px, py]) =>
+    isPointNear([px, py], terminalAnchor)
+      ? [px - uLocal[0] * extStart, py - uLocal[1] * extStart]
+      : [px, py],
+  );
+
+  return transformLayoutRigidly(
+    symbol,
+    bodyAnchor,
+    bodyWorld,
+    theta,
+    localPointsOverride,
+    [],
+    localPorts,
+  );
+};

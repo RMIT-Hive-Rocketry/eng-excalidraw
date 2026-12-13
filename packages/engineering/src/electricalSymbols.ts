@@ -32,6 +32,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 18],
       [120, 18],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 18],
+      endAnchor: [120, 18],
+      minSpan: 80,
+    },
     primitives: [
       {
         kind: "line",
@@ -59,6 +65,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 24],
       [100, 24],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 24],
+      endAnchor: [100, 24],
+      minSpan: 36,
+    },
     primitives: [
       {
         kind: "line",
@@ -99,6 +111,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 24],
       [120, 24],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 24],
+      endAnchor: [120, 24],
+      minSpan: 88,
+    },
     primitives: [
       {
         kind: "line",
@@ -139,6 +157,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 22],
       [100, 22],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 22],
+      endAnchor: [100, 22],
+      minSpan: 44,
+    },
     primitives: [
       {
         kind: "line",
@@ -182,6 +206,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 38],
       [100, 38],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 38],
+      endAnchor: [100, 38],
+      minSpan: 56,
+    },
     primitives: [
       {
         kind: "line",
@@ -236,6 +266,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
     width: 56,
     height: 56,
     ports: [[28, 0]],
+    dragPlacement: {
+      mode: "stem",
+      terminalAnchor: [28, 0],
+      bodyAnchor: [28, 28],
+      keepBodyUpright: false,
+    },
     primitives: [
       {
         kind: "line",
@@ -276,6 +312,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 28],
       [100, 28],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 28],
+      endAnchor: [100, 28],
+      minSpan: 84,
+    },
     primitives: [
       {
         kind: "line",
@@ -344,6 +386,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 28],
       [104, 28],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 28],
+      endAnchor: [104, 28],
+      minSpan: 68,
+    },
     primitives: [
       {
         kind: "line",
@@ -388,6 +436,12 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 26],
       [108, 26],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 26],
+      endAnchor: [108, 26],
+      minSpan: 64,
+    },
     primitives: [
       {
         kind: "line",
@@ -438,6 +492,14 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
       [0, 58],
       [120, 40],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 40],
+      endAnchor: [120, 40],
+      startPortIndices: [0, 1],
+      endPortIndices: [2],
+      minSpan: 80,
+    },
     primitives: [
       {
         kind: "line",
@@ -502,6 +564,12 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       [0, 18],
       [120, 18],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 18],
+      endAnchor: [120, 18],
+      minSpan: 80,
+    },
     primitives: [
       {
         kind: "line",
@@ -536,6 +604,12 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       [0, 16],
       [120, 16],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 16],
+      endAnchor: [120, 16],
+      minSpan: 80,
+    },
     primitives: [
       {
         kind: "line",
@@ -570,6 +644,12 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       [0, 22],
       [100, 22],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 22],
+      endAnchor: [100, 22],
+      minSpan: 44,
+    },
     primitives: [
       {
         kind: "line",
@@ -606,6 +686,12 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       [0, 38],
       [100, 38],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 38],
+      endAnchor: [100, 38],
+      minSpan: 56,
+    },
     primitives: [
       {
         kind: "line",
@@ -661,6 +747,14 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
       [0, 58],
       [120, 40],
     ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 40],
+      endAnchor: [120, 40],
+      startPortIndices: [0, 1],
+      endPortIndices: [2],
+      minSpan: 80,
+    },
     primitives: [
       {
         kind: "line",

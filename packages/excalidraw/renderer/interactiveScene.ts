@@ -2251,6 +2251,152 @@ const _renderInteractiveScene = ({
         engOverlay.width,
         engOverlay.height,
       );
+    } else if (engOverlay.kind === "schematic_preview") {
+      const zoom = appState.zoom.value;
+      context.save();
+      context.translate(appState.scrollX, appState.scrollY);
+      context.globalAlpha = 0.85;
+      context.fillStyle = strokeColor;
+      context.strokeStyle = strokeColor;
+      context.lineWidth = Math.max(1.5 / zoom, 1.5);
+
+      for (const prim of engOverlay.primitives) {
+        context.save();
+        if (prim.kind === "line") {
+          context.setLineDash(
+            prim.strokeStyle === "dashed"
+              ? [6 / zoom, 4 / zoom]
+              : prim.strokeStyle === "dotted"
+              ? [2 / zoom, 3 / zoom]
+              : [],
+          );
+          if (prim.points.length >= 2) {
+            context.beginPath();
+            context.moveTo(prim.points[0][0], prim.points[0][1]);
+            for (let i = 1; i < prim.points.length; i++) {
+              context.lineTo(prim.points[i][0], prim.points[i][1]);
+            }
+            if (prim.polygon) {
+              context.closePath();
+            }
+            context.stroke();
+          }
+        } else if (prim.kind === "rectangle") {
+          context.setLineDash(
+            prim.strokeStyle === "dashed"
+              ? [6 / zoom, 4 / zoom]
+              : prim.strokeStyle === "dotted"
+              ? [2 / zoom, 3 / zoom]
+              : [],
+          );
+          context.translate(prim.cx, prim.cy);
+          context.rotate(prim.angle);
+          if (prim.filled) {
+            context.fillRect(
+              -prim.width / 2,
+              -prim.height / 2,
+              prim.width,
+              prim.height,
+            );
+          } else {
+            context.strokeRect(
+              -prim.width / 2,
+              -prim.height / 2,
+              prim.width,
+              prim.height,
+            );
+          }
+        } else if (prim.kind === "ellipse") {
+          context.setLineDash(
+            prim.strokeStyle === "dashed"
+              ? [6 / zoom, 4 / zoom]
+              : prim.strokeStyle === "dotted"
+              ? [2 / zoom, 3 / zoom]
+              : [],
+          );
+          context.translate(prim.cx, prim.cy);
+          context.rotate(prim.angle);
+          context.beginPath();
+          context.ellipse(
+            0,
+            0,
+            prim.width / 2,
+            prim.height / 2,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          if (prim.filled) {
+            context.fill();
+          } else {
+            context.stroke();
+          }
+        } else if (prim.kind === "arrow") {
+          context.setLineDash([]);
+          if (prim.points.length >= 2) {
+            const p0 = prim.points[0];
+            const pN = prim.points[prim.points.length - 1];
+            const pPrev = prim.points[prim.points.length - 2];
+            context.beginPath();
+            context.moveTo(p0[0], p0[1]);
+            for (let i = 1; i < prim.points.length; i++) {
+              context.lineTo(prim.points[i][0], prim.points[i][1]);
+            }
+            const ang = Math.atan2(pN[1] - pPrev[1], pN[0] - pPrev[0]);
+            const headLen = 6;
+            context.moveTo(pN[0], pN[1]);
+            context.lineTo(
+              pN[0] - headLen * Math.cos(ang - Math.PI / 6),
+              pN[1] - headLen * Math.sin(ang - Math.PI / 6),
+            );
+            context.moveTo(pN[0], pN[1]);
+            context.lineTo(
+              pN[0] - headLen * Math.cos(ang + Math.PI / 6),
+              pN[1] - headLen * Math.sin(ang + Math.PI / 6),
+            );
+            context.stroke();
+          }
+        } else if (prim.kind === "text") {
+          context.setLineDash([]);
+          context.font = `${prim.fontSize}px monospace`;
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(prim.text, prim.cx, prim.cy);
+        }
+        context.restore();
+      }
+
+      context.setLineDash([]);
+      const portRadius = 3.5 / zoom;
+      const haloRadius = 7 / zoom;
+      for (const [px, py] of engOverlay.ports) {
+        context.beginPath();
+        context.arc(px, py, portRadius, 0, Math.PI * 2);
+        context.fill();
+      }
+      if (engOverlay.snappedStart) {
+        context.beginPath();
+        context.arc(
+          engOverlay.snappedStart[0],
+          engOverlay.snappedStart[1],
+          haloRadius,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
+      if (engOverlay.snappedEnd) {
+        context.beginPath();
+        context.arc(
+          engOverlay.snappedEnd[0],
+          engOverlay.snappedEnd[1],
+          haloRadius,
+          0,
+          Math.PI * 2,
+        );
+        context.stroke();
+      }
+      context.restore();
     }
     context.restore();
   }

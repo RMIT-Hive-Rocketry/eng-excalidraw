@@ -117,12 +117,81 @@ export type SchematicSymbolPrimitive =
       verticalAlign?: "top" | "middle" | "bottom";
     };
 
+export type SchematicDragPlacement =
+  | {
+      mode: "inline";
+      startAnchor: readonly [number, number];
+      endAnchor: readonly [number, number];
+      startPortIndices?: readonly number[];
+      endPortIndices?: readonly number[];
+      minSpan?: number;
+    }
+  | {
+      mode: "stem";
+      terminalAnchor: readonly [number, number];
+      bodyAnchor: readonly [number, number];
+      keepBodyUpright?: boolean;
+      bodyRadius?: number;
+    }
+  | {
+      mode: "rotate";
+      referenceAngle?: number;
+    };
+
+export type ResolvedSchematicPrimitive =
+  | {
+      kind: "line";
+      points: readonly [number, number][];
+      polygon?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "rectangle";
+      cx: number;
+      cy: number;
+      width: number;
+      height: number;
+      angle: number;
+      filled?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "ellipse";
+      cx: number;
+      cy: number;
+      width: number;
+      height: number;
+      angle: number;
+      filled?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "arrow";
+      points: readonly [number, number][];
+    }
+  | {
+      kind: "text";
+      cx: number;
+      cy: number;
+      text: string;
+      fontSize: number;
+      textAlign?: "left" | "center" | "right";
+      verticalAlign?: "top" | "middle" | "bottom";
+      centeredAtPoint: boolean;
+    };
+
+export interface ResolvedSchematicLayout {
+  primitives: readonly ResolvedSchematicPrimitive[];
+  ports: readonly [number, number][];
+}
+
 export interface SchematicSymbolDefinition<TId extends string = string> {
   id: TId;
   label: string;
   width: number;
   height: number;
   ports: readonly [number, number][];
+  dragPlacement?: SchematicDragPlacement;
   primitives: readonly SchematicSymbolPrimitive[];
 }
 

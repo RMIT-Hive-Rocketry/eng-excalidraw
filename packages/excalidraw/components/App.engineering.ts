@@ -22,7 +22,10 @@ import {
   redrawTextBoundingBox,
 } from "@excalidraw/element";
 import {
+  SCHEMATIC_DRAG_THRESHOLD,
   computeAngularDimensionGeometry,
+  computeClickSchematicLayout,
+  computeDraggedSchematicLayout,
   computeLeaderPoints,
   computeLinearDimensionGeometry,
   formatAngleValue,
@@ -35,19 +38,24 @@ import {
   getPidSymbolById,
   isDrawingScaleCalibrated,
   parseDimensionLengthInput,
+  snapDragEndToOrthogonal,
   snapPointToAngleIncrement,
   worldToPx,
   type ElectricalStandard,
   type ElectricalSymbolId,
   type PidSymbolId,
+  type ResolvedSchematicLayout,
+  type ResolvedSchematicPrimitive,
   type SchematicSymbolDefinition,
 } from "@excalidraw/engineering";
 import {
+  normalizeRadians,
   pointDistance,
   pointFrom,
   pointRotateRads,
   type GlobalPoint,
   type LocalPoint,
+  type Radians,
 } from "@excalidraw/math";
 
 import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
@@ -119,6 +127,13 @@ export type EngineeringLiveOverlay =
       width: number;
       height: number;
       label: string;
+    }
+  | {
+      kind: "schematic_preview";
+      primitives: readonly ResolvedSchematicPrimitive[];
+      ports: readonly [number, number][];
+      snappedStart?: [number, number] | null;
+      snappedEnd?: [number, number] | null;
     };
 
 export class AppEngineering {
@@ -132,8 +147,11 @@ export class AppEngineering {
       | "electrical_symbol"
       | "pid_symbol";
     start: [number, number];
+    rawStart: [number, number];
     current: [number, number];
     altKey: boolean;
+    snappedStart?: [number, number] | null;
+    snappedEnd?: [number, number] | null;
   } | null = null;
 
   private angularState: {
@@ -506,6 +524,30 @@ export class AppEngineering {
     return [gx, gy];
   };
 
+  private findNearestSymbolPort = (
+    x: number,
+    y: number,
+  ): [number, number] | null => {
+    const threshold = 14 / this.app.state.zoom.value;
+    let bestPort: [number, number] | null = null;
+    let bestDist = threshold;
+
+    for (const el of this.app.scene.getNonDeletedElements()) {
+      if (getEngineeringData(el)?.kind !== "symbol_port") {
+        continue;
+      }
+      const px = el.x + el.width / 2;
+      const py = el.y + el.height / 2;
+      const dist = Math.hypot(px - x, py - y);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestPort = [px, py];
+      }
+    }
+
+    return bestPort;
+  };
+
   public handlePointerDown = (
     event: React.PointerEvent<HTMLElement>,
     pointerDownState: PointerDownState,
@@ -613,11 +655,25 @@ export class AppEngineering {
       return true;
     }
 
+    const isSchematicTool =
+      tool === "electrical_symbol" || tool === "pid_symbol";
+    const snappedStart =
+      isSchematicTool && !event[KEYS.CTRL_OR_CMD]
+        ? this.findNearestSymbolPort(
+            pointerDownState.origin.x,
+            pointerDownState.origin.y,
+          )
+        : null;
+    const effectiveStart = snappedStart ?? pt;
+
     this.dragState = {
       tool,
-      start: pt,
-      current: pt,
+      start: effectiveStart,
+      rawStart: pt,
+      current: effectiveStart,
       altKey: event.altKey,
+      snappedStart,
+      snappedEnd: null,
     };
     this.notify();
     return true;
@@ -628,14 +684,16 @@ export class AppEngineering {
     sceneY: number,
     event: { shiftKey?: boolean; altKey?: boolean; [key: string]: any },
   ): boolean => {
-    const pt = this.snapScenePoint(
-      sceneX,
-      sceneY,
-      Boolean(event[KEYS.CTRL_OR_CMD]),
-    );
+    const ctrlOrCmd = Boolean(event[KEYS.CTRL_OR_CMD]);
+    const pt = this.snapScenePoint(sceneX, sceneY, ctrlOrCmd);
 
     if (this.dragState) {
+      const isSchematicTool =
+        this.dragState.tool === "electrical_symbol" ||
+        this.dragState.tool === "pid_symbol";
       let current = pt;
+      let snappedEnd: [number, number] | null = null;
+
       if (event.shiftKey) {
         const aligned = getLockedLinearCursorAlignSize(
           this.dragState.start[0],
@@ -647,11 +705,26 @@ export class AppEngineering {
           this.dragState.start[0] + aligned.width,
           this.dragState.start[1] + aligned.height,
         ];
+      } else if (isSchematicTool && !ctrlOrCmd) {
+        const portMatch = this.findNearestSymbolPort(sceneX, sceneY);
+        if (
+          portMatch &&
+          Math.hypot(
+            portMatch[0] - this.dragState.start[0],
+            portMatch[1] - this.dragState.start[1],
+          ) >= 4
+        ) {
+          current = portMatch;
+          snappedEnd = portMatch;
+        } else {
+          current = snapDragEndToOrthogonal(this.dragState.start, pt, 4);
+        }
       }
       this.dragState = {
         ...this.dragState,
         current,
         altKey: Boolean(event.altKey),
+        snappedEnd,
       };
       this.notify();
       return true;
@@ -880,7 +953,19 @@ export class AppEngineering {
     if (drag.tool === "electrical_symbol") {
       const symbolId = this.pendingElectricalSymbolId;
       if (symbolId) {
-        this.insertElectricalSymbol(symbolId, drag.start);
+        const dragSpan = Math.hypot(
+          drag.current[0] - drag.start[0],
+          drag.current[1] - drag.start[1],
+        );
+        if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
+          this.insertElectricalSymbol(symbolId, drag.rawStart);
+        } else {
+          this.insertDraggedElectricalSymbol(
+            symbolId,
+            drag.start,
+            drag.current,
+          );
+        }
       }
       this.notify();
       return true;
@@ -889,7 +974,15 @@ export class AppEngineering {
     if (drag.tool === "pid_symbol") {
       const symbolId = this.pendingPidSymbolId;
       if (symbolId) {
-        this.insertPidSymbol(symbolId, drag.start);
+        const dragSpan = Math.hypot(
+          drag.current[0] - drag.start[0],
+          drag.current[1] - drag.start[1],
+        );
+        if (dragSpan < SCHEMATIC_DRAG_THRESHOLD) {
+          this.insertPidSymbol(symbolId, drag.rawStart);
+        } else {
+          this.insertDraggedPidSymbol(symbolId, drag.start, drag.current);
+        }
       }
       this.notify();
       return true;
@@ -1039,6 +1132,32 @@ export class AppEngineering {
           label: formatRadialValue(span, altKey ? "diameter" : "radius", scale),
         };
       }
+      if (
+        (tool === "electrical_symbol" || tool === "pid_symbol") &&
+        span >= SCHEMATIC_DRAG_THRESHOLD
+      ) {
+        const symbol =
+          tool === "electrical_symbol"
+            ? this.pendingElectricalSymbolId
+              ? getElectricalSymbolById(
+                  this.pendingElectricalSymbolId,
+                  this.getElectricalStandard(),
+                )
+              : undefined
+            : this.pendingPidSymbolId
+            ? getPidSymbolById(this.pendingPidSymbolId)
+            : undefined;
+        if (symbol) {
+          const layout = computeDraggedSchematicLayout(symbol, start, current);
+          return {
+            kind: "schematic_preview",
+            primitives: layout.primitives,
+            ports: layout.ports,
+            snappedStart: this.dragState.snappedStart ?? null,
+            snappedEnd: this.dragState.snappedEnd ?? null,
+          };
+        }
+      }
     }
 
     if (this.angularState) {
@@ -1087,6 +1206,23 @@ export class AppEngineering {
     }
   };
 
+  public insertDraggedElectricalSymbol = (
+    symbolId: ElectricalSymbolId,
+    start: [number, number],
+    end: [number, number],
+  ): void => {
+    const symbol = getElectricalSymbolById(
+      symbolId,
+      this.getElectricalStandard(),
+    );
+    if (symbol) {
+      this.insertSchematicLayout(
+        computeDraggedSchematicLayout(symbol, start, end),
+        false,
+      );
+    }
+  };
+
   public insertPidSymbol = (
     symbolId: PidSymbolId,
     centerPoint?: [number, number],
@@ -1094,6 +1230,20 @@ export class AppEngineering {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
       this.insertSchematicSymbol(symbol, centerPoint);
+    }
+  };
+
+  public insertDraggedPidSymbol = (
+    symbolId: PidSymbolId,
+    start: [number, number],
+    end: [number, number],
+  ): void => {
+    const symbol = getPidSymbolById(symbolId);
+    if (symbol) {
+      this.insertSchematicLayout(
+        computeDraggedSchematicLayout(symbol, start, end),
+        false,
+      );
     }
   };
 
@@ -1119,6 +1269,16 @@ export class AppEngineering {
       originX = center.x - symbol.width / 2 + stagger;
       originY = center.y - symbol.height / 2 + stagger;
     }
+    this.insertSchematicLayout(
+      computeClickSchematicLayout(symbol, originX, originY),
+      !centerPoint,
+    );
+  };
+
+  private insertSchematicLayout = (
+    layout: ResolvedSchematicLayout,
+    revertToSelection: boolean,
+  ): void => {
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
     const strokeWidth = this.app.getCurrentItemStrokeWidth("line");
@@ -1128,7 +1288,7 @@ export class AppEngineering {
 
     const created: ExcalidrawElement[] = [];
 
-    for (const prim of symbol.primitives) {
+    for (const prim of layout.primitives) {
       if (prim.kind === "line") {
         const [firstX, firstY] = prim.points[0];
         const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
@@ -1137,8 +1297,8 @@ export class AppEngineering {
         created.push(
           newLinearElement({
             type: "line",
-            x: originX + firstX,
-            y: originY + firstY,
+            x: firstX,
+            y: firstY,
             points: localPts,
             ...getSizeFromPoints(localPts),
             polygon: Boolean(prim.polygon),
@@ -1158,10 +1318,11 @@ export class AppEngineering {
         created.push(
           newElement({
             type: "rectangle",
-            x: originX + prim.x,
-            y: originY + prim.y,
+            x: prim.cx - prim.width / 2,
+            y: prim.cy - prim.height / 2,
             width: prim.width,
             height: prim.height,
+            angle: normalizeRadians(prim.angle as Radians),
             strokeColor,
             backgroundColor: prim.filled ? strokeColor : "transparent",
             fillStyle: prim.filled ? "solid" : fillStyle,
@@ -1178,10 +1339,11 @@ export class AppEngineering {
         created.push(
           newElement({
             type: "ellipse",
-            x: originX + prim.x,
-            y: originY + prim.y,
+            x: prim.cx - prim.width / 2,
+            y: prim.cy - prim.height / 2,
             width: prim.width,
             height: prim.height,
+            angle: normalizeRadians(prim.angle as Radians),
             strokeColor,
             backgroundColor: prim.filled ? strokeColor : "transparent",
             fillStyle: prim.filled ? "solid" : fillStyle,
@@ -1202,8 +1364,8 @@ export class AppEngineering {
         created.push(
           newArrowElement({
             type: "arrow",
-            x: originX + firstX,
-            y: originY + firstY,
+            x: firstX,
+            y: firstY,
             points: localPts,
             ...getSizeFromPoints(localPts),
             strokeColor,
@@ -1222,32 +1384,39 @@ export class AppEngineering {
           }),
         );
       } else if (prim.kind === "text") {
+        const textEl = newTextElement({
+          x: prim.cx,
+          y: prim.cy,
+          text: prim.text,
+          fontSize: prim.fontSize,
+          fontFamily: FONT_FAMILY.Cascadia,
+          strokeColor,
+          textAlign: prim.textAlign ?? TEXT_ALIGN.LEFT,
+          verticalAlign: prim.verticalAlign ?? VERTICAL_ALIGN.TOP,
+          groupIds: [groupId],
+          locked: false,
+          renderEnvironment: this.app.renderEnvironment,
+        });
         created.push(
-          newTextElement({
-            x: originX + prim.x,
-            y: originY + prim.y,
-            text: prim.text,
-            fontSize: prim.fontSize,
-            fontFamily: FONT_FAMILY.Cascadia,
-            strokeColor,
-            textAlign: prim.textAlign ?? TEXT_ALIGN.LEFT,
-            verticalAlign: prim.verticalAlign ?? VERTICAL_ALIGN.TOP,
-            groupIds: [groupId],
-            locked: false,
-            renderEnvironment: this.app.renderEnvironment,
-          }),
+          prim.centeredAtPoint
+            ? {
+                ...textEl,
+                x: prim.cx - textEl.width / 2,
+                y: prim.cy - textEl.height / 2,
+              }
+            : textEl,
         );
       }
     }
 
     const SYMBOL_PORT_SIZE = 10;
 
-    for (const [px, py] of symbol.ports) {
+    for (const [px, py] of layout.ports) {
       created.push(
         newElement({
           type: "ellipse",
-          x: originX + px - SYMBOL_PORT_SIZE / 2,
-          y: originY + py - SYMBOL_PORT_SIZE / 2,
+          x: px - SYMBOL_PORT_SIZE / 2,
+          y: py - SYMBOL_PORT_SIZE / 2,
           width: SYMBOL_PORT_SIZE,
           height: SYMBOL_PORT_SIZE,
           strokeColor: "transparent",
@@ -1282,7 +1451,7 @@ export class AppEngineering {
     );
 
     this.app.insertNewElements(created);
-    if (!centerPoint) {
+    if (revertToSelection) {
       this.app.setActiveTool({ type: "selection" });
     }
     this.app.setState({

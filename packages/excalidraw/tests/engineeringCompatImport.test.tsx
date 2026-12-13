@@ -54,9 +54,21 @@ describe("Regular Excalidraw import compatibility", () => {
       gridModeEnabled: true,
     });
 
-    // Place native grouped schematic symbols through app.engineering
+    // Place native grouped schematic symbols through app.engineering (click + Falstad drag)
     h.app.engineering.insertElectricalSymbol("resistor", [160, 120]);
+    h.app.engineering.setElectricalStandard("iec");
+    h.app.engineering.insertDraggedElectricalSymbol(
+      "resistor",
+      [160, 260],
+      [160, 420],
+    );
+    h.app.engineering.setElectricalStandard("ansi");
     h.app.engineering.insertPidSymbol("ball_valve", [320, 120]);
+    h.app.engineering.insertDraggedPidSymbol(
+      "solenoid_valve",
+      [260, 120],
+      [460, 120],
+    );
 
     const centerRect = API.createElement({
       type: "rectangle",

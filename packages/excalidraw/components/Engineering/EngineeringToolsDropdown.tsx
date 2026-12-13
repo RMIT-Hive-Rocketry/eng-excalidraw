@@ -11,8 +11,10 @@ import {
 } from "@excalidraw/engineering";
 
 import { trackEvent } from "../../analytics";
+import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import {
+  canExpandPinnedPalettes,
   isEngineeringTool,
   type EngineeringSymbolPalette,
   type EngineeringToolType,
@@ -45,6 +47,8 @@ import {
   EngineeringToolsIcon,
   LatexMathIcon,
   LeaderIcon,
+  PaletteGridIcon,
+  PaletteListIcon,
   PidBallValveIcon,
   PidBurstDiscIcon,
   PidCapacitiveFillSensorIcon,
@@ -380,9 +384,15 @@ export const EngineeringToolMenuItems = ({
   onCloseMenu?: () => void;
   showPinButtons?: boolean;
 }) => {
+  const uiAppState = useUIAppState();
+  const canExpand = canExpandPinnedPalettes(uiAppState.width);
   const pinnedPalettes = useSyncExternalStore(
     app.engineering.subscribe,
     app.engineering.getPinnedSymbolPalettes,
+  );
+  const pinnedPaletteViewModes = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPinnedPaletteViewModes,
   );
   const electricalStandard = useSyncExternalStore(
     app.engineering.subscribe,
@@ -395,6 +405,36 @@ export const EngineeringToolMenuItems = ({
   const pidLabelToggleText = pidLabelsEnabled
     ? t("engineering.pidLabelsDisable")
     : t("engineering.pidLabelsEnable");
+
+  const renderViewModeButton = (palette: EngineeringSymbolPalette) => {
+    if (!showPinButtons || !canExpand) {
+      return null;
+    }
+    const isList = pinnedPaletteViewModes[palette] === "list";
+    const viewLabel = isList
+      ? t("engineering.paletteViewGrid")
+      : t("engineering.paletteViewList");
+    const testPrefix = palette === "electrical" ? "electrical" : "pid";
+    return (
+      <button
+        type="button"
+        className={clsx("App-toolbar__engineering-pin-btn", {
+          "is-active": isList,
+        })}
+        title={viewLabel}
+        aria-label={viewLabel}
+        aria-pressed={isList}
+        data-testid={`toolbar-${testPrefix}-view-btn`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          app.engineering.togglePinnedPaletteViewMode(palette);
+        }}
+      >
+        {isList ? PaletteGridIcon : PaletteListIcon}
+      </button>
+    );
+  };
 
   return (
     <>
@@ -436,6 +476,7 @@ export const EngineeringToolMenuItems = ({
         icons={getElectricalSymbolIcons(electricalStandard)}
         isPinned={pinnedPalettes.includes("electrical")}
         showPinButton={showPinButtons}
+        headerActions={renderViewModeButton("electrical") ?? undefined}
         headerExtra={
           <ElectricalStandardToggle
             standard={electricalStandard}
@@ -465,23 +506,26 @@ export const EngineeringToolMenuItems = ({
         isPinned={pinnedPalettes.includes("pid")}
         showPinButton={showPinButtons}
         headerActions={
-          <button
-            type="button"
-            className={clsx("App-toolbar__engineering-pin-btn", {
-              "is-active": pidLabelsEnabled,
-            })}
-            title={pidLabelToggleText}
-            aria-label={pidLabelToggleText}
-            aria-pressed={pidLabelsEnabled}
-            data-testid="toolbar-pid-label-btn"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              app.engineering.togglePidLabelsEnabled();
-            }}
-          >
-            {PidLabelIcon}
-          </button>
+          <>
+            <button
+              type="button"
+              className={clsx("App-toolbar__engineering-pin-btn", {
+                "is-active": pidLabelsEnabled,
+              })}
+              title={pidLabelToggleText}
+              aria-label={pidLabelToggleText}
+              aria-pressed={pidLabelsEnabled}
+              data-testid="toolbar-pid-label-btn"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                app.engineering.togglePidLabelsEnabled();
+              }}
+            >
+              {PidLabelIcon}
+            </button>
+            {renderViewModeButton("pid")}
+          </>
         }
         activeToolType={activeTool.type === "pid_symbol"}
         selectedSymbolId={app.engineering.getSelectedPidSymbol()}

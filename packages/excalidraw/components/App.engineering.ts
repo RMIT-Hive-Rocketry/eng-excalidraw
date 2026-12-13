@@ -92,8 +92,19 @@ import type { PointerDownState } from "../types";
 
 export type EngineeringSymbolPalette = "electrical" | "pid";
 
+export type PinnedPaletteViewMode = "grid" | "list";
+
 export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
   "eng-excalidraw-pinned-symbol-palettes";
+
+export const ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY =
+  "eng-excalidraw-pinned-palette-view-modes";
+
+export const PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX = 960;
+
+export const canExpandPinnedPalettes = (viewportWidth: number): boolean =>
+  viewportWidth <= 0 ||
+  viewportWidth >= PINNED_PALETTE_EXPANDED_MIN_VIEWPORT_WIDTH_PX;
 
 export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
   "eng-excalidraw-electrical-standard";
@@ -224,6 +235,13 @@ export class AppEngineering {
   private pendingPidSymbolId: PidSymbolId | null = null;
   private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
   private pinnedPalettesLoaded = false;
+  private pinnedPaletteViewModes: Readonly<
+    Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
+  > = {
+    electrical: "grid",
+    pid: "grid",
+  };
+  private pinnedPaletteViewModesLoaded = false;
   private electricalStandard: ElectricalStandard = "ansi";
   private electricalStandardLoaded = false;
   private pidLabelsEnabled = false;
@@ -369,6 +387,71 @@ export class AppEngineering {
     if (cur.includes(palette)) {
       this.savePinnedPalettes(cur.filter((p) => p !== palette));
     }
+  };
+
+  private ensurePinnedPaletteViewModesLoaded(): void {
+    if (this.pinnedPaletteViewModesLoaded) {
+      return;
+    }
+    this.pinnedPaletteViewModesLoaded = true;
+    try {
+      const raw = this.app.ownerWindow?.localStorage?.getItem(
+        ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+      );
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") {
+        return;
+      }
+      this.pinnedPaletteViewModes = {
+        electrical: parsed.electrical === "list" ? "list" : "grid",
+        pid: parsed.pid === "list" ? "list" : "grid",
+      };
+    } catch {
+      // Ignore invalid JSON or storage restrictions
+    }
+  }
+
+  public getPinnedPaletteViewModes = (): Readonly<
+    Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
+  > => {
+    this.ensurePinnedPaletteViewModesLoaded();
+    return this.pinnedPaletteViewModes;
+  };
+
+  public setPinnedPaletteViewMode = (
+    palette: EngineeringSymbolPalette,
+    mode: PinnedPaletteViewMode,
+  ): void => {
+    this.ensurePinnedPaletteViewModesLoaded();
+    if (this.pinnedPaletteViewModes[palette] === mode) {
+      return;
+    }
+    const next: Readonly<
+      Record<EngineeringSymbolPalette, PinnedPaletteViewMode>
+    > = {
+      ...this.pinnedPaletteViewModes,
+      [palette]: mode,
+    };
+    this.pinnedPaletteViewModes = next;
+    try {
+      this.app.ownerWindow?.localStorage?.setItem(
+        ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+        JSON.stringify(next),
+      );
+    } catch {
+      // Ignore storage quota / privacy restrictions
+    }
+    this.notify();
+  };
+
+  public togglePinnedPaletteViewMode = (
+    palette: EngineeringSymbolPalette,
+  ): void => {
+    const cur = this.getPinnedPaletteViewModes()[palette];
+    this.setPinnedPaletteViewMode(palette, cur === "list" ? "grid" : "list");
   };
 
   private ensureElectricalStandardLoaded(): void {

@@ -31,9 +31,13 @@ import { pointFrom, type GlobalPoint } from "@excalidraw/math";
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
-import { shouldDockPinnedPalettesToSide } from "../components/Engineering/PinnedSymbolPalettes";
+import {
+  PINNED_PALETTE_LIST_WIDTH_PX,
+  shouldDockPinnedPalettesToSide,
+} from "../components/Engineering/PinnedSymbolPalettes";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import {
   bakeEngineeringElementsForStandardExcalidraw,
@@ -52,6 +56,9 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
   beforeEach(() => {
     window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
     window.localStorage.removeItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY);
+    window.localStorage.removeItem(
+      ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+    );
     window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
   });
 
@@ -2262,5 +2269,130 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(h.state.currentItemStrokeWidthKey).toBe("bold");
     expect(statusSketchyBtn.getAttribute("aria-checked")).toBe("true");
     expect(sidebarSketchyBtn.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("renders grouped Grid/List toggle on expanded viewports, switches pinned palette to named list view, and hides on narrow viewports", async () => {
+    // Unit check for list width docking math
+    expect(
+      shouldDockPinnedPalettesToSide({
+        columnsRect: { left: 0, right: 1200, width: 1200 },
+        toolbarRect: { left: 260, right: 940, width: 680 },
+        topRightItemRects: [{ left: 1160, right: 1196, width: 36 }],
+        paletteCount: 1,
+        paletteWidths: [160],
+      }),
+    ).toBe(false);
+    expect(
+      shouldDockPinnedPalettesToSide({
+        columnsRect: { left: 0, right: 1200, width: 1200 },
+        toolbarRect: { left: 260, right: 940, width: 680 },
+        topRightItemRects: [{ left: 1160, right: 1196, width: 36 }],
+        paletteCount: 1,
+        paletteWidths: [PINNED_PALETTE_LIST_WIDTH_PX],
+      }),
+    ).toBe(true);
+
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+
+    // 1. Wide viewport: P&ID submenu shows grouped [Label, View, Pin] buttons
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    await screen.findByTestId("toolbar-pid-label-btn");
+    const dropdownPidViewBtn = await screen.findByTestId(
+      "toolbar-pid-view-btn",
+    );
+    const dropdownPidPinBtn = await screen.findByTestId("toolbar-pid-pin-btn");
+    const dropdownActionsGroup = dropdownPidPinBtn.parentElement!;
+    expect(
+      Array.from(dropdownActionsGroup.querySelectorAll("button")).map((el) =>
+        el.getAttribute("data-testid"),
+      ),
+    ).toEqual([
+      "toolbar-pid-label-btn",
+      "toolbar-pid-view-btn",
+      "toolbar-pid-pin-btn",
+    ]);
+    expect(dropdownPidViewBtn.getAttribute("aria-pressed")).toBe("false");
+
+    // Pin P&ID and Electrical palettes
+    fireEvent.click(dropdownPidPinBtn);
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+    const dropdownElecViewBtn = await screen.findByTestId(
+      "toolbar-electrical-view-btn",
+    );
+    expect(
+      Array.from(
+        dropdownElecViewBtn.parentElement!.querySelectorAll("button"),
+      ).map((el) => el.getAttribute("data-testid")),
+    ).toEqual(["toolbar-electrical-view-btn", "toolbar-electrical-pin-btn"]);
+    fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
+
+    // 2. Pinned P&ID header has grouped [Label, View, Pin] in grid mode initially
+    const pinnedPidCard = await screen.findByTestId("pinned-palette-pid");
+    const pinnedElecCard = await screen.findByTestId(
+      "pinned-palette-electrical",
+    );
+    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
+    expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
+
+    const pinnedPidViewBtn = screen.getByTestId("pinned-palette-pid-view-btn");
+    expect(
+      Array.from(
+        pinnedPidViewBtn.parentElement!.querySelectorAll("button"),
+      ).map((el) => el.getAttribute("data-testid")),
+    ).toEqual([
+      "pinned-palette-pid-label-btn",
+      "pinned-palette-pid-view-btn",
+      "pinned-palette-pid-unpin",
+    ]);
+
+    // 3. Click list toggle on P&ID -> expands P&ID to list view with symbol names, leaving Electrical in grid view
+    fireEvent.click(pinnedPidViewBtn);
+    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("list");
+    expect(pinnedPidViewBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
+
+    const solenoidListItem = screen.getByTestId("pinned-pid-solenoid_valve");
+    expect(solenoidListItem.textContent).toContain("Solenoid Valve");
+    expect(screen.getByTestId("pinned-pid-needle_valve").textContent).toContain(
+      "Needle Valve",
+    );
+
+    // Selecting and placing a symbol works cleanly from list view
+    fireEvent.click(solenoidListItem);
+    mouse.clickAt(360, 260);
+    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThanOrEqual(
+      6,
+    );
+
+    // 4. Narrow viewport (<960px): hides view toggle buttons and falls back pinned palette to grid mode
+    API.setAppState({ width: 800, height: 700 });
+    expect(screen.queryByTestId("pinned-palette-pid-view-btn")).toBeNull();
+    expect(
+      screen.queryByTestId("pinned-palette-electrical-view-btn"),
+    ).toBeNull();
+    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
+
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    expect(await screen.findByTestId("toolbar-pid-label-btn")).toBeTruthy();
+    expect(screen.queryByTestId("toolbar-pid-view-btn")).toBeNull();
+
+    // Returning to wide viewport restores the persisted list preference and view toggle
+    API.setAppState({ width: 1200, height: 800 });
+    const restoredPidViewBtn = await screen.findByTestId(
+      "pinned-palette-pid-view-btn",
+    );
+    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("list");
+    fireEvent.click(restoredPidViewBtn);
+    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
   });
 });

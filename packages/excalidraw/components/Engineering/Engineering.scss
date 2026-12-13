@@ -295,6 +295,10 @@
     flex-shrink: 0;
     box-sizing: border-box;
 
+    &.engineering-pinned-palette--list {
+      width: 224px;
+    }
+
     &__inner {
       display: flex;
       flex-direction: column;
@@ -339,8 +343,11 @@
     &__actions {
       display: inline-flex;
       align-items: center;
-      gap: 0.15rem;
       flex-shrink: 0;
+      border: 1px solid var(--default-border-color);
+      border-radius: var(--border-radius-md);
+      overflow: hidden;
+      background: var(--color-surface-lowest, transparent);
     }
 
     &__unpin,
@@ -349,14 +356,18 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      width: 1.5rem;
-      height: 1.5rem;
+      width: 1.4rem;
+      height: 1.4rem;
       padding: 0;
-      border: 1px solid transparent;
-      border-radius: var(--border-radius-md);
+      border: none;
+      border-radius: 0;
       background: transparent;
       color: var(--icon-fill-color);
       cursor: pointer;
+
+      & + button {
+        border-inline-start: 1px solid var(--default-border-color);
+      }
 
       svg {
         width: 0.9rem;
@@ -368,7 +379,6 @@
       &.is-active {
         background-color: var(--color-surface-primary-container);
         color: var(--color-primary);
-        border-color: var(--color-primary);
       }
 
       &:hover {
@@ -381,6 +391,14 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
       justify-items: center;
       gap: 0.25rem;
+    }
+
+    &__list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: min(60vh, 420px);
+      overflow-y: auto;
     }
 
     &__item {
@@ -400,6 +418,32 @@
         width: 1.05rem;
         height: 1.05rem;
         display: block;
+      }
+
+      &--list {
+        width: 100%;
+        height: auto;
+        min-height: 28px;
+        padding: 0.2rem 0.4rem;
+        justify-content: flex-start;
+        gap: 0.45rem;
+        text-align: left;
+      }
+
+      &-icon {
+        display: inline-flex;
+        flex-shrink: 0;
+      }
+
+      &-label {
+        min-width: 0;
+        font-size: 0.74rem;
+        font-weight: 500;
+        line-height: 1.25;
+        color: var(--color-on-surface);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       &:hover:not(:disabled) {

@@ -881,6 +881,8 @@
     "pidLabelsDisable": "Hide designator label below P&ID symbols",
     "pinPalette": "Pin to canvas",
     "unpinPalette": "Unpin from canvas",
+    "paletteViewList": "Expanded list view (icons with names)",
+    "paletteViewGrid": "Compact grid view (icons only)",
     "selectSymbolHint": "Select a symbol",
     "latexDialogTitle": "LaTeX Math Equation",
     "latexFontSize": "Size",

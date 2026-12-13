@@ -67,7 +67,7 @@ import { EngineeringStatusBar } from "./Engineering/EngineeringStatusBar";
 import { LatexDialog } from "./Engineering/LatexDialog";
 import {
   PinnedSymbolPalettes,
-  usePinnedPalettesPlacement,
+  usePinnedPalettesLayout,
 } from "./Engineering/PinnedSymbolPalettes";
 import { ScaleCalibrationModal } from "./Engineering/ScaleCalibrationModal";
 import { TTDDialog } from "./TTDDialog/TTDDialog";
@@ -530,6 +530,7 @@ const LayerUI = ({
                             app={app}
                             activeTool={appState.activeTool}
                             placement="top"
+                            canExpand={canExpandPinnedPalettesLayout}
                           />
                         )}
                     </div>
@@ -648,6 +649,7 @@ const LayerUI = ({
                             app={app}
                             activeTool={appState.activeTool}
                             placement="side"
+                            canExpand={canExpandPinnedPalettesLayout}
                           />,
                           {
                             minHeight: 120,
@@ -832,9 +834,18 @@ const LayerUI = ({
     app.engineering.subscribe,
     app.engineering.getPinnedSymbolPalettes,
   );
-  const pinnedPalettesPlacement = usePinnedPalettesPlacement(
+  const pinnedPaletteViewModes = React.useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPinnedPaletteViewModes,
+  );
+  const {
+    placement: pinnedPalettesPlacement,
+    canExpand: canExpandPinnedPalettesLayout,
+  } = usePinnedPalettesLayout(
     regionColumnsRef,
-    pinnedPalettes.length,
+    pinnedPalettes,
+    pinnedPaletteViewModes,
+    appState.width,
     editorInterface.formFactor !== "phone" &&
       defaultUIEnabled &&
       !appState.viewModeEnabled &&

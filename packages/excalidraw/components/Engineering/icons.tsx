@@ -313,6 +313,32 @@ export const ElectricalSwitchIcon = createIcon(
   tablerIconProps,
 );
 
+export const ElectricalPushbuttonNoIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 16h4.5" />
+    <circle cx="7.7" cy="16" r="1.2" />
+    <circle cx="16.3" cy="16" r="1.2" />
+    <path d="M17.5 16h4.5" />
+    <path d="M6.5 11h11" />
+    <path d="M12 11v-5" />
+    <path d="M9.5 6h5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalPushbuttonNcIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 14h4.5" />
+    <circle cx="7.7" cy="14" r="1.2" />
+    <circle cx="16.3" cy="14" r="1.2" />
+    <path d="M17.5 14h4.5" />
+    <path d="M6.5 16.2h11" />
+    <path d="M12 16.2v-10.2" />
+    <path d="M9.5 6h5" />
+  </g>,
+  tablerIconProps,
+);
+
 export const ElectricalOpAmpIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M3 9h4" />

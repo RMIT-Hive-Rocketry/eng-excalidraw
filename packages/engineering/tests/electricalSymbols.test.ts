@@ -8,9 +8,9 @@ import {
 import { computeDraggedSchematicLayout } from "../src/schematicPlacement";
 
 describe("electrical symbols library", () => {
-  it("defines 12 electrical schematic symbols with valid positive geometry", () => {
-    expect(ELECTRICAL_SYMBOLS).toHaveLength(12);
-    expect(ELECTRICAL_SYMBOLS_IEC).toHaveLength(12);
+  it("defines 14 electrical schematic symbols with valid positive geometry", () => {
+    expect(ELECTRICAL_SYMBOLS).toHaveLength(14);
+    expect(ELECTRICAL_SYMBOLS_IEC).toHaveLength(14);
     for (const sym of [...ELECTRICAL_SYMBOLS, ...ELECTRICAL_SYMBOLS_IEC]) {
       const standard = ELECTRICAL_SYMBOLS_IEC.includes(sym) ? "iec" : "ansi";
       expect(getElectricalSymbolById(sym.id, standard)).toEqual(sym);
@@ -56,6 +56,30 @@ describe("electrical symbols library", () => {
       expect(dragged.ports[1][1]).toBeCloseTo(100, 5);
       expect(dragged.ports[2][0]).toBeCloseTo(160, 5);
       expect(dragged.ports[2][1]).toBeCloseTo(260, 5);
+    }
+  });
+
+  it("includes Momentary button (NO) and (NC) with inline ports and extendable leads", () => {
+    for (const id of ["pushbutton_no", "pushbutton_nc"] as const) {
+      const ansi = getElectricalSymbolById(id, "ansi");
+      const iec = getElectricalSymbolById(id, "iec");
+      expect(ansi).toBeDefined();
+      expect(iec).toEqual(ansi);
+      expect(ansi!.ports).toEqual([
+        [0, 30],
+        [100, 30],
+      ]);
+
+      const dragged = computeDraggedSchematicLayout(
+        ansi!,
+        [100, 200],
+        [260, 200],
+      );
+      expect(dragged.ports).toHaveLength(2);
+      expect(dragged.ports[0][0]).toBeCloseTo(100, 5);
+      expect(dragged.ports[0][1]).toBeCloseTo(200, 5);
+      expect(dragged.ports[1][0]).toBeCloseTo(260, 5);
+      expect(dragged.ports[1][1]).toBeCloseTo(200, 5);
     }
   });
 

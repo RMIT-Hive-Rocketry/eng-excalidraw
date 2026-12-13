@@ -13,6 +13,8 @@ export type ElectricalSymbolId =
   | "battery"
   | "ac_source"
   | "switch"
+  | "pushbutton_no"
+  | "pushbutton_nc"
   | "opamp"
   | "mosfet_n"
   | "mosfet_p";
@@ -485,6 +487,146 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
         points: [
           [80, 26],
           [108, 26],
+        ],
+      },
+    ],
+  },
+  {
+    id: "pushbutton_no",
+    label: "Momentary button (NO)",
+    width: 100,
+    height: 40,
+    ports: [
+      [0, 30],
+      [100, 30],
+    ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 30],
+      endAnchor: [100, 30],
+      minSpan: 64,
+      nonPolarized: true,
+    },
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 30],
+          [26, 30],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 26,
+        y: 26,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "ellipse",
+        x: 66,
+        y: 26,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [74, 30],
+          [100, 30],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [26, 16],
+          [74, 16],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 16],
+          [50, 4],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [40, 4],
+          [60, 4],
+        ],
+      },
+    ],
+  },
+  {
+    id: "pushbutton_nc",
+    label: "Momentary button (NC)",
+    width: 100,
+    height: 40,
+    ports: [
+      [0, 30],
+      [100, 30],
+    ],
+    dragPlacement: {
+      mode: "inline",
+      startAnchor: [0, 30],
+      endAnchor: [100, 30],
+      minSpan: 64,
+      nonPolarized: true,
+    },
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 30],
+          [26, 30],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 26,
+        y: 26,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "ellipse",
+        x: 66,
+        y: 26,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [74, 30],
+          [100, 30],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [26, 34],
+          [74, 34],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 34],
+          [50, 4],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [40, 4],
+          [60, 4],
         ],
       },
     ],
@@ -967,6 +1109,8 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
   ANSI_BY_ID.battery,
   ANSI_BY_ID.ac_source,
   ANSI_BY_ID.switch,
+  ANSI_BY_ID.pushbutton_no,
+  ANSI_BY_ID.pushbutton_nc,
   {
     id: "opamp",
     label: "Op-amp",

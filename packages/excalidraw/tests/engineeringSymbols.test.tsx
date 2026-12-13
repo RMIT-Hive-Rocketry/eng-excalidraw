@@ -1743,4 +1743,55 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     expect(pPorts[2][1]).toBeCloseTo(320, 1);
   });
 
+}
+  it("renders Momentary button (NO) and (NC) in electrical symbols dropdown and places 2 grid-aligned ports cleanly", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      gridModeEnabled: true,
+      gridSize: 20,
+    });
+
+    fireEvent.click(screen.getByTestId("toolbar-engineering-trigger"));
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+
+    const noBtn = await screen.findByTestId("toolbar-electrical-pushbutton_no");
+    const ncBtn = await screen.findByTestId("toolbar-electrical-pushbutton_nc");
+    expect(noBtn.textContent).toContain("Momentary button (NO)");
+    expect(ncBtn.textContent).toContain("Momentary button (NC)");
+
+    // Click NO button and place left port at (200, 200) -> right port at (300, 200)
+    fireEvent.click(noBtn);
+    mouse.clickAt(200, 200);
+
+    const noPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(noPorts).toEqual([
+      [200, 200],
+      [300, 200],
+    ]);
+
+    // Select NC button and drag horizontally from (200, 300) to (360, 300) -> extended leads
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("pushbutton_nc");
+    });
+    mouse.downAt(200, 300);
+    mouse.moveTo(360, 300);
+    mouse.up();
+
+    const ncPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+      .slice(-2)
+      .map((el) => [el.x + el.width / 2, el.y + el.height / 2]);
+    expect(ncPorts[0][0]).toBeCloseTo(200, 1);
+    expect(ncPorts[0][1]).toBeCloseTo(300, 1);
+    expect(ncPorts[1][0]).toBeCloseTo(360, 1);
+    expect(ncPorts[1][1]).toBeCloseTo(300, 1);
+  });
 });

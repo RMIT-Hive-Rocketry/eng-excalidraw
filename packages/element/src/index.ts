@@ -48,6 +48,7 @@ export * from "./shape";
 export * from "./showSelectedShapeActions";
 export * from "./sizeHelpers";
 export * from "./viewport";
+export * from "./wireJunctions";
 export * from "./sortElements";
 export * from "./stickyNote";
 export * from "./textElement";

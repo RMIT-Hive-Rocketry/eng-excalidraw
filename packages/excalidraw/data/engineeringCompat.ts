@@ -7,6 +7,7 @@ import {
   randomId,
 } from "@excalidraw/common";
 import {
+  computeWireJunctionDots,
   getDimensionLabelInfo,
   isLinearElement,
   newArrowElement,
@@ -451,7 +452,11 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
   elements: readonly ExcalidrawElement[],
   appState: Partial<AppState> = {},
 ): readonly ExcalidrawElement[] => {
-  if (!elements.some(needsEngineeringExportBaking)) {
+  const wireJunctions = computeWireJunctionDots(elements);
+  if (
+    !elements.some(needsEngineeringExportBaking) &&
+    wireJunctions.length === 0
+  ) {
     return elements;
   }
 
@@ -843,6 +848,29 @@ export const bakeEngineeringElementsForStandardExcalidraw = (
     );
   }
 
+  for (const dot of wireJunctions) {
+    baked.push(
+      newElement({
+        type: "ellipse",
+        x: dot.x - dot.radius,
+        y: dot.y - dot.radius,
+        width: dot.radius * 2,
+        height: dot.radius * 2,
+        strokeColor: dot.strokeColor,
+        backgroundColor: dot.strokeColor,
+        fillStyle: "solid",
+        strokeWidth: 1,
+        strokeStyle: "solid",
+        roughness: 0,
+        opacity: dot.opacity,
+        roundness: null,
+        customData: {
+          engineeringBakedOnly: true,
+        },
+      }),
+    );
+  }
+
   const synced = syncInvalidIndicesImmutable(baked);
   return synced ? Array.from(synced.values()) : baked;
 };
@@ -893,7 +921,8 @@ export const unbakeEngineeringElementsForRestore = <
       (el) =>
         el.customData &&
         typeof el.customData === "object" &&
-        "engineeringSource" in el.customData,
+        ("engineeringSource" in el.customData ||
+          el.customData.engineeringBakedOnly === true),
     )
   ) {
     return elements;
@@ -941,6 +970,10 @@ export const unbakeEngineeringElementsForRestore = <
   const unbaked: T[] = [];
 
   for (const el of elements) {
+    if (el.customData?.engineeringBakedOnly === true) {
+      continue;
+    }
+
     let matchedGid: string | null = null;
     if (groupSources.size > 0 && Array.isArray(el.groupIds)) {
       for (let i = el.groupIds.length - 1; i >= 0; i--) {

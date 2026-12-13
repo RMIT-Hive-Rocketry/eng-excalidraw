@@ -53,7 +53,10 @@ import {
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
 } from "./helpers";
-import { renderEngineeringGrid } from "./engineeringStaticScene";
+import {
+  renderEngineeringGrid,
+  renderWireJunctionDots,
+} from "./engineeringStaticScene";
 
 import type {
   StaticCanvasRenderConfig,
@@ -544,6 +547,13 @@ const _renderStaticScene = ({
         logElementRenderError(error, element);
       }
     });
+
+  renderWireJunctionDots(
+    context,
+    visibleElements,
+    appState.scrollX,
+    appState.scrollY,
+  );
 
   // render embeddables on top
   visibleElements

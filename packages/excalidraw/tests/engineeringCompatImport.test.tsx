@@ -5,6 +5,7 @@ import { MIME_TYPES, randomId } from "@excalidraw/common";
 import {
   getCommonBounds,
   getNonDeletedElements,
+  newArrowElement,
   newElementWith,
   newImageElement,
   newLinearElement,
@@ -1149,6 +1150,71 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(loaded.elements).toHaveLength(1);
     expect(
       (loaded.elements[0].customData?.engineering as any)?.useLargerAngle,
+    ).toBe(true);
+  });
+
+  it("bakes rendered wire junction dots as ellipses for regular Excalidraw and strips them on reload", async () => {
+    const wireBus = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 100,
+        y: 200,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+        elbowed: true,
+        startArrowhead: null,
+        endArrowhead: null,
+      }),
+      { customData: { engineering: { kind: "wire" } } },
+    );
+    const wireBranch = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 200,
+        y: 200,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 80)],
+        elbowed: true,
+        startArrowhead: null,
+        endArrowhead: null,
+      }),
+      { customData: { engineering: { kind: "wire" } } },
+    );
+
+    const baked = bakeEngineeringElementsForStandardExcalidraw([
+      wireBus,
+      wireBranch,
+    ]);
+    expect(baked).toHaveLength(3);
+    const bakedDot = baked[2];
+    expect(bakedDot.type).toBe("ellipse");
+    expect(bakedDot.backgroundColor).toBe(wireBus.strokeColor);
+    expect(bakedDot.fillStyle).toBe("solid");
+    expect(bakedDot.customData?.engineeringBakedOnly).toBe(true);
+
+    // Saving & reloading in eng-excalidraw strips the baked-only ellipse cleanly
+    const json = serializeAsJSON(
+      [wireBus, wireBranch],
+      { engineeringScale: DEFAULT_DRAWING_SCALE } as any,
+      {},
+      "local",
+    );
+    const parsed = JSON.parse(json);
+    expect(parsed.elements).toHaveLength(3);
+
+    const loaded = await loadFromBlob(
+      new File([json], "wire-junction.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
+    expect(loaded.elements).toHaveLength(2);
+    expect(
+      loaded.elements.every((el) => !el.customData?.engineeringBakedOnly),
+    ).toBe(true);
+    expect(
+      loaded.elements.every(
+        (el) => el.customData?.engineering?.kind === "wire",
+      ),
     ).toBe(true);
   });
 });

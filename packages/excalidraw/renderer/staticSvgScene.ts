@@ -19,6 +19,7 @@ import {
 import { normalizeLink, toValidURL } from "@excalidraw/common";
 import { getEngineeringData } from "@excalidraw/engineering";
 import {
+  computeWireJunctionDots,
   getDimensionLabelInfo,
   getUncroppedWidthAndHeight,
   hashString,
@@ -1001,6 +1002,29 @@ export const renderSceneToSvg = (
         }
       }
     });
+
+  const wireJunctions = computeWireJunctionDots(elements);
+  if (wireJunctions.length > 0) {
+    const junctionGroup = svgRoot.ownerDocument.createElementNS(SVG_NS, "g");
+    junctionGroup.setAttribute("data-engineering-wire-junctions", "true");
+    const isDarkTheme = renderConfig.theme === THEME.DARK;
+    for (const dot of wireJunctions) {
+      const circle = svgRoot.ownerDocument.createElementNS(SVG_NS, "circle");
+      circle.setAttribute("cx", `${dot.x + renderConfig.offsetX}`);
+      circle.setAttribute("cy", `${dot.y + renderConfig.offsetY}`);
+      circle.setAttribute("r", `${dot.radius}`);
+      circle.setAttribute(
+        "fill",
+        applyDarkModeFilter(dot.strokeColor, isDarkTheme),
+      );
+      if (dot.opacity !== 100) {
+        circle.setAttribute("fill-opacity", `${dot.opacity / 100}`);
+      }
+      circle.setAttribute("stroke", "none");
+      junctionGroup.appendChild(circle);
+    }
+    svgRoot.appendChild(junctionGroup);
+  }
 
   // render embeddables on top
   elements

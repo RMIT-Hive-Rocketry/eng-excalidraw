@@ -1,3 +1,7 @@
+import { computeWireJunctionDots } from "@excalidraw/element";
+
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+
 import type { StaticSceneRenderConfig } from "../scene/types";
 import type { Zoom } from "../types";
 
@@ -203,4 +207,29 @@ export const renderEngineeringGrid = (
     return true;
   }
   return false;
+};
+
+/**
+ * Renders computed junction dots at wire/pipe T-junctions and 3+ branch nodes.
+ */
+export const renderWireJunctionDots = (
+  context: CanvasRenderingContext2D,
+  elements: readonly NonDeletedExcalidrawElement[],
+  scrollX: number,
+  scrollY: number,
+): void => {
+  const dots = computeWireJunctionDots(elements);
+  if (dots.length === 0) {
+    return;
+  }
+
+  for (const dot of dots) {
+    context.save();
+    context.globalAlpha = dot.opacity / 100;
+    context.fillStyle = dot.strokeColor;
+    context.beginPath();
+    context.arc(dot.x + scrollX, dot.y + scrollY, dot.radius, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
 };

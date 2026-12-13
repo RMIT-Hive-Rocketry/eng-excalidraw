@@ -7,6 +7,7 @@ import {
   getElementBounds,
   hasBoundingBox,
   LinearElementEditor,
+  newArrowElement,
   newElementWith,
   updateBoundElements,
 } from "@excalidraw/element";
@@ -19,6 +20,7 @@ import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
+import { renderWireJunctionDots } from "../renderer/engineeringStaticScene";
 import { exportScene } from "../scene/export";
 
 import { API } from "./helpers/api";
@@ -1312,5 +1314,83 @@ describe("Engineering strokes, dimensions & calibrated Stats rendering", () => {
       getAng().customData.engineering.useLargerAngle,
     );
     expect((geomAfter.angleRad * 180) / Math.PI).toBeCloseTo(240, 2);
+  });
+
+  it("renders wire/pipe junction dots at T-junctions in SVG export and canvas static pass while skipping 4-way crossings", async () => {
+    const mainBus = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 100,
+        y: 200,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(240, 0)],
+        elbowed: true,
+        startArrowhead: null,
+        endArrowhead: null,
+        strokeWidth: 2,
+      }),
+      { customData: { engineering: { kind: "wire" } } },
+    );
+    const teeBranch = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 180,
+        y: 200,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 80)],
+        elbowed: true,
+        startArrowhead: null,
+        endArrowhead: null,
+        strokeWidth: 2,
+      }),
+      { customData: { engineering: { kind: "wire" } } },
+    );
+    const crossingWire = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 280,
+        y: 120,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 160)],
+        elbowed: true,
+        startArrowhead: null,
+        endArrowhead: null,
+        strokeWidth: 2,
+      }),
+      { customData: { engineering: { kind: "wire" } } },
+    );
+
+    const svg = await exportScene({
+      type: "svg",
+      data: {
+        elements: [mainBus, teeBranch, crossingWire],
+        appState: {
+          viewBackgroundColor: "#ffffff",
+        },
+        files: {},
+      },
+    });
+
+    const junctionGroup = svg.querySelector(
+      '[data-engineering-wire-junctions="true"]',
+    );
+    expect(junctionGroup).toBeTruthy();
+    const circles = junctionGroup!.querySelectorAll("circle");
+    expect(circles).toHaveLength(1);
+    expect(Number(circles[0].getAttribute("r"))).toBeCloseTo(4.5, 4);
+
+    // Canvas helper draws the same dot with scroll offset
+    const drawnArcs: Array<[number, number, number]> = [];
+    const mockCtx = {
+      save: () => {},
+      restore: () => {},
+      beginPath: () => {},
+      arc: (x: number, y: number, r: number) => {
+        drawnArcs.push([x, y, r]);
+      },
+      fill: () => {},
+      globalAlpha: 1,
+      fillStyle: "",
+    } as unknown as CanvasRenderingContext2D;
+
+    renderWireJunctionDots(mockCtx, [mainBus, teeBranch, crossingWire], 12, 8);
+    expect(drawnArcs).toEqual([[192, 208, 4.5]]);
   });
 });

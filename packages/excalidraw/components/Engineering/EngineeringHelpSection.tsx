@@ -67,7 +67,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Wire / Pipe tool",
         hints: ["W", "Shift+W"],
         description:
-          "Press W (when nothing is selected) or Shift+W anytime to activate. Draws schematics with arrow-style left-panel options and snaps to symbol ports and shapes by default.",
+          "Press W (when nothing is selected) or Shift+W anytime to activate. Draws schematics with arrow-style left-panel options, snaps to symbol ports and shapes by default, and renders junction dots automatically at wire/pipe T-junctions and 3+ branch nodes.",
       },
     ],
   },

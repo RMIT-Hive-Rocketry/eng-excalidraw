@@ -401,7 +401,6 @@ export const StatsInner = memo(
                         <MultiPosition
                           property="x"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -411,7 +410,6 @@ export const StatsInner = memo(
                         <MultiPosition
                           property="y"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -421,7 +419,6 @@ export const StatsInner = memo(
                         <MultiDimension
                           property="width"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -431,7 +428,6 @@ export const StatsInner = memo(
                         <MultiDimension
                           property="height"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -468,6 +464,8 @@ export const StatsInner = memo(
     return (
       prev.sceneNonce === next.sceneNonce &&
       prev.selectedElements === next.selectedElements &&
+      prev.appState.selectedGroupIds === next.appState.selectedGroupIds &&
+      prev.appState.editingGroupId === next.appState.editingGroupId &&
       prev.appState.stats.panels === next.appState.stats.panels &&
       prev.gridModeEnabled === next.gridModeEnabled &&
       prev.appState.gridStep === next.appState.gridStep &&

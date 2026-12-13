@@ -30,7 +30,6 @@ import { round } from "@excalidraw/math";
 import type {
   ElementsMap,
   NonDeletedExcalidrawElement,
-  NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
 import type { RenderEnvironment, Scene } from "@excalidraw/element";
@@ -49,7 +48,6 @@ import type { AppState } from "../../types";
 interface MultiDimensionProps {
   property: "width" | "height";
   elements: readonly NonDeletedExcalidrawElement[];
-  elementsMap: NonDeletedSceneElementsMap;
   atomicUnits: AtomicUnit[];
   scene: Scene;
   appState: AppState;
@@ -480,7 +478,6 @@ const handleDragFinished: DragFinishedCallbackType = ({
 const MultiDimension = ({
   property,
   elements,
-  elementsMap,
   atomicUnits,
   scene,
   appState,
@@ -490,25 +487,21 @@ const MultiDimension = ({
 
   const sizes = useMemo(
     () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
-
+      atomicUnits.map((elementsInUnit) => {
         if (elementsInUnit.length > 1) {
-          const [x1, y1, x2, y2] = getCommonBounds(
-            elementsInUnit.map((el) => el.latest),
-          );
+          const [x1, y1, x2, y2] = getCommonBounds(elementsInUnit);
           const raw = property === "width" ? x2 - x1 : y2 - y1;
           return isCalibrated
             ? round(pxToWorld(raw, engScale), 2)
             : Math.round(raw * 100) / 100;
         }
         const [el] = elementsInUnit;
-        const raw = property === "width" ? el.latest.width : el.latest.height;
+        const raw = el[property];
         return isCalibrated
           ? round(pxToWorld(raw, engScale), 2)
           : Math.round(raw * 100) / 100;
       }),
-    [elementsMap, atomicUnits, property, isCalibrated, engScale],
+    [atomicUnits, property, isCalibrated, engScale],
   );
 
   const value =

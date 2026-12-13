@@ -12,10 +12,13 @@ import type { MaybePromise } from "@excalidraw/common/utility-types";
 import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
 
 import { isImageFileHandle, loadFromBlob } from "./blob";
+import { bakeEngineeringElementsForStandardExcalidraw } from "./engineeringCompat";
 import { fileOpen, fileSave } from "./filesystem";
 
 import type { AppState, BinaryFiles, LibraryItems } from "../types";
 import type { ExportedDataState, ExportedLibraryData } from "./types";
+
+export { bakeEngineeringElementsForStandardExcalidraw };
 
 export type JSONExportData = {
   elements: readonly ExcalidrawElement[];
@@ -50,18 +53,22 @@ export const serializeAsJSON = (
   files: BinaryFiles,
   type: "local" | "database",
 ): string => {
+  const exportedElements =
+    type === "local"
+      ? bakeEngineeringElementsForStandardExcalidraw(elements, appState)
+      : elements;
   const data: ExportedDataState = {
     type: EXPORT_DATA_TYPES.excalidraw,
     version: VERSIONS.excalidraw,
     source: getExportSource(),
-    elements,
+    elements: exportedElements,
     appState:
       type === "local"
         ? cleanAppStateForExport(appState)
         : clearAppStateForDatabase(appState),
     files:
       type === "local"
-        ? filterOutDeletedFiles(elements, files)
+        ? filterOutDeletedFiles(exportedElements, files)
         : // will be stripped from JSON
           undefined,
   };

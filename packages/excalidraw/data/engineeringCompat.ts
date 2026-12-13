@@ -1,0 +1,739 @@
+import {
+  FONT_FAMILY,
+  ROUNDNESS,
+  TEXT_ALIGN,
+  VERTICAL_ALIGN,
+  getSizeFromPoints,
+  randomId,
+} from "@excalidraw/common";
+import {
+  getDimensionLabelInfo,
+  isLinearElement,
+  newArrowElement,
+  newElement,
+  newLinearElement,
+  newTextElement,
+  syncInvalidIndicesImmutable,
+} from "@excalidraw/element";
+import {
+  DEFAULT_DRAWING_SCALE,
+  computeAngularDimensionGeometry,
+  computeLinearDimensionGeometry,
+  computeRadialDimensionGeometry,
+  getEngineeringData,
+} from "@excalidraw/engineering";
+import {
+  degreesToRadians,
+  pointFrom,
+  pointRotateRads,
+  type Degrees,
+  type GlobalPoint,
+  type LocalPoint,
+  type Radians,
+} from "@excalidraw/math";
+
+import type {
+  Arrowhead,
+  ExcalidrawArrowElement,
+  ExcalidrawElement,
+  ExcalidrawLinearElement,
+} from "@excalidraw/element/types";
+import type { StrokeStyle } from "@excalidraw/common";
+
+import type { AppState } from "../types";
+
+export const STANDARD_EXCALIDRAW_ELEMENT_TYPES = new Set<string>([
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "text",
+  "line",
+  "arrow",
+  "freedraw",
+  "image",
+  "frame",
+  "magicframe",
+  "iframe",
+  "embeddable",
+  "stickynote",
+]);
+
+export const STANDARD_EXCALIDRAW_STROKE_STYLES = new Set<string>([
+  "solid",
+  "dashed",
+  "dotted",
+]);
+
+export const STANDARD_EXCALIDRAW_ARROWHEADS = new Set<string>([
+  "arrow",
+  "bar",
+  "circle",
+  "circle_outline",
+  "triangle",
+  "triangle_outline",
+  "diamond",
+  "diamond_outline",
+  "crowfoot_one",
+  "crowfoot_many",
+  "crowfoot_one_or_many",
+  "cardinality_one",
+  "cardinality_many",
+  "cardinality_one_or_many",
+  "cardinality_exactly_one",
+  "cardinality_zero_or_one",
+  "cardinality_zero_or_many",
+  "dot",
+]);
+
+export const INCOMPATIBLE_ENGINEERING_KINDS = new Set<string>([
+  "dimension_linear",
+  "dimension_angular",
+  "dimension_radial",
+]);
+
+export type StandardStrokeStyle = "solid" | "dashed" | "dotted";
+
+export const normalizeStrokeStyleForStandardExcalidraw = (
+  strokeStyle: StrokeStyle,
+): StandardStrokeStyle => {
+  if (strokeStyle === "center" || strokeStyle === "phantom") {
+    return "dashed";
+  }
+  return strokeStyle;
+};
+
+const normalizeArrowheadForStandardExcalidraw = (
+  arrowhead: Arrowhead | null,
+): Arrowhead | null => {
+  if (arrowhead === "arch_tick") {
+    return null;
+  }
+  return arrowhead;
+};
+
+export const needsEngineeringExportBaking = (
+  element: ExcalidrawElement,
+): boolean => {
+  if (element.strokeStyle === "center" || element.strokeStyle === "phantom") {
+    return true;
+  }
+  if (
+    element.type === "arrow" &&
+    (element.startArrowhead === "arch_tick" ||
+      element.endArrowhead === "arch_tick")
+  ) {
+    return true;
+  }
+  if (!element.isDeleted) {
+    const eng = getEngineeringData(element);
+    if (eng && INCOMPATIBLE_ENGINEERING_KINDS.has(eng.kind)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const stripEngineeringCustomData = (
+  customData: Record<string, any> | undefined,
+): Record<string, any> | undefined => {
+  if (!customData || !("engineering" in customData)) {
+    return customData;
+  }
+  const { engineering: _removed, ...rest } = customData;
+  return Object.keys(rest).length > 0 ? rest : undefined;
+};
+
+const normalizeUprightAngle = (angleRad: number): number => {
+  let angle = angleRad % (Math.PI * 2);
+  if (angle > Math.PI) {
+    angle -= Math.PI * 2;
+  } else if (angle <= -Math.PI) {
+    angle += Math.PI * 2;
+  }
+  if (angle > Math.PI / 2) {
+    angle -= Math.PI;
+  } else if (angle <= -Math.PI / 2) {
+    angle += Math.PI;
+  }
+  return angle;
+};
+
+const makeToScenePoint = (element: ExcalidrawLinearElement) => {
+  if (!element.angle) {
+    return (p: readonly [number, number]): [number, number] => [
+      element.x + p[0],
+      element.y + p[1],
+    ];
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [px, py] of element.points) {
+    if (px < minX) {
+      minX = px;
+    }
+    if (py < minY) {
+      minY = py;
+    }
+    if (px > maxX) {
+      maxX = px;
+    }
+    if (py > maxY) {
+      maxY = py;
+    }
+  }
+  const center = pointFrom<GlobalPoint>(
+    element.x + (minX + maxX) / 2,
+    element.y + (minY + maxY) / 2,
+  );
+
+  return (p: readonly [number, number]): [number, number] => {
+    const rotated = pointRotateRads(
+      pointFrom<GlobalPoint>(element.x + p[0], element.y + p[1]),
+      center,
+      element.angle,
+    );
+    return [rotated[0], rotated[1]];
+  };
+};
+
+interface BakedStyleBase {
+  strokeColor: string;
+  strokeWidth: number;
+  strokeStyle: StandardStrokeStyle;
+  roughness: number;
+  opacity: number;
+  groupIds: readonly string[];
+  frameId: string | null;
+  locked: boolean;
+}
+
+const createBakedLine = (
+  p1: readonly [number, number],
+  p2: readonly [number, number],
+  base: BakedStyleBase,
+  overrides?: {
+    strokeStyle?: StandardStrokeStyle;
+    roughness?: number;
+  },
+) => {
+  const points: LocalPoint[] = [
+    pointFrom<LocalPoint>(0, 0),
+    pointFrom<LocalPoint>(p2[0] - p1[0], p2[1] - p1[1]),
+  ];
+  return newLinearElement({
+    type: "line",
+    x: p1[0],
+    y: p1[1],
+    points,
+    ...getSizeFromPoints(points),
+    strokeColor: base.strokeColor,
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: base.strokeWidth,
+    strokeStyle: overrides?.strokeStyle ?? base.strokeStyle,
+    roughness: overrides?.roughness ?? base.roughness,
+    opacity: base.opacity,
+    roundness: null,
+    groupIds: base.groupIds,
+    frameId: base.frameId,
+    locked: base.locked,
+  });
+};
+
+const createArchTickLine = (
+  tipLocal: readonly [number, number],
+  adjacentLocal: readonly [number, number],
+  toScenePoint: (p: readonly [number, number]) => [number, number],
+  base: BakedStyleBase,
+) => {
+  const tx = tipLocal[0];
+  const ty = tipLocal[1];
+  const dx = tx - adjacentLocal[0];
+  const dy = ty - adjacentLocal[1];
+  const segLen = Math.hypot(dx, dy);
+  if (segLen < 1e-6) {
+    return null;
+  }
+  const nx = dx / segLen;
+  const ny = dy / segLen;
+  const r = Math.min(12, segLen / 2);
+  const xs = tx - nx * r;
+  const ys = ty - ny * r;
+
+  const [x3, y3] = pointRotateRads(
+    pointFrom(xs, ys),
+    pointFrom(tx, ty),
+    degreesToRadians(-135 as Degrees),
+  );
+  const [x4, y4] = pointRotateRads(
+    pointFrom(xs, ys),
+    pointFrom(tx, ty),
+    degreesToRadians(45 as Degrees),
+  );
+
+  return createBakedLine(toScenePoint([x3, y3]), toScenePoint([x4, y4]), base, {
+    strokeStyle: "solid",
+    roughness: Math.min(0.5, base.roughness),
+  });
+};
+
+const createDimensionLabelPrimitives = (
+  labelScene: readonly [number, number],
+  labelAngleRad: number,
+  text: string,
+  base: BakedStyleBase,
+  canvasBg: string,
+): ExcalidrawElement[] => {
+  const angle = normalizeUprightAngle(labelAngleRad) as Radians;
+  const textEl = newTextElement({
+    x: labelScene[0],
+    y: labelScene[1],
+    angle,
+    text,
+    fontSize: 13,
+    fontFamily: FONT_FAMILY.Cascadia,
+    strokeColor: base.strokeColor,
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: base.strokeWidth,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: base.opacity,
+    textAlign: TEXT_ALIGN.CENTER,
+    verticalAlign: VERTICAL_ALIGN.MIDDLE,
+    groupIds: base.groupIds,
+    frameId: base.frameId,
+    locked: base.locked,
+  });
+
+  const pillWidth = Math.max(24, textEl.width + 10);
+  const pillHeight = Math.max(18, textEl.height + 4);
+  const pillEl = newElement({
+    type: "rectangle",
+    x: labelScene[0] - pillWidth / 2,
+    y: labelScene[1] - pillHeight / 2,
+    width: pillWidth,
+    height: pillHeight,
+    angle,
+    strokeColor: "transparent",
+    backgroundColor: canvasBg,
+    fillStyle: "solid",
+    strokeWidth: 1,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: base.opacity,
+    roundness: { type: ROUNDNESS.ADAPTIVE_RADIUS },
+    groupIds: base.groupIds,
+    frameId: base.frameId,
+    locked: base.locked,
+  });
+
+  return [pillEl, textEl];
+};
+
+const cloneNormalizedElement = <T extends ExcalidrawElement>(
+  element: T,
+  overrides?: { groupIds?: readonly string[] },
+): T => {
+  const normalizedStroke = normalizeStrokeStyleForStandardExcalidraw(
+    element.strokeStyle,
+  );
+  const nextGroupIds = overrides?.groupIds ?? element.groupIds;
+  const customData = stripEngineeringCustomData(element.customData);
+
+  if (element.type === "arrow") {
+    return {
+      ...element,
+      strokeStyle: normalizedStroke,
+      startArrowhead: normalizeArrowheadForStandardExcalidraw(
+        element.startArrowhead,
+      ),
+      endArrowhead: normalizeArrowheadForStandardExcalidraw(
+        element.endArrowhead,
+      ),
+      groupIds: nextGroupIds,
+      ...(customData !== undefined
+        ? { customData }
+        : { customData: undefined }),
+    };
+  }
+
+  return {
+    ...element,
+    strokeStyle: normalizedStroke,
+    groupIds: nextGroupIds,
+    ...(customData !== undefined ? { customData } : { customData: undefined }),
+  };
+};
+
+/**
+ * Bakes `eng-excalidraw`-only constructs (dimensions, `arch_tick` arrowheads,
+ * and `center`/`phantom` stroke styles) into regular Excalidraw primitives so
+ * exported `.excalidraw` JSON files render cleanly in upstream Excalidraw.
+ */
+export const bakeEngineeringElementsForStandardExcalidraw = (
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState> = {},
+): readonly ExcalidrawElement[] => {
+  if (!elements.some(needsEngineeringExportBaking)) {
+    return elements;
+  }
+
+  const scale = appState.engineeringScale ?? DEFAULT_DRAWING_SCALE;
+  const canvasBg = appState.viewBackgroundColor || "#ffffff";
+  const baked: ExcalidrawElement[] = [];
+
+  for (const element of elements) {
+    if (!needsEngineeringExportBaking(element)) {
+      baked.push(element);
+      continue;
+    }
+
+    const eng = !element.isDeleted ? getEngineeringData(element) : null;
+    const normalizedStroke = normalizeStrokeStyleForStandardExcalidraw(
+      element.strokeStyle,
+    );
+
+    if (
+      eng &&
+      isLinearElement(element) &&
+      INCOMPATIBLE_ENGINEERING_KINDS.has(eng.kind)
+    ) {
+      const toScenePoint = makeToScenePoint(element);
+      const groupIds = [...element.groupIds, randomId()];
+      const base: BakedStyleBase = {
+        strokeColor: element.strokeColor,
+        strokeWidth: element.strokeWidth,
+        strokeStyle: normalizedStroke,
+        roughness: element.roughness,
+        opacity: element.opacity,
+        groupIds,
+        frameId: element.frameId,
+        locked: element.locked,
+      };
+      const dimLabel = getDimensionLabelInfo(element, scale);
+
+      if (eng.kind === "dimension_linear" && element.points.length >= 2) {
+        const geom = computeLinearDimensionGeometry(
+          element.points[0],
+          element.points[element.points.length - 1],
+          eng.offset,
+          eng.extGap,
+          eng.extOvershoot,
+        );
+        const witnessRoughness = Math.min(0.5, base.roughness || 0);
+        baked.push(
+          createBakedLine(
+            toScenePoint(geom.ext1[0]),
+            toScenePoint(geom.ext1[1]),
+            base,
+            { strokeStyle: "solid", roughness: witnessRoughness },
+          ),
+          createBakedLine(
+            toScenePoint(geom.ext2[0]),
+            toScenePoint(geom.ext2[1]),
+            base,
+            { strokeStyle: "solid", roughness: witnessRoughness },
+          ),
+        );
+
+        const dimStartScene = toScenePoint(geom.dimStart);
+        const dimEndScene = toScenePoint(geom.dimEnd);
+        const dimPoints: LocalPoint[] = [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(
+            dimEndScene[0] - dimStartScene[0],
+            dimEndScene[1] - dimStartScene[1],
+          ),
+        ];
+        const arrowEl = element as ExcalidrawArrowElement;
+        baked.push(
+          newArrowElement({
+            type: "arrow",
+            x: dimStartScene[0],
+            y: dimStartScene[1],
+            points: dimPoints,
+            ...getSizeFromPoints(dimPoints),
+            strokeColor: base.strokeColor,
+            backgroundColor: "transparent",
+            fillStyle: element.fillStyle,
+            strokeWidth: base.strokeWidth,
+            strokeStyle: base.strokeStyle,
+            roughness: base.roughness,
+            opacity: base.opacity,
+            roundness: null,
+            elbowed: false,
+            startArrowhead: normalizeArrowheadForStandardExcalidraw(
+              arrowEl.startArrowhead,
+            ),
+            endArrowhead: normalizeArrowheadForStandardExcalidraw(
+              arrowEl.endArrowhead,
+            ),
+            groupIds,
+            frameId: base.frameId,
+            locked: base.locked,
+          }),
+        );
+
+        if (arrowEl.startArrowhead === "arch_tick") {
+          const tick = createArchTickLine(
+            geom.dimStart,
+            geom.dimEnd,
+            toScenePoint,
+            base,
+          );
+          if (tick) {
+            baked.push(tick);
+          }
+        }
+        if (arrowEl.endArrowhead === "arch_tick") {
+          const tick = createArchTickLine(
+            geom.dimEnd,
+            geom.dimStart,
+            toScenePoint,
+            base,
+          );
+          if (tick) {
+            baked.push(tick);
+          }
+        }
+
+        if (dimLabel) {
+          baked.push(
+            ...createDimensionLabelPrimitives(
+              toScenePoint([dimLabel.x, dimLabel.y]),
+              dimLabel.angleRad + element.angle,
+              dimLabel.text,
+              base,
+              canvasBg,
+            ),
+          );
+        }
+        continue;
+      }
+
+      if (eng.kind === "dimension_angular" && element.points.length >= 3) {
+        const geom = computeAngularDimensionGeometry(
+          element.points[0],
+          element.points[1],
+          element.points[2],
+          eng.arcRadius,
+        );
+        const witnessRoughness = Math.min(0.5, base.roughness || 0);
+        baked.push(
+          createBakedLine(
+            toScenePoint(geom.ray1[0]),
+            toScenePoint(geom.ray1[1]),
+            base,
+            { strokeStyle: "solid", roughness: witnessRoughness },
+          ),
+          createBakedLine(
+            toScenePoint(geom.ray2[0]),
+            toScenePoint(geom.ray2[1]),
+            base,
+            { strokeStyle: "solid", roughness: witnessRoughness },
+          ),
+        );
+
+        const r = Math.max(12, eng.arcRadius);
+        const steps = 20;
+        const arcScenePts: [number, number][] = [];
+        for (let i = 0; i <= steps; i++) {
+          const a = geom.startAngle + (geom.sweepAngle * i) / steps;
+          arcScenePts.push(
+            toScenePoint([
+              geom.center[0] + Math.cos(a) * r,
+              geom.center[1] + Math.sin(a) * r,
+            ]),
+          );
+        }
+        const [arcOriginX, arcOriginY] = arcScenePts[0];
+        const arcLocalPts: LocalPoint[] = arcScenePts.map(([ax, ay]) =>
+          pointFrom<LocalPoint>(ax - arcOriginX, ay - arcOriginY),
+        );
+        baked.push(
+          newLinearElement({
+            type: "line",
+            x: arcOriginX,
+            y: arcOriginY,
+            points: arcLocalPts,
+            ...getSizeFromPoints(arcLocalPts),
+            strokeColor: base.strokeColor,
+            backgroundColor: "transparent",
+            fillStyle: element.fillStyle,
+            strokeWidth: base.strokeWidth,
+            strokeStyle: base.strokeStyle,
+            roughness: base.roughness,
+            opacity: base.opacity,
+            roundness: null,
+            groupIds,
+            frameId: base.frameId,
+            locked: base.locked,
+          }),
+        );
+
+        if (dimLabel) {
+          baked.push(
+            ...createDimensionLabelPrimitives(
+              toScenePoint([dimLabel.x, dimLabel.y]),
+              dimLabel.angleRad + element.angle,
+              dimLabel.text,
+              base,
+              canvasBg,
+            ),
+          );
+        }
+        continue;
+      }
+
+      if (eng.kind === "dimension_radial" && element.points.length >= 2) {
+        const geom = computeRadialDimensionGeometry(
+          element.points[0],
+          element.points[element.points.length - 1],
+          eng.mode,
+        );
+        baked.push(
+          createBakedLine(
+            toScenePoint(geom.crossH[0]),
+            toScenePoint(geom.crossH[1]),
+            base,
+            { strokeStyle: "solid", roughness: 0 },
+          ),
+          createBakedLine(
+            toScenePoint(geom.crossV[0]),
+            toScenePoint(geom.crossV[1]),
+            base,
+            { strokeStyle: "solid", roughness: 0 },
+          ),
+        );
+
+        const lineStartScene = toScenePoint(geom.lineStart);
+        const lineEndScene = toScenePoint(geom.lineEnd);
+        const radialPoints: LocalPoint[] = [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(
+            lineEndScene[0] - lineStartScene[0],
+            lineEndScene[1] - lineStartScene[1],
+          ),
+        ];
+        const arrowEl = element as ExcalidrawArrowElement;
+        baked.push(
+          newArrowElement({
+            type: "arrow",
+            x: lineStartScene[0],
+            y: lineStartScene[1],
+            points: radialPoints,
+            ...getSizeFromPoints(radialPoints),
+            strokeColor: base.strokeColor,
+            backgroundColor: "transparent",
+            fillStyle: element.fillStyle,
+            strokeWidth: base.strokeWidth,
+            strokeStyle: base.strokeStyle,
+            roughness: base.roughness,
+            opacity: base.opacity,
+            roundness: null,
+            elbowed: false,
+            startArrowhead: normalizeArrowheadForStandardExcalidraw(
+              arrowEl.startArrowhead,
+            ),
+            endArrowhead: normalizeArrowheadForStandardExcalidraw(
+              arrowEl.endArrowhead,
+            ),
+            groupIds,
+            frameId: base.frameId,
+            locked: base.locked,
+          }),
+        );
+
+        if (arrowEl.startArrowhead === "arch_tick") {
+          const tick = createArchTickLine(
+            geom.lineStart,
+            geom.lineEnd,
+            toScenePoint,
+            base,
+          );
+          if (tick) {
+            baked.push(tick);
+          }
+        }
+        if (arrowEl.endArrowhead === "arch_tick") {
+          const tick = createArchTickLine(
+            geom.lineEnd,
+            geom.lineStart,
+            toScenePoint,
+            base,
+          );
+          if (tick) {
+            baked.push(tick);
+          }
+        }
+
+        if (dimLabel) {
+          baked.push(
+            ...createDimensionLabelPrimitives(
+              toScenePoint([dimLabel.x, dimLabel.y]),
+              dimLabel.angleRad + element.angle,
+              dimLabel.text,
+              base,
+              canvasBg,
+            ),
+          );
+        }
+        continue;
+      }
+    }
+
+    if (
+      !element.isDeleted &&
+      element.type === "arrow" &&
+      element.points.length >= 2 &&
+      (element.startArrowhead === "arch_tick" ||
+        element.endArrowhead === "arch_tick")
+    ) {
+      const toScenePoint = makeToScenePoint(element);
+      const groupIds = [...element.groupIds, randomId()];
+      const base: BakedStyleBase = {
+        strokeColor: element.strokeColor,
+        strokeWidth: element.strokeWidth,
+        strokeStyle: normalizedStroke,
+        roughness: element.roughness,
+        opacity: element.opacity,
+        groupIds,
+        frameId: element.frameId,
+        locked: element.locked,
+      };
+      baked.push(cloneNormalizedElement(element, { groupIds }));
+      if (element.startArrowhead === "arch_tick") {
+        const tick = createArchTickLine(
+          element.points[0],
+          element.points[1],
+          toScenePoint,
+          base,
+        );
+        if (tick) {
+          baked.push(tick);
+        }
+      }
+      if (element.endArrowhead === "arch_tick") {
+        const tick = createArchTickLine(
+          element.points[element.points.length - 1],
+          element.points[element.points.length - 2],
+          toScenePoint,
+          base,
+        );
+        if (tick) {
+          baked.push(tick);
+        }
+      }
+      continue;
+    }
+
+    baked.push(cloneNormalizedElement(element));
+  }
+
+  const synced = syncInvalidIndicesImmutable(baked);
+  return synced ? Array.from(synced.values()) : baked;
+};

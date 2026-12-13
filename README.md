@@ -1,19 +1,31 @@
 # eng-excalidraw
 
-An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com). Runs locally in the browser (no live collaboration, cloud links, or Excalidraw+), and saves standard `.excalidraw` files that open in regular Excalidraw (symbols, callouts, balloons, and LaTeX render as-is; fork-only dimensions and center/phantom strokes are baked into standard primitives on export, while isometric/polar grids are canvas-only overlays).
+An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools — built for RMIT Hive student rocketry and hosted at [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com). Runs locally in the browser (no live collaboration, cloud links, or Excalidraw+), and saves standard `.excalidraw` files that open cleanly in regular Excalidraw while restoring full live engineering metadata in another `eng-excalidraw` client.
 
-![Engineering workspace with Clean CAD mode, grid, calibrated dimensions, callouts, balloons, LaTeX, and drafting sidebar](docs/images/engineering-workspace.png)
+![eng-excalidraw superset overview highlighting added engineering tools, pinned symbols, sidebar, status bar, and on-canvas elements over dimmed stock Excalidraw](docs/images/superset-overview.png)
 
 ## What's Added
 
 - **Drafting mode & grids** — One-click `Clean CAD` vs `Sketchy` toggle, `Blank` / `Cartesian` / `Isometric` / `Polar` grids, and a bottom scale & mode status bar.
-- **Scale & dimensioning** — Calibrated canvas scale (`px`, `mm`, `cm`, `m`, `in`, `mil`, `ft`), optional on-canvas scale bar, linear, angular (10° Shift snapping), and radial/diameter dimensions.
-- **Annotations & math** — Auto-prompted leader callouts, persistent auto-incrementing numbered balloons, pure-SVG LaTeX equations, and an inline engineering symbol picker.
-- **Schematic symbol libraries** — Click-to-place **P&ID symbols** (14 valves, regulators, PRV, burst disc, filter, pump, tank, heat exchanger, PT/TT/FT sensors) and **Electrical symbols** (10 components) under **Engineering tools**, supporting Escape cancel and Tool Lock repeat.
+- **Scale & dimensioning** — Calibrated canvas scale (`px`, `mm`, `cm`, `m`, `in`, `mil`, `ft`), optional on-canvas scale bar, linear (with double-click length editing once calibrated), angular (10° Shift snapping), and radial/diameter dimensions.
+- **Annotations & math** — Auto-prompted leader callouts, persistent auto-incrementing numbered balloons (live-tracked across edits and deletions), pure-SVG LaTeX equations, and an inline engineering symbol picker.
+- **Schematic symbol libraries** — Click-to-place and Falstad-style drag-to-extend leads for **Electrical symbols** (ANSI & IEC standards), **P&ID symbols** (valves, regulators, PRV, burst disc, filter, pump, tank, heat exchanger, PT/TT/FT/LC/TC sensors), and **Aerospace CG / CP markers** with transparent arrow snap ports and pinnable palettes.
+
+![Engineering workspace with Clean CAD mode, grid, calibrated dimensions, callouts, balloons, LaTeX, and drafting sidebar](docs/images/engineering-workspace.png)
 
 ![Engineering tools dropdown and P&ID symbols submenu](docs/images/tools-menu.png)
 
 ![P&ID and electrical schematic symbols](docs/images/symbols-showcase.png)
+
+## Superset Architecture & Compatibility
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/superset-architecture-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/superset-architecture-light.svg" />
+  <img alt="eng-excalidraw superset architecture and .excalidraw compatibility" src="docs/images/superset-architecture-light.svg" />
+</picture>
+
+_Editable source: [docs/images/superset-architecture.excalidraw](docs/images/superset-architecture.excalidraw)_
 
 ## Local Development
 

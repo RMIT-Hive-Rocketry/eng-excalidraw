@@ -130,17 +130,13 @@ export const EngineeringSettingsIcon = createIcon(
 
 export const EngineeringToolsIcon = createIcon(
   <g strokeWidth="1.5">
-    {/* Main scale beam */}
-    <path d="M3 9h18v3H3z" />
-    {/* Fixed left jaws (inside top + outside bottom) */}
-    <path d="M3.5 9L6.5 4.5V9" />
-    <path d="M3 12v4.5L6.5 20v-8" />
-    {/* Sliding vernier jaws (inside top + outside bottom) */}
-    <path d="M11.5 9V4.5L14.5 9" />
-    <path d="M11.5 12v8l3.5 -3.5V12" />
-    {/* Scale graduations */}
-    <path d="M17 9v1.5" />
-    <path d="M19 9v1.5" />
+    {/* Hardhat brim */}
+    <path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z" />
+    {/* Center crown ridge */}
+    <path d="M10 15V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v10" />
+    {/* Left & right dome shells */}
+    <path d="M4 15v-3a6 6 0 0 1 6-6" />
+    <path d="M14 6a6 6 0 0 1 6 6v3" />
   </g>,
   tablerIconProps,
 );

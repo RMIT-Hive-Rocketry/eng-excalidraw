@@ -39,6 +39,9 @@ export const FloatingStatusStack = ({
     }
     const leftRow = regions.querySelector(".exc-region-bottom-left > *");
     const rightRow = regions.querySelector(".exc-region-bottom-right > *");
+    const centerRegion = regions.querySelector<HTMLElement>(
+      ".exc-region-bottom-center",
+    );
     const band = regions.querySelector(".exc-region-bottom");
 
     const leftEdge = leftRow
@@ -64,8 +67,34 @@ export const FloatingStatusStack = ({
       return;
     }
     const bandBox = band.getBoundingClientRect();
+    const win = stack.ownerDocument.defaultView;
 
-    if (box.width - 2 * inset >= needed) {
+    // If `.exc-region-bottom-center` renders visible UI (such as
+    // EngineeringStatusBar), lift the stack above the footer band instead of
+    // overlaying it inside the bottom center track.
+    let hasVisibleCenterContent = false;
+    let clearTop = bandBox.top;
+    if (centerRegion) {
+      for (const child of Array.from(centerRegion.children)) {
+        const rect = child.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) {
+          continue;
+        }
+        const style = win?.getComputedStyle(child);
+        if (
+          style &&
+          (style.display === "none" ||
+            style.visibility === "hidden" ||
+            style.opacity === "0")
+        ) {
+          continue;
+        }
+        hasVisibleCenterContent = true;
+        clearTop = Math.min(clearTop, rect.top);
+      }
+    }
+
+    if (!hasVisibleCenterContent && box.width - 2 * inset >= needed) {
       // in the footer band: the bottom-most entry is centered on the band
       // like the footer controls (bottoms aligned if it's taller), so it
       // has the same distance from the editor edge as they do
@@ -84,7 +113,7 @@ export const FloatingStatusStack = ({
       stack.style.setProperty(INSET_VAR, "0px");
       stack.style.setProperty(
         BOTTOM_VAR,
-        `${Math.ceil(box.bottom - bandBox.top + GAP_PX)}px`,
+        `${Math.ceil(box.bottom - clearTop + GAP_PX)}px`,
       );
     }
   };
@@ -110,6 +139,7 @@ export const FloatingStatusStack = ({
     for (const selector of [
       ".exc-region-bottom",
       ".exc-region-bottom-left > *",
+      ".exc-region-bottom-center",
       ".exc-region-bottom-right > *",
     ]) {
       const element = regions.querySelector(selector);

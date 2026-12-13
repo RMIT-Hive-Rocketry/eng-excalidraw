@@ -26,6 +26,29 @@
 
 {{AEROSPACE_MARKERS}}
 
+## Generating P&ID Diagrams with Mermaid
+
+Add a `%% pid` (or `%% eng:pid`) comment anywhere inside a standard Mermaid `flowchart LR` / `flowchart TD` diagram to translate matched nodes into native grouped eng-excalidraw P&ID symbols, snap ports, ISO 10628 labels, and `wire` pipe bindings (while keeping valid Mermaid syntax everywhere):
+
+- **ISO designator shorthand**: Start the node ID or label with `<PREFIX>-<NUM>` (e.g., `TK-01[LOX Tank]`, `SV-01[LOX Main]`, `PT-01[Tank Pressure]`, `CV-01`). Sensor bubbles (`PT`, `TT`, `FT`, `TC`, `LC`, `LT`, `IMU`) render ISO 10628 split bubbles with the function code above and loop tag below; an optional extra description renders neatly beneath the symbol.
+- **Explicit symbol ID syntax**: Name the canonical symbol ID in the label as `node[solenoid_valve: Main LOX]` or `node[pid:filter: 10 micron]`.
+- **Flow orientation & mixed diagrams**: Horizontal inline valves/equipment automatically rotate to match `LR`, `RL`, `TD`, or `BT` flow direction (tanks, sensors, pumps, and relief valves remain upright). Unmatched nodes, subgraphs, dashed signal lines (`-.->`), and labeled process pipes (`-->|LOX|`) remain standard Excalidraw shapes and snapped wires (rendering junction dots at T-junctions/branch nodes).
+
+{{PID_MERMAID_TABLE}}
+
+Example P&ID flowchart (can be opened directly via `{{SITE_URL}}/#mermaid=<URL-encoded Mermaid>`):
+
+```mermaid
+%% pid
+flowchart LR
+  He[GN2 Supply] --> PR-01[Pressurant Reg]
+  PR-01 --> TK-01[LOX Tank]
+  TK-01 --- PT-01
+  TK-01 -->|LOX| F-01[10 micron]
+  F-01 --> SV-01[Main LOX]
+  SV-01 --> Chamber[Combustion Chamber]
+```
+
 ## Opening Mermaid Diagrams via URL
 
 Pre-fill and open the Mermaid-to-Excalidraw preview dialog without overwriting your existing canvas using a URL hash parameter:

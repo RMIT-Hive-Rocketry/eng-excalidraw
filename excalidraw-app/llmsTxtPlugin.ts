@@ -282,6 +282,44 @@ const extractPidSymbols = (): string => {
   return sections.join("\n");
 };
 
+const extractPidMermaidTable = (): string => {
+  const sourceFile = parseSourceFile("packages/engineering/src/pidSymbols.ts");
+  const symbols = extractSymbolIdLabels(
+    "packages/engineering/src/pidSymbols.ts",
+    "PID_SYMBOLS",
+  );
+  const designatorsExpr = findExportedInitializer(
+    sourceFile,
+    "PID_SYMBOL_DESIGNATORS",
+  );
+  if (!ts.isObjectLiteralExpression(designatorsExpr)) {
+    throw new Error("llmsTxtPlugin: invalid PID_SYMBOL_DESIGNATORS");
+  }
+
+  const designatorsMap = new Map<string, string>();
+  for (const prop of designatorsExpr.properties) {
+    if (!ts.isPropertyAssignment(prop)) {
+      continue;
+    }
+    const key = ts.isIdentifier(prop.name)
+      ? prop.name.text
+      : ts.isStringLiteral(prop.name)
+      ? prop.name.text
+      : null;
+    const val = readStringLiteral(prop.initializer);
+    if (key && val) {
+      designatorsMap.set(key, val);
+    }
+  }
+
+  const lines = ["| Prefix | Symbol ID | Description |", "| --- | --- | --- |"];
+  for (const sym of symbols) {
+    const prefix = designatorsMap.get(sym.id) ?? "";
+    lines.push(`| \`${prefix}\` | \`${sym.id}\` | ${sym.label} |`);
+  }
+  return lines.join("\n");
+};
+
 const extractAerospaceMarkers = (): string => {
   const markers = extractSymbolIdLabels(
     "packages/engineering/src/aerospaceSymbols.ts",
@@ -353,6 +391,7 @@ export const renderLlmsTxt = (options: LlmsTxtOptions = {}): string => {
     ENGINEERING_FEATURES: extractEngineeringFeatures(),
     ELECTRICAL_SYMBOLS: extractElectricalSymbols(),
     PID_SYMBOLS: extractPidSymbols(),
+    PID_MERMAID_TABLE: extractPidMermaidTable(),
     AEROSPACE_MARKERS: extractAerospaceMarkers(),
   };
 

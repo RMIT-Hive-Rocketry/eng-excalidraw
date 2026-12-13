@@ -130,6 +130,7 @@ const MermaidToExcalidraw = ({
           mermaidDefinition: deferredText,
           theme,
           renderEnvironment: app.renderEnvironment,
+          roughness: app.state.currentItemRoughness,
         });
 
         if (!result.success) {

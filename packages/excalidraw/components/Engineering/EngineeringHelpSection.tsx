@@ -120,6 +120,12 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
           "Insert editable SVG LaTeX equations from Engineering Tools, or click Greek, Math, Electrical, and Mech / GD&T symbols in the text properties panel.",
       },
       {
+        title: "Mermaid P&ID diagrams",
+        hints: ["%% pid", "#mermaid="],
+        description:
+          "Add %% pid to a Mermaid flowchart to translate ISO designators (TK-01, SV-01, PT-01) or explicit symbol IDs (v1[solenoid_valve: Main]) into grouped P&ID symbols with ports, ISO 10628 labels, and wire pipes. Open diagrams directly via #mermaid= or #mermaidUrl= URL hashes.",
+      },
+      {
         title: "Local-only .excalidraw files",
         description:
           "Runs entirely in your browser. Saved .excalidraw files open cleanly in stock Excalidraw (baking fork-only elements into standard primitives) while restoring live engineering metadata when reopened in eng-excalidraw.",

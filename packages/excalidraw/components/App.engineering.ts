@@ -71,13 +71,11 @@ import {
   type SchematicSymbolDefinition,
 } from "@excalidraw/engineering";
 import {
-  normalizeRadians,
   pointDistance,
   pointFrom,
   pointRotateRads,
   type GlobalPoint,
   type LocalPoint,
-  type Radians,
 } from "@excalidraw/math";
 
 import type {
@@ -94,6 +92,7 @@ import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 
 import { selectGroupsForSelectedElements } from "./App.selection";
+import { buildSchematicElementsFromLayout } from "./Engineering/schematicElements";
 
 import type React from "react";
 
@@ -2781,195 +2780,20 @@ export class AppEngineering {
     const effectiveLayout = pidLabelDesignator
       ? applyPidLabelToLayout(layout, pidLabelDesignator)
       : layout;
-    const groupId = randomId();
-    const strokeColor = this.app.state.currentItemStrokeColor;
-    const strokeWidth = this.app.getCurrentItemStrokeWidth("line");
-    const roughness = this.app.state.currentItemRoughness;
-    const opacity = this.app.state.currentItemOpacity;
-    const fillStyle = this.app.state.currentItemFillStyle;
-
-    const created: ExcalidrawElement[] = [];
-
-    for (const prim of effectiveLayout.primitives) {
-      if (prim.kind === "line") {
-        const [firstX, firstY] = prim.points[0];
-        const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
-          pointFrom<LocalPoint>(px - firstX, py - firstY),
-        );
-        created.push(
-          newLinearElement({
-            type: "line",
-            x: firstX,
-            y: firstY,
-            points: localPts,
-            ...getSizeFromPoints(localPts),
-            polygon: Boolean(prim.polygon),
-            strokeColor,
-            backgroundColor: prim.filled ? strokeColor : "transparent",
-            fillStyle: prim.filled ? "solid" : fillStyle,
-            strokeWidth,
-            strokeStyle: prim.strokeStyle ?? "solid",
-            roughness,
-            opacity,
-            roundness: null,
-            groupIds: [groupId],
-            locked: false,
-          }),
-        );
-      } else if (prim.kind === "rectangle") {
-        created.push(
-          newElement({
-            type: "rectangle",
-            x: prim.cx - prim.width / 2,
-            y: prim.cy - prim.height / 2,
-            width: prim.width,
-            height: prim.height,
-            angle: normalizeRadians(prim.angle as Radians),
-            strokeColor,
-            backgroundColor: prim.filled ? strokeColor : "transparent",
-            fillStyle: prim.filled ? "solid" : fillStyle,
-            strokeWidth,
-            strokeStyle: prim.strokeStyle ?? "solid",
-            roughness,
-            opacity,
-            roundness: null,
-            groupIds: [groupId],
-            locked: false,
-            customData: prim.boundTextDefaults
-              ? {
-                  engineering: {
-                    kind: "symbol_body",
-                    symbolId: symbolId ?? "",
-                    defaultTextSuffix: prim.boundTextDefaults.suffix,
-                    defaultTextColor: prim.boundTextDefaults.strokeColor,
-                    defaultTextFontSize: prim.boundTextDefaults.fontSize,
-                  },
-                }
-              : undefined,
-          }),
-        );
-      } else if (prim.kind === "ellipse") {
-        created.push(
-          newElement({
-            type: "ellipse",
-            x: prim.cx - prim.width / 2,
-            y: prim.cy - prim.height / 2,
-            width: prim.width,
-            height: prim.height,
-            angle: normalizeRadians(prim.angle as Radians),
-            strokeColor,
-            backgroundColor: prim.filled ? strokeColor : "transparent",
-            fillStyle: prim.filled ? "solid" : fillStyle,
-            strokeWidth,
-            strokeStyle: prim.strokeStyle ?? "solid",
-            roughness,
-            opacity,
-            roundness: null,
-            groupIds: [groupId],
-            locked: false,
-            customData: prim.boundTextDefaults
-              ? {
-                  engineering: {
-                    kind: "symbol_body",
-                    symbolId: symbolId ?? "",
-                    defaultTextSuffix: prim.boundTextDefaults.suffix,
-                    defaultTextColor: prim.boundTextDefaults.strokeColor,
-                    defaultTextFontSize: prim.boundTextDefaults.fontSize,
-                  },
-                }
-              : undefined,
-          }),
-        );
-      } else if (prim.kind === "arrow") {
-        const [firstX, firstY] = prim.points[0];
-        const localPts: LocalPoint[] = prim.points.map(([px, py]) =>
-          pointFrom<LocalPoint>(px - firstX, py - firstY),
-        );
-        created.push(
-          newArrowElement({
-            type: "arrow",
-            x: firstX,
-            y: firstY,
-            points: localPts,
-            ...getSizeFromPoints(localPts),
-            strokeColor,
-            backgroundColor: "transparent",
-            fillStyle,
-            strokeWidth,
-            strokeStyle: "solid",
-            roughness,
-            opacity,
-            roundness: null,
-            elbowed: false,
-            startArrowhead: null,
-            endArrowhead: "arrow",
-            groupIds: [groupId],
-            locked: false,
-          }),
-        );
-      } else if (prim.kind === "text") {
-        const textEl = newTextElement({
-          x: prim.cx,
-          y: prim.cy,
-          text: prim.text,
-          fontSize: prim.fontSize,
-          fontFamily: FONT_FAMILY.Cascadia,
-          strokeColor,
-          textAlign: prim.textAlign ?? TEXT_ALIGN.LEFT,
-          verticalAlign: prim.verticalAlign ?? VERTICAL_ALIGN.TOP,
-          groupIds: [groupId],
-          locked: false,
-          renderEnvironment: this.app.renderEnvironment,
-          customData: prim.isPidLabel
-            ? {
-                engineering: {
-                  kind: "pid_label",
-                  symbolId: symbolId ?? "",
-                },
-              }
-            : undefined,
-        });
-        created.push(
-          prim.centeredAtPoint
-            ? {
-                ...textEl,
-                x: prim.cx - textEl.width / 2,
-                y: prim.cy - textEl.height / 2,
-              }
-            : textEl,
-        );
-      }
-    }
-
-    const SYMBOL_PORT_SIZE = 10;
-    const createdPorts: ExcalidrawElement[] = [];
-
-    for (const [px, py] of effectiveLayout.ports) {
-      const portEl = newElement({
-        type: "ellipse",
-        x: px - SYMBOL_PORT_SIZE / 2,
-        y: py - SYMBOL_PORT_SIZE / 2,
-        width: SYMBOL_PORT_SIZE,
-        height: SYMBOL_PORT_SIZE,
-        strokeColor: "transparent",
-        backgroundColor: "transparent",
-        fillStyle: "solid",
-        strokeWidth: 1,
-        strokeStyle: "solid",
-        roughness: 0,
-        opacity: 100,
-        roundness: null,
-        groupIds: [groupId],
-        locked: false,
-        customData: {
-          engineering: {
-            kind: "symbol_port",
-          },
-        },
-      });
-      created.push(portEl);
-      createdPorts.push(portEl);
-    }
+    const {
+      elements: created,
+      ports: createdPorts,
+      groupId,
+    } = buildSchematicElementsFromLayout({
+      layout: effectiveLayout,
+      symbolId,
+      strokeColor: this.app.state.currentItemStrokeColor,
+      strokeWidth: this.app.getCurrentItemStrokeWidth("line"),
+      roughness: this.app.state.currentItemRoughness,
+      opacity: this.app.state.currentItemOpacity,
+      fillStyle: this.app.state.currentItemFillStyle,
+      renderEnvironment: this.app.renderEnvironment,
+    });
 
     if (created.length === 0) {
       return;

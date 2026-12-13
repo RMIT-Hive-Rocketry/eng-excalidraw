@@ -1,6 +1,7 @@
 import { DEFAULT_EXPORT_PADDING, EDITOR_LS_KEYS } from "@excalidraw/common";
 
 import { convertToExcalidrawElements } from "@excalidraw/element";
+import { isPidMermaidDiagram } from "@excalidraw/engineering";
 
 import type { RenderEnvironment } from "@excalidraw/element";
 import type {
@@ -11,6 +12,7 @@ import type {
 import { exportScene } from "../../scene/export";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
+import { convertPidMermaidElements } from "../Engineering/mermaidPid";
 
 import { isModuleLoadError } from "./utils/mermaidError";
 
@@ -47,6 +49,7 @@ export const convertMermaidToExcalidraw = async ({
   data,
   theme,
   renderEnvironment,
+  roughness,
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>;
   mermaidToExcalidrawLib: MermaidToExcalidrawLibProps;
@@ -59,6 +62,7 @@ export const convertMermaidToExcalidraw = async ({
   theme: Theme;
   /** the host's environment (`app.renderEnvironment`), to measure labels with */
   renderEnvironment?: RenderEnvironment;
+  roughness?: number;
 }): Promise<{ success: true } | { success: false; error?: Error }> => {
   const canvasNode = canvasRef.current;
   const parent = canvasNode?.parentElement;
@@ -102,10 +106,15 @@ export const convertMermaidToExcalidraw = async ({
     setError(null);
 
     data.current = {
-      elements: convertToExcalidrawElements(elements, {
-        regenerateIds: true,
-        renderEnvironment,
-      }),
+      elements: isPidMermaidDiagram(mermaidDefinition)
+        ? convertPidMermaidElements(elements, mermaidDefinition, {
+            renderEnvironment,
+            roughness,
+          })
+        : convertToExcalidrawElements(elements, {
+            regenerateIds: true,
+            renderEnvironment,
+          }),
       files,
     };
 

@@ -34,6 +34,18 @@ describe("llms.txt build templating and robots.txt", () => {
     expect(rendered).toContain("Solenoid valve");
     expect(rendered).toContain("Center of gravity (CG)");
 
+    // Generated Mermaid P&ID section & auto-extracted symbol table
+    expect(rendered).toContain("## Generating P&ID Diagrams with Mermaid");
+    expect(rendered).toContain("%% pid");
+    expect(rendered).toContain("| Prefix | Symbol ID | Description |");
+    expect(rendered).toContain("| `SV` | `solenoid_valve` | Solenoid valve |");
+    expect(rendered).toContain(
+      "| `PRV` | `relief_valve` | Relief valve (PRV) |",
+    );
+    expect(rendered).toContain(
+      "| `PT` | `pressure_sensor` | Pressure transmitter (PT) |",
+    );
+
     // Ensure no unreplaced placeholders remain
     expect(rendered).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
   });

@@ -8,3 +8,4 @@ export * from "./electricalSymbols";
 export * from "./pidSymbols";
 export * from "./aerospaceSymbols";
 export * from "./schematicPlacement";
+export * from "./mermaidPid";

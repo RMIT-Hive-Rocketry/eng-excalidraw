@@ -603,7 +603,8 @@ export type ToolType =
   | "leader"
   | "balloon"
   | "latex"
-  | "electrical_symbol";
+  | "electrical_symbol"
+  | "pid_symbol";
 
 export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
 

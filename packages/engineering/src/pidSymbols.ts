@@ -1,0 +1,705 @@
+import type {
+  SchematicSymbolDefinition,
+  SchematicSymbolPrimitive,
+} from "./types";
+
+export type PidSymbolId =
+  | "manual_valve"
+  | "ball_valve"
+  | "solenoid_valve"
+  | "check_valve"
+  | "pressure_regulator"
+  | "relief_valve"
+  | "burst_disc"
+  | "filter"
+  | "pump"
+  | "tank"
+  | "pressure_sensor"
+  | "temp_sensor"
+  | "flow_meter"
+  | "heat_exchanger";
+
+export type PidSymbolPrimitive = SchematicSymbolPrimitive;
+
+export type PidSymbolDefinition = SchematicSymbolDefinition<PidSymbolId>;
+
+export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
+  {
+    id: "manual_valve",
+    label: "Manual Valve",
+    width: 100,
+    height: 64,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 44],
+          [24, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [24, 24],
+          [50, 44],
+          [24, 64],
+          [24, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 24],
+          [50, 44],
+          [76, 64],
+          [76, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 44],
+          [100, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 0],
+          [50, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 0],
+          [66, 0],
+        ],
+      },
+    ],
+  },
+  {
+    id: "ball_valve",
+    label: "Ball Valve",
+    width: 100,
+    height: 40,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 20],
+          [24, 20],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [24, 0],
+          [50, 20],
+          [24, 40],
+          [24, 0],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 0],
+          [50, 20],
+          [76, 40],
+          [76, 0],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "ellipse",
+        x: 40,
+        y: 10,
+        width: 20,
+        height: 20,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 20],
+          [100, 20],
+        ],
+      },
+    ],
+  },
+  {
+    id: "solenoid_valve",
+    label: "Solenoid Valve",
+    width: 100,
+    height: 76,
+    primitives: [
+      {
+        kind: "rectangle",
+        x: 36,
+        y: 0,
+        width: 28,
+        height: 28,
+      },
+      {
+        kind: "text",
+        x: 45,
+        y: 6,
+        text: "S",
+        fontSize: 15,
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 28],
+          [50, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 56],
+          [24, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [24, 36],
+          [50, 56],
+          [24, 76],
+          [24, 36],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 36],
+          [50, 56],
+          [76, 76],
+          [76, 36],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 56],
+          [100, 56],
+        ],
+      },
+    ],
+  },
+  {
+    id: "check_valve",
+    label: "Check Valve",
+    width: 100,
+    height: 44,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 22],
+          [26, 22],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [26, 0],
+          [26, 44],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [74, 0],
+          [74, 44],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 22,
+        y: 2,
+        width: 8,
+        height: 8,
+        filled: true,
+      },
+      {
+        kind: "arrow",
+        points: [
+          [26, 6],
+          [74, 38],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [74, 22],
+          [100, 22],
+        ],
+      },
+    ],
+  },
+  {
+    id: "pressure_regulator",
+    label: "Pressure Regulator",
+    width: 100,
+    height: 76,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [26, 24],
+          [28, 15],
+          [33, 7],
+          [41, 2],
+          [50, 0],
+          [59, 2],
+          [67, 7],
+          [72, 15],
+          [74, 24],
+          [26, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 24],
+          [50, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 56],
+          [24, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [24, 36],
+          [50, 56],
+          [24, 76],
+          [24, 36],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 36],
+          [50, 56],
+          [76, 76],
+          [76, 36],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 56],
+          [100, 56],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [88, 56],
+          [88, 18],
+          [73, 18],
+        ],
+        strokeStyle: "dashed",
+      },
+    ],
+  },
+  {
+    id: "relief_valve",
+    label: "Relief Valve (PRV)",
+    width: 72,
+    height: 84,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [10, 0],
+          [30, 0],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [20, 0],
+          [20, 42],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [20, 28],
+          [11, 24],
+          [29, 19],
+          [11, 14],
+          [29, 9],
+          [20, 4],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 62],
+          [20, 42],
+          [40, 62],
+          [0, 62],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [20, 62],
+          [20, 84],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [44, 24],
+          [20, 42],
+          [44, 60],
+          [44, 24],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [44, 42],
+          [72, 42],
+        ],
+      },
+    ],
+  },
+  {
+    id: "burst_disc",
+    label: "Burst Disc",
+    width: 96,
+    height: 48,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 24],
+          [28, 24],
+        ],
+      },
+      {
+        kind: "rectangle",
+        x: 28,
+        y: 0,
+        width: 40,
+        height: 48,
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 0],
+          [48, 24],
+          [28, 48],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [68, 0],
+          [48, 24],
+          [68, 48],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [48, 0],
+          [48, 48],
+        ],
+        strokeStyle: "dashed",
+      },
+      {
+        kind: "line",
+        points: [
+          [68, 24],
+          [96, 24],
+        ],
+      },
+    ],
+  },
+  {
+    id: "filter",
+    label: "Filter / Strainer",
+    width: 100,
+    height: 48,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 24],
+          [24, 24],
+        ],
+      },
+      {
+        kind: "rectangle",
+        x: 24,
+        y: 0,
+        width: 52,
+        height: 48,
+      },
+      {
+        kind: "line",
+        points: [
+          [50, 0],
+          [50, 48],
+        ],
+        strokeStyle: "dashed",
+      },
+      {
+        kind: "line",
+        points: [
+          [76, 24],
+          [100, 24],
+        ],
+      },
+    ],
+  },
+  {
+    id: "pump",
+    label: "Pump",
+    width: 96,
+    height: 64,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 32],
+          [16, 32],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 16,
+        y: 0,
+        width: 64,
+        height: 64,
+      },
+      {
+        kind: "line",
+        points: [
+          [48, 0],
+          [96, 0],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 6],
+          [80, 32],
+          [34, 58],
+          [34, 6],
+        ],
+        polygon: true,
+      },
+    ],
+  },
+  {
+    id: "tank",
+    label: "Pressure Vessel / Tank",
+    width: 72,
+    height: 120,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [36, 0],
+          [36, 12],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 28],
+          [4, 20],
+          [12, 15],
+          [24, 12],
+          [48, 12],
+          [60, 15],
+          [68, 20],
+          [72, 28],
+          [72, 92],
+          [68, 100],
+          [60, 105],
+          [48, 108],
+          [24, 108],
+          [12, 105],
+          [4, 100],
+          [0, 92],
+          [0, 28],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 28],
+          [72, 28],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 92],
+          [72, 92],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [36, 108],
+          [36, 120],
+        ],
+      },
+    ],
+  },
+  {
+    id: "pressure_sensor",
+    label: "Pressure Transmitter (PT)",
+    width: 56,
+    height: 80,
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 18,
+        y: 18,
+        text: "PT",
+        fontSize: 16,
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "temp_sensor",
+    label: "Temperature Sensor (TT)",
+    width: 56,
+    height: 80,
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 18,
+        y: 18,
+        text: "TT",
+        fontSize: 16,
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "flow_meter",
+    label: "Flow Meter (FT)",
+    width: 56,
+    height: 80,
+    primitives: [
+      {
+        kind: "ellipse",
+        x: 0,
+        y: 0,
+        width: 56,
+        height: 56,
+      },
+      {
+        kind: "text",
+        x: 18,
+        y: 18,
+        text: "FT",
+        fontSize: 16,
+      },
+      {
+        kind: "line",
+        points: [
+          [28, 56],
+          [28, 80],
+        ],
+      },
+    ],
+  },
+  {
+    id: "heat_exchanger",
+    label: "Heat Exchanger",
+    width: 104,
+    height: 60,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 30],
+          [22, 30],
+        ],
+      },
+      {
+        kind: "ellipse",
+        x: 22,
+        y: 0,
+        width: 60,
+        height: 60,
+      },
+      {
+        kind: "line",
+        points: [
+          [22, 30],
+          [36, 30],
+          [44, 16],
+          [60, 44],
+          [68, 30],
+          [82, 30],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [82, 30],
+          [104, 30],
+        ],
+      },
+    ],
+  },
+];
+
+export const getPidSymbolById = (id: string): PidSymbolDefinition | undefined =>
+  PID_SYMBOLS.find((symbol) => symbol.id === id);

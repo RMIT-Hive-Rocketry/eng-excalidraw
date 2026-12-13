@@ -17,7 +17,7 @@ describe("electrical symbols library", () => {
       for (const prim of sym.primitives) {
         if (prim.kind === "line" || prim.kind === "arrow") {
           expect(prim.points.length).toBeGreaterThanOrEqual(2);
-        } else if (prim.kind === "ellipse") {
+        } else if (prim.kind === "ellipse" || prim.kind === "rectangle") {
           expect(prim.width).toBeGreaterThan(0);
           expect(prim.height).toBeGreaterThan(0);
         } else {

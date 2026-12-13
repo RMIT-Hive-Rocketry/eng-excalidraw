@@ -72,6 +72,53 @@ export interface EngineeringCustomData {
   engineering?: EngineeringElementData;
 }
 
+export type SchematicStrokeStyle = "solid" | "dashed" | "dotted";
+
+export type SchematicSymbolPrimitive =
+  | {
+      kind: "line";
+      points: readonly [number, number][];
+      polygon?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "rectangle";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      filled?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "ellipse";
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      filled?: boolean;
+      strokeStyle?: SchematicStrokeStyle;
+    }
+  | {
+      kind: "arrow";
+      points: readonly [number, number][];
+    }
+  | {
+      kind: "text";
+      x: number;
+      y: number;
+      text: string;
+      fontSize: number;
+    };
+
+export interface SchematicSymbolDefinition<TId extends string = string> {
+  id: TId;
+  label: string;
+  width: number;
+  height: number;
+  primitives: readonly SchematicSymbolPrimitive[];
+}
+
 export const getEngineeringData = (
   element: { customData?: Record<string, any> } | null | undefined,
 ): EngineeringElementData | null => {

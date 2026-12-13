@@ -372,7 +372,8 @@
     "dimension_radial": "Radius / Diameter",
     "calibrate_scale": "Calibrate scale",
     "latex": "LaTeX math",
-    "electrical_symbol": "Electrical symbol"
+    "electrical_symbol": "Electrical symbol",
+    "pid_symbol": "P&ID symbol"
   },
   "bucketfill": {
     "noRegion": "Couldn't find an enclosed region to fill here.",
@@ -867,6 +868,7 @@
     "balloonStyleLabel": "Style",
     "leaderTextPlaceholder": "Enter callout text...",
     "electricalSymbols": "Electrical symbols",
+    "pidSymbols": "P&ID symbols",
     "latexDialogTitle": "LaTeX Math Equation",
     "latexFontSize": "Size",
     "latexColor": "Color",

@@ -4,7 +4,9 @@ import { Fragment, useState } from "react";
 
 import {
   ELECTRICAL_SYMBOLS,
+  PID_SYMBOLS,
   type ElectricalSymbolId,
+  type PidSymbolId,
 } from "@excalidraw/engineering";
 
 import { trackEvent } from "../../analytics";
@@ -34,6 +36,21 @@ import {
   EngineeringToolsIcon,
   LatexMathIcon,
   LeaderIcon,
+  PidBallValveIcon,
+  PidBurstDiscIcon,
+  PidCheckValveIcon,
+  PidFilterIcon,
+  PidFlowMeterIcon,
+  PidHeatExchangerIcon,
+  PidManualValveIcon,
+  PidPressureRegulatorIcon,
+  PidPressureSensorIcon,
+  PidPumpIcon,
+  PidReliefValveIcon,
+  PidSolenoidValveIcon,
+  PidSymbolIcon,
+  PidTankIcon,
+  PidTempSensorIcon,
 } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
@@ -89,6 +106,7 @@ const ENGINEERING_ICON_MAP: Record<EngineeringToolType, JSX.Element> = {
   calibrate_scale: CalibrateScaleIcon,
   latex: LatexMathIcon,
   electrical_symbol: ElectricalSymbolIcon,
+  pid_symbol: PidSymbolIcon,
 };
 
 const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
@@ -104,14 +122,37 @@ const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> = {
   opamp: ElectricalOpAmpIcon,
 };
 
+const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
+  manual_valve: PidManualValveIcon,
+  ball_valve: PidBallValveIcon,
+  solenoid_valve: PidSolenoidValveIcon,
+  check_valve: PidCheckValveIcon,
+  pressure_regulator: PidPressureRegulatorIcon,
+  relief_valve: PidReliefValveIcon,
+  burst_disc: PidBurstDiscIcon,
+  filter: PidFilterIcon,
+  pump: PidPumpIcon,
+  tank: PidTankIcon,
+  pressure_sensor: PidPressureSensorIcon,
+  temp_sensor: PidTempSensorIcon,
+  flow_meter: PidFlowMeterIcon,
+  heat_exchanger: PidHeatExchangerIcon,
+};
+
 export const getEngineeringToolIcon = (
   type: UIAppState["activeTool"]["type"],
   selectedElectricalSymbol?: ElectricalSymbolId | null,
+  selectedPidSymbol?: PidSymbolId | null,
 ): JSX.Element | null => {
   if (type === "electrical_symbol") {
     return selectedElectricalSymbol
       ? ELECTRICAL_SYMBOL_ICONS[selectedElectricalSymbol]
       : ElectricalSymbolIcon;
+  }
+  if (type === "pid_symbol") {
+    return selectedPidSymbol
+      ? PID_SYMBOL_ICONS[selectedPidSymbol]
+      : PidSymbolIcon;
   }
   return isEngineeringTool(type) ? ENGINEERING_ICON_MAP[type] : null;
 };
@@ -206,6 +247,35 @@ export const EngineeringToolMenuItems = ({
         ))}
       </DropdownMenu.Sub.Content>
     </DropdownMenu.Sub>
+    <DropdownMenu.Sub>
+      <DropdownMenu.Sub.Trigger
+        icon={PidSymbolIcon}
+        data-testid="toolbar-pid-symbols-trigger"
+      >
+        {t("engineering.pidSymbols")}
+      </DropdownMenu.Sub.Trigger>
+      <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
+        {PID_SYMBOLS.map((sym) => (
+          <DropdownMenu.Item
+            key={sym.id}
+            icon={PID_SYMBOL_ICONS[sym.id]}
+            data-testid={`toolbar-pid-${sym.id}`}
+            selected={
+              activeTool.type === "pid_symbol" &&
+              app.engineering.getSelectedPidSymbol() === sym.id
+            }
+            disabled={isToolButtonDisabled(app, "pid_symbol")}
+            onSelect={() => {
+              trackEvent("toolbar", `pid_${sym.id}`, "ui");
+              app.engineering.selectPidSymbol(sym.id);
+              app.focusContainer();
+            }}
+          >
+            {sym.label}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Sub.Content>
+    </DropdownMenu.Sub>
   </>
 );
 
@@ -225,6 +295,7 @@ export const EngineeringToolsDropdown = ({
   const activeIcon = getEngineeringToolIcon(
     activeTool.type,
     app.engineering.getSelectedElectricalSymbol(),
+    app.engineering.getSelectedPidSymbol(),
   );
 
   return (

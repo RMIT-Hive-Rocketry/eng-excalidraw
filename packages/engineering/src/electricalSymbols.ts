@@ -1,3 +1,8 @@
+import type {
+  SchematicSymbolDefinition,
+  SchematicSymbolPrimitive,
+} from "./types";
+
 export type ElectricalSymbolId =
   | "resistor"
   | "capacitor"
@@ -10,39 +15,10 @@ export type ElectricalSymbolId =
   | "switch"
   | "opamp";
 
-export type ElectricalSymbolPrimitive =
-  | {
-      kind: "line";
-      points: readonly [number, number][];
-      polygon?: boolean;
-    }
-  | {
-      kind: "ellipse";
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      filled?: boolean;
-    }
-  | {
-      kind: "arrow";
-      points: readonly [number, number][];
-    }
-  | {
-      kind: "text";
-      x: number;
-      y: number;
-      text: string;
-      fontSize: number;
-    };
+export type ElectricalSymbolPrimitive = SchematicSymbolPrimitive;
 
-export interface ElectricalSymbolDefinition {
-  id: ElectricalSymbolId;
-  label: string;
-  width: number;
-  height: number;
-  primitives: readonly ElectricalSymbolPrimitive[];
-}
+export type ElectricalSymbolDefinition =
+  SchematicSymbolDefinition<ElectricalSymbolId>;
 
 export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   {

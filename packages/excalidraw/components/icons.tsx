@@ -2955,3 +2955,176 @@ export const ElectricalOpAmpIcon = createIcon(
   </g>,
   tablerIconProps,
 );
+
+export const PidSymbolIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 15h4" />
+    <path d="M6 10l6 5l-6 5z" />
+    <path d="M18 10l-6 5l6 5z" />
+    <path d="M18 15h4" />
+    <path d="M12 15v-9" />
+    <path d="M8 6h8" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidManualValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 15h4" />
+    <path d="M6 10l6 5l-6 5z" />
+    <path d="M18 10l-6 5l6 5z" />
+    <path d="M18 15h4" />
+    <path d="M12 15v-9" />
+    <path d="M8 6h8" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidBallValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <path d="M6 7l6 5l-6 5z" />
+    <path d="M18 7l-6 5l6 5z" />
+    <path d="M18 12h4" />
+    <circle cx="12" cy="12" r="2.8" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidSolenoidValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <rect x="8.5" y="2.5" width="7" height="6" />
+    <path d="M13.1 4.1h-1.8a0.8 0.8 0 0 0 0 1.4h1.3a0.8 0.8 0 0 1 0 1.4h-1.8" />
+    <path d="M12 8.5v6.5" />
+    <path d="M2 15h4" />
+    <path d="M6 11l6 4l-6 4z" />
+    <path d="M18 11l-6 4l6 4z" />
+    <path d="M18 15h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidCheckValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <path d="M6 6v12" />
+    <path d="M18 6v12" />
+    <path d="M6 8l12 8" />
+    <path d="M15 16h3v-3" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidPressureRegulatorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M6.5 9a5.5 5.5 0 0 1 11 0z" />
+    <path d="M12 9v6" />
+    <path d="M2 15h4" />
+    <path d="M6 11l6 4l-6 4z" />
+    <path d="M18 11l-6 4l6 4z" />
+    <path d="M18 15h4" />
+    <path d="M20 15v-8h-2.8" strokeDasharray="1.5 1.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidReliefValveIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M7.5 3h5" />
+    <path d="M10 3v2l-2 1.2l4 2l-4 2l2 1.2v2.6" />
+    <path d="M5.5 19.5l4.5 -5.5l4.5 5.5z" />
+    <path d="M10 19.5v2.5" />
+    <path d="M14.5 10l-4.5 4l4.5 4z" />
+    <path d="M14.5 14h6.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidBurstDiscIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <rect x="6" y="6" width="12" height="12" />
+    <path d="M6 6l6 6l-6 6" />
+    <path d="M18 6l-6 6l6 6" />
+    <path d="M12 6v12" strokeDasharray="2 2" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidFilterIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <rect x="6" y="6" width="12" height="12" />
+    <path d="M12 6v12" strokeDasharray="2 2" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidPumpIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 13h3.5" />
+    <circle cx="12" cy="13" r="6.5" />
+    <path d="M12 6.5h9" />
+    <path d="M9.5 8.5l6.5 4.5l-6.5 4.5z" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidTankIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M12 2v2" />
+    <path d="M7 7a5 3 0 0 1 10 0v10a5 3 0 0 1 -10 0z" />
+    <path d="M7 7h10" />
+    <path d="M7 17h10" />
+    <path d="M12 20v2" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidPressureSensorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M8.2 12v-4h1.6a1.1 1.1 0 0 1 0 2.2h-1.6" />
+    <path d="M13 8h3" />
+    <path d="M14.5 8v4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidTempSensorIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M7.8 8h3" />
+    <path d="M9.3 8v4" />
+    <path d="M13.2 8h3" />
+    <path d="M14.7 8v4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidFlowMeterIcon = createIcon(
+  <g strokeWidth="1.5">
+    <circle cx="12" cy="10" r="6.5" />
+    <path d="M12 16.5v5.5" />
+    <path d="M8 12v-4h2.5" />
+    <path d="M8 10h2" />
+    <path d="M13 8h3" />
+    <path d="M14.5 8v4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const PidHeatExchangerIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <circle cx="12" cy="12" r="6" />
+    <path d="M6 12h2l2 -3l4 6l2 -3h2" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);

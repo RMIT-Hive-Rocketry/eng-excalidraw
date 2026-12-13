@@ -706,6 +706,7 @@ export const TOOL_TYPE = {
   balloon: "balloon",
   latex: "latex",
   electrical_symbol: "electrical_symbol",
+  pid_symbol: "pid_symbol",
 } as const;
 
 export const EDITOR_LS_KEYS = {

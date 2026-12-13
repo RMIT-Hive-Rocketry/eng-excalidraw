@@ -32,7 +32,8 @@ export const hasStrokeColor = (type: ElementOrToolType) =>
   type === "dimension_radial" ||
   type === "leader" ||
   type === "balloon" ||
-  type === "electrical_symbol";
+  type === "electrical_symbol" ||
+  type === "pid_symbol";
 
 export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -49,7 +50,8 @@ export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "dimension_radial" ||
   type === "leader" ||
   type === "balloon" ||
-  type === "electrical_symbol";
+  type === "electrical_symbol" ||
+  type === "pid_symbol";
 
 export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "rectangle" ||
@@ -65,7 +67,8 @@ export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "dimension_radial" ||
   type === "leader" ||
   type === "balloon" ||
-  type === "electrical_symbol";
+  type === "electrical_symbol" ||
+  type === "pid_symbol";
 
 export const hasRoughness = (type: ElementOrToolType) =>
   hasStrokeStyle(type) || type === "stickynote";

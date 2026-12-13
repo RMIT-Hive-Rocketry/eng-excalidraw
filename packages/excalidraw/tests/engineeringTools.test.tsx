@@ -235,6 +235,101 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect((c2MinY + c2MaxY) / 2).toBeCloseTo(300, 1);
   });
 
+  it("activates pid_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // Open Engineering tools -> P&ID symbols submenu and pick Solenoid Valve
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+
+    const subTrigger = await screen.findByTestId("toolbar-pid-symbols-trigger");
+    fireEvent.click(subTrigger);
+    const solenoidItem = await screen.findByTestId(
+      "toolbar-pid-solenoid_valve",
+    );
+    fireEvent.click(solenoidItem);
+
+    // Tool is armed, nothing placed on canvas until user clicks
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.app.engineering.getSelectedPidSymbol()).toBe("solenoid_valve");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(0);
+
+    // Click at (320, 240) -> solenoid valve placed centered there & tool reverts to selection
+    mouse.clickAt(320, 240);
+    const elementsAfterSolenoid = h.app.scene.getNonDeletedElements();
+    expect(elementsAfterSolenoid.length).toBeGreaterThanOrEqual(6);
+    const solenoidGroupId = elementsAfterSolenoid[0].groupIds[0];
+    expect(solenoidGroupId).toBeTruthy();
+    expect(
+      elementsAfterSolenoid.every((el) =>
+        el.groupIds.includes(solenoidGroupId),
+      ),
+    ).toBe(true);
+    expect(elementsAfterSolenoid.some((el) => el.type === "rectangle")).toBe(
+      true,
+    );
+    expect(
+      elementsAfterSolenoid.some((el) => el.type === "text" && el.text === "S"),
+    ).toBe(true);
+    expect(elementsAfterSolenoid.some((el) => el.type === "line")).toBe(true);
+    const [sMinX, sMinY, sMaxX, sMaxY] = getCommonBounds(elementsAfterSolenoid);
+    expect((sMinX + sMaxX) / 2).toBeCloseTo(320, 1);
+    expect((sMinY + sMaxY) / 2).toBeCloseTo(240, 1);
+    expect(h.state.activeTool.type).toBe("selection");
+
+    // Selecting Relief Valve then pressing Escape cancels without adding anything
+    act(() => {
+      h.app.engineering.selectPidSymbol("relief_valve");
+    });
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterSolenoid.length,
+    );
+    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(
+      elementsAfterSolenoid.length,
+    );
+
+    // With tool lock enabled, Ball Valve stays active for consecutive placements
+    act(() => {
+      h.app.toggleLock();
+    });
+    act(() => {
+      h.app.engineering.selectPidSymbol("ball_valve");
+    });
+    expect(h.state.activeTool.locked).toBe(true);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+
+    mouse.clickAt(200, 300);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    const afterBall1 = h.app.scene.getNonDeletedElements();
+    const ball1Elements = afterBall1.slice(elementsAfterSolenoid.length);
+    expect(ball1Elements.length).toBeGreaterThanOrEqual(4);
+    const ball1GroupId = ball1Elements[0].groupIds[0];
+    expect(ball1GroupId).toBeTruthy();
+    expect(
+      ball1Elements.every((el) => el.groupIds.includes(ball1GroupId)),
+    ).toBe(true);
+    const [b1MinX, b1MinY, b1MaxX, b1MaxY] = getCommonBounds(ball1Elements);
+    expect((b1MinX + b1MaxX) / 2).toBeCloseTo(200, 1);
+    expect((b1MinY + b1MaxY) / 2).toBeCloseTo(300, 1);
+
+    mouse.clickAt(450, 300);
+    expect(h.state.activeTool.type).toBe("pid_symbol");
+    const afterBall2 = h.app.scene.getNonDeletedElements();
+    const ball2Elements = afterBall2.slice(afterBall1.length);
+    const ball2GroupId = ball2Elements[0].groupIds[0];
+    expect(ball2GroupId).toBeTruthy();
+    expect(ball2GroupId).not.toBe(ball1GroupId);
+    const [b2MinX, b2MinY, b2MaxX, b2MaxY] = getCommonBounds(ball2Elements);
+    expect((b2MinX + b2MaxX) / 2).toBeCloseTo(450, 1);
+    expect((b2MinY + b2MaxY) / 2).toBeCloseTo(300, 1);
+  });
+
   it("renders engineering sidebar without layers/stamps, provides Blank grid option, and displays linear-dimension scale note", async () => {
     await render(<Excalidraw />);
     API.setAppState({

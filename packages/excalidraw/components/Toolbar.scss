@@ -72,6 +72,8 @@
 
   .App-toolbar__engineering-sub-dropdown {
     min-width: 11.5rem;
+    max-height: min(26rem, 70vh);
+    overflow-y: auto;
     z-index: var(--zIndex-ui-top);
   }
 }

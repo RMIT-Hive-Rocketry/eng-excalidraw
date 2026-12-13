@@ -29,8 +29,11 @@ import {
   formatRadialValue,
   getElectricalSymbolById,
   getNextBalloonNumber,
+  getPidSymbolById,
   snapPointToAngleIncrement,
   type ElectricalSymbolId,
+  type PidSymbolId,
+  type SchematicSymbolDefinition,
 } from "@excalidraw/engineering";
 import { pointDistance, pointFrom, type LocalPoint } from "@excalidraw/math";
 
@@ -49,7 +52,8 @@ export type EngineeringToolType =
   | "leader"
   | "balloon"
   | "latex"
-  | "electrical_symbol";
+  | "electrical_symbol"
+  | "pid_symbol";
 
 const ENGINEERING_TOOL_SET = new Set<string>([
   "calibrate_scale",
@@ -60,6 +64,7 @@ const ENGINEERING_TOOL_SET = new Set<string>([
   "balloon",
   "latex",
   "electrical_symbol",
+  "pid_symbol",
 ]);
 
 export const isEngineeringTool = (
@@ -103,7 +108,8 @@ export class AppEngineering {
       | "dimension_radial"
       | "balloon"
       | "latex"
-      | "electrical_symbol";
+      | "electrical_symbol"
+      | "pid_symbol";
     start: [number, number];
     current: [number, number];
     altKey: boolean;
@@ -124,6 +130,7 @@ export class AppEngineering {
   private listeners = new Set<() => void>();
   private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
+  private pendingPidSymbolId: PidSymbolId | null = null;
 
   constructor(private app: App) {}
 
@@ -133,6 +140,15 @@ export class AppEngineering {
   public selectElectricalSymbol = (symbolId: ElectricalSymbolId): void => {
     this.pendingElectricalSymbolId = symbolId;
     this.app.setActiveTool({ type: "electrical_symbol" });
+    this.notify();
+  };
+
+  public getSelectedPidSymbol = (): PidSymbolId | null =>
+    this.pendingPidSymbolId;
+
+  public selectPidSymbol = (symbolId: PidSymbolId): void => {
+    this.pendingPidSymbolId = symbolId;
+    this.app.setActiveTool({ type: "pid_symbol" });
     this.notify();
   };
 
@@ -553,6 +569,15 @@ export class AppEngineering {
       return true;
     }
 
+    if (drag.tool === "pid_symbol") {
+      const symbolId = this.pendingPidSymbolId;
+      if (symbolId) {
+        this.insertPidSymbol(symbolId, drag.start);
+      }
+      this.notify();
+      return true;
+    }
+
     const span = Math.hypot(
       drag.current[0] - drag.start[0],
       drag.current[1] - drag.start[1],
@@ -737,10 +762,25 @@ export class AppEngineering {
     centerPoint?: [number, number],
   ): void => {
     const symbol = getElectricalSymbolById(symbolId);
-    if (!symbol) {
-      return;
+    if (symbol) {
+      this.insertSchematicSymbol(symbol, centerPoint);
     }
+  };
 
+  public insertPidSymbol = (
+    symbolId: PidSymbolId,
+    centerPoint?: [number, number],
+  ): void => {
+    const symbol = getPidSymbolById(symbolId);
+    if (symbol) {
+      this.insertSchematicSymbol(symbol, centerPoint);
+    }
+  };
+
+  private insertSchematicSymbol = (
+    symbol: SchematicSymbolDefinition,
+    centerPoint?: [number, number],
+  ): void => {
     let originX: number;
     let originY: number;
     if (centerPoint) {
@@ -786,7 +826,27 @@ export class AppEngineering {
             backgroundColor: "transparent",
             fillStyle,
             strokeWidth,
-            strokeStyle: "solid",
+            strokeStyle: prim.strokeStyle ?? "solid",
+            roughness,
+            opacity,
+            roundness: null,
+            groupIds: [groupId],
+            locked: false,
+          }),
+        );
+      } else if (prim.kind === "rectangle") {
+        created.push(
+          newElement({
+            type: "rectangle",
+            x: originX + prim.x,
+            y: originY + prim.y,
+            width: prim.width,
+            height: prim.height,
+            strokeColor,
+            backgroundColor: prim.filled ? strokeColor : "transparent",
+            fillStyle: prim.filled ? "solid" : fillStyle,
+            strokeWidth,
+            strokeStyle: prim.strokeStyle ?? "solid",
             roughness,
             opacity,
             roundness: null,
@@ -806,7 +866,7 @@ export class AppEngineering {
             backgroundColor: prim.filled ? strokeColor : "transparent",
             fillStyle: prim.filled ? "solid" : fillStyle,
             strokeWidth,
-            strokeStyle: "solid",
+            strokeStyle: prim.strokeStyle ?? "solid",
             roughness,
             opacity,
             roundness: null,

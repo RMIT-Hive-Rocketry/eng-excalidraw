@@ -6397,6 +6397,13 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
+      if (
+        !this.state.viewModeEnabled &&
+        this.engineering.handleSymbolBodyDoubleClick(sceneX, sceneY, hitElement)
+      ) {
+        return;
+      }
+
       const selectedGroupId =
         hitElement &&
         getSelectedGroupIdForElement(hitElement, this.state.selectedGroupIds);
@@ -6427,6 +6434,13 @@ class App extends React.Component<AppProps, AppState> {
         hitElement &&
         isLinearElement(hitElement) &&
         this.engineering.handleDimensionDoubleClick(hitElement)
+      ) {
+        return;
+      }
+
+      if (
+        !this.state.selectedLinearElement?.isEditing &&
+        this.engineering.handleSymbolBodyDoubleClick(sceneX, sceneY, hitElement)
       ) {
         return;
       }

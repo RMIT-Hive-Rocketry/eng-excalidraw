@@ -1308,4 +1308,106 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
       expect(ptPort.y + ptPort.height / 2).toBeCloseTo(360, 1);
     }
   });
+
+  it("populates default Ω/H suffix and white inductor text when double-clicking IEC resistor or inductor body", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    act(() => {
+      h.app.engineering.setElectricalStandard("iec");
+      h.app.engineering.insertElectricalSymbol("resistor", [200, 200]);
+    });
+    const resistorRect = h.app.scene
+      .getNonDeletedElements()
+      .find((el) => el.type === "rectangle");
+    expect(resistorRect).toBeTruthy();
+    expect(resistorRect?.height).toBe(24);
+
+    // Double-click center of IEC Resistor body -> pre-populated with "Ω" and caret at start
+    mouse.doubleClickAt(200, 200);
+    const resistorEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(resistorEditor.value).toBe("Ω");
+    await waitFor(() => {
+      expect(resistorEditor.selectionStart).toBe(0);
+      expect(resistorEditor.selectionEnd).toBe(0);
+    });
+
+    fireEvent.input(resistorEditor, { target: { value: "10kΩ" } });
+    fireEvent.keyDown(resistorEditor, { key: KEYS.ESCAPE });
+
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    const boundResistorText = getBoundTextElement(
+      resistorRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(boundResistorText?.originalText).toBe("10kΩ");
+    expect(resistorRect?.height).toBe(24);
+
+    // Re-double-click edits existing "10kΩ" without duplicating "Ω"
+    mouse.doubleClickAt(200, 200);
+    const resistorReEdit = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(resistorReEdit.value).toBe("10kΩ");
+    fireEvent.keyDown(resistorReEdit, { key: KEYS.ESCAPE });
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+
+    // Place IEC Inductor centered at (440, 200) -> pre-populated with "H" and white strokeColor
+    const beforeInductorCount = h.app.scene.getNonDeletedElements().length;
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("inductor", [440, 200]);
+    });
+    const inductorRect = h.app.scene
+      .getNonDeletedElements()
+      .slice(beforeInductorCount)
+      .find((el) => el.type === "rectangle");
+    expect(inductorRect).toBeTruthy();
+    expect(inductorRect?.height).toBe(20);
+
+    mouse.doubleClickAt(440, 200);
+    const inductorEditor = await waitFor(() => {
+      const el = document.querySelector(
+        ".excalidraw-wysiwyg",
+      ) as HTMLTextAreaElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(inductorEditor.value).toBe("H");
+    await waitFor(() => {
+      expect(inductorEditor.selectionStart).toBe(0);
+      expect(inductorEditor.selectionEnd).toBe(0);
+    });
+
+    const editingInductorText = h.app.state.editingTextElement;
+    expect(editingInductorText?.strokeColor).toBe("#ffffff");
+    expect(editingInductorText?.fontSize).toBeLessThanOrEqual(12);
+
+    fireEvent.input(inductorEditor, { target: { value: "10mH" } });
+    fireEvent.keyDown(inductorEditor, { key: KEYS.ESCAPE });
+
+    await waitFor(() => {
+      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+    });
+    const boundInductorText = getBoundTextElement(
+      inductorRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(boundInductorText?.originalText).toBe("10mH");
+    expect(boundInductorText?.strokeColor).toBe("#ffffff");
+    expect(inductorRect?.height).toBe(20);
+  });
 });

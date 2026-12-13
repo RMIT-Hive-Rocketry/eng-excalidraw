@@ -120,6 +120,7 @@ export const computeClickSchematicLayout = (
           angle: 0,
           filled: prim.filled,
           strokeStyle: prim.strokeStyle,
+          boundTextDefaults: prim.boundTextDefaults,
         };
       }
       if (prim.kind === "ellipse") {
@@ -132,6 +133,7 @@ export const computeClickSchematicLayout = (
           angle: 0,
           filled: prim.filled,
           strokeStyle: prim.strokeStyle,
+          boundTextDefaults: prim.boundTextDefaults,
         };
       }
       if (prim.kind === "arrow") {
@@ -222,6 +224,7 @@ const transformLayoutRigidly = (
           angle: theta,
           filled: prim.filled,
           strokeStyle: prim.strokeStyle,
+          boundTextDefaults: prim.boundTextDefaults,
         };
       }
       if (prim.kind === "ellipse") {
@@ -241,6 +244,7 @@ const transformLayoutRigidly = (
           angle: Math.abs(prim.width - prim.height) < 1e-6 ? 0 : theta,
           filled: prim.filled,
           strokeStyle: prim.strokeStyle,
+          boundTextDefaults: prim.boundTextDefaults,
         };
       }
       if (prim.kind === "arrow") {
@@ -542,6 +546,7 @@ export const computeDraggedSchematicLayout = (
             angle: 0,
             filled: prim.filled,
             strokeStyle: prim.strokeStyle,
+            boundTextDefaults: prim.boundTextDefaults,
           };
         }
         if (prim.kind === "ellipse") {
@@ -554,6 +559,7 @@ export const computeDraggedSchematicLayout = (
             angle: 0,
             filled: prim.filled,
             strokeStyle: prim.strokeStyle,
+            boundTextDefaults: prim.boundTextDefaults,
           };
         }
         if (prim.kind === "arrow") {

@@ -524,7 +524,9 @@ export const isEllipseArcLabel = (
  * when the label is outside of it: an arrow's, or a wedge's.
  */
 export const containerGrowsWithBoundText = (container: ExcalidrawElement) =>
-  !isArrowElement(container) && !isEllipseArcElement(container);
+  !isArrowElement(container) &&
+  !isEllipseArcElement(container) &&
+  container.customData?.engineering?.kind !== "symbol_body";
 
 /**
  * The angle a container's label is drawn at: the container's, unless the

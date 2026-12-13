@@ -584,6 +584,10 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
         y: 6,
         width: 72,
         height: 24,
+        boundTextDefaults: {
+          suffix: "Ω",
+          fontSize: 12,
+        },
       },
       {
         kind: "line",
@@ -625,6 +629,11 @@ export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
         width: 72,
         height: 20,
         filled: true,
+        boundTextDefaults: {
+          suffix: "H",
+          strokeColor: "#ffffff",
+          fontSize: 12,
+        },
       },
       {
         kind: "line",

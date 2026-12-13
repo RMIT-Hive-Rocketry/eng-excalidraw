@@ -27,7 +27,8 @@ export type EngineeringElementKind =
   | "dimension_angular"
   | "dimension_radial"
   | "latex"
-  | "symbol_port";
+  | "symbol_port"
+  | "symbol_body";
 
 export type EngineeringElementData =
   | {
@@ -70,7 +71,20 @@ export type EngineeringElementData =
     }
   | {
       kind: "symbol_port";
+    }
+  | {
+      kind: "symbol_body";
+      symbolId: string;
+      defaultTextSuffix?: string;
+      defaultTextColor?: string;
+      defaultTextFontSize?: number;
     };
+
+export interface SchematicBoundTextDefaults {
+  suffix?: string;
+  strokeColor?: string;
+  fontSize?: number;
+}
 
 export interface EngineeringCustomData {
   engineering?: EngineeringElementData;
@@ -93,6 +107,7 @@ export type SchematicSymbolPrimitive =
       height: number;
       filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
+      boundTextDefaults?: SchematicBoundTextDefaults;
     }
   | {
       kind: "ellipse";
@@ -102,6 +117,7 @@ export type SchematicSymbolPrimitive =
       height: number;
       filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
+      boundTextDefaults?: SchematicBoundTextDefaults;
     }
   | {
       kind: "arrow";
@@ -154,6 +170,7 @@ export type ResolvedSchematicPrimitive =
       angle: number;
       filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
+      boundTextDefaults?: SchematicBoundTextDefaults;
     }
   | {
       kind: "ellipse";
@@ -164,6 +181,7 @@ export type ResolvedSchematicPrimitive =
       angle: number;
       filled?: boolean;
       strokeStyle?: SchematicStrokeStyle;
+      boundTextDefaults?: SchematicBoundTextDefaults;
     }
   | {
       kind: "arrow";

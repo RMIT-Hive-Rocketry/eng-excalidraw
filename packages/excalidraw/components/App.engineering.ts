@@ -10,10 +10,13 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
+  getContainerCenter,
   getLineHeightInPx,
   getLockedLinearCursorAlignSize,
+  getSelectedGroupIdForElement,
   isLinearElement,
   isNonDeletedElement,
+  isTextBindableContainer,
   LinearElementEditor,
   newArrowElement,
   newElement,
@@ -61,6 +64,8 @@ import {
 import type { ExcalidrawElement, ToolType } from "@excalidraw/element/types";
 
 import { t } from "../i18n";
+
+import { selectGroupsForSelectedElements } from "./App.selection";
 
 import type App from "./App";
 import type { PointerDownState } from "../types";
@@ -356,6 +361,60 @@ export class AppEngineering {
 
     // Radial and angular dimensions cannot be inline-resized yet; swallow double-click
     // so Excalidraw does not attach bound text or enter multi-point vertex editing.
+    return true;
+  };
+
+  public handleSymbolBodyDoubleClick = (
+    sceneX: number,
+    sceneY: number,
+    hitElement: ExcalidrawElement | null,
+  ): boolean => {
+    const candidate =
+      hitElement && getEngineeringData(hitElement)?.kind === "symbol_body"
+        ? hitElement
+        : (() => {
+            const containerHit =
+              this.app.text.getTextBindableContainerAtPosition(sceneX, sceneY);
+            return containerHit &&
+              getEngineeringData(containerHit)?.kind === "symbol_body"
+              ? containerHit
+              : null;
+          })();
+
+    if (!candidate || !isTextBindableContainer(candidate, false)) {
+      return false;
+    }
+
+    const selectedGroupId = getSelectedGroupIdForElement(
+      candidate,
+      this.app.state.selectedGroupIds,
+    );
+    if (selectedGroupId) {
+      this.app.store.scheduleCapture();
+      this.app.setState((prevState) => ({
+        ...prevState,
+        ...selectGroupsForSelectedElements(
+          {
+            editingGroupId: selectedGroupId,
+            selectedElementIds: { [candidate.id]: true },
+          },
+          this.app.scene.getNonDeletedElements(),
+          prevState,
+          this.app,
+        ),
+      }));
+    }
+
+    const midPoint = getContainerCenter(
+      candidate,
+      this.app.scene.getNonDeletedElementsMap(),
+    );
+    this.app.text.startTextEditing({
+      sceneX: midPoint.x,
+      sceneY: midPoint.y,
+      insertAtParentCenter: true,
+      container: candidate,
+    });
     return true;
   };
 
@@ -1219,6 +1278,7 @@ export class AppEngineering {
       this.insertSchematicLayout(
         computeDraggedSchematicLayout(symbol, start, end),
         false,
+        symbol.id,
       );
     }
   };
@@ -1243,6 +1303,7 @@ export class AppEngineering {
       this.insertSchematicLayout(
         computeDraggedSchematicLayout(symbol, start, end),
         false,
+        symbol.id,
       );
     }
   };
@@ -1272,12 +1333,14 @@ export class AppEngineering {
     this.insertSchematicLayout(
       computeClickSchematicLayout(symbol, originX, originY),
       !centerPoint,
+      symbol.id,
     );
   };
 
   private insertSchematicLayout = (
     layout: ResolvedSchematicLayout,
     revertToSelection: boolean,
+    symbolId?: string,
   ): void => {
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
@@ -1333,6 +1396,17 @@ export class AppEngineering {
             roundness: null,
             groupIds: [groupId],
             locked: false,
+            customData: prim.boundTextDefaults
+              ? {
+                  engineering: {
+                    kind: "symbol_body",
+                    symbolId: symbolId ?? "",
+                    defaultTextSuffix: prim.boundTextDefaults.suffix,
+                    defaultTextColor: prim.boundTextDefaults.strokeColor,
+                    defaultTextFontSize: prim.boundTextDefaults.fontSize,
+                  },
+                }
+              : undefined,
           }),
         );
       } else if (prim.kind === "ellipse") {
@@ -1354,6 +1428,17 @@ export class AppEngineering {
             roundness: null,
             groupIds: [groupId],
             locked: false,
+            customData: prim.boundTextDefaults
+              ? {
+                  engineering: {
+                    kind: "symbol_body",
+                    symbolId: symbolId ?? "",
+                    defaultTextSuffix: prim.boundTextDefaults.suffix,
+                    defaultTextColor: prim.boundTextDefaults.strokeColor,
+                    defaultTextFontSize: prim.boundTextDefaults.fontSize,
+                  },
+                }
+              : undefined,
           }),
         );
       } else if (prim.kind === "arrow") {

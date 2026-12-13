@@ -16,6 +16,7 @@ import {
   type Bounds,
   type StylesPanelMode,
 } from "@excalidraw/common";
+import { getEngineeringData } from "@excalidraw/engineering";
 import {
   pointFrom,
   pointRotateRads,
@@ -1002,12 +1003,23 @@ export class AppText {
 
     const lineHeight =
       existingTextElement?.lineHeight || getLineHeight(fontFamily);
-    const fontSize = this.app.state.currentItemFontSize;
+    const engData =
+      !existingTextElement && shouldBindToContainer && container
+        ? getEngineeringData(container)
+        : null;
+    const symbolBody = engData?.kind === "symbol_body" ? engData : null;
+    const fontSize = symbolBody?.defaultTextFontSize
+      ? Math.min(
+          this.app.state.currentItemFontSize,
+          symbolBody.defaultTextFontSize,
+        )
+      : this.app.state.currentItemFontSize;
 
     if (
       !existingTextElement &&
       shouldBindToContainer &&
       container &&
+      !symbolBody &&
       !isArrowElement(container) &&
       !isStickyNoteElement(container)
     ) {
@@ -1085,16 +1097,17 @@ export class AppText {
         y: newTextElementPosition.y,
         // a note's stroke color is its text color: the label inherits it
         strokeColor:
-          shouldBindToContainer && isStickyNoteElement(container)
+          symbolBody?.defaultTextColor ??
+          (shouldBindToContainer && isStickyNoteElement(container)
             ? container.strokeColor
-            : this.app.state.currentItemStrokeColor,
+            : this.app.state.currentItemStrokeColor),
         backgroundColor: this.app.state.currentItemBackgroundColor,
         fillStyle: this.app.state.currentItemFillStyle,
         strokeWidth: this.app.getCurrentItemStrokeWidth("text"),
         strokeStyle: this.app.state.currentItemStrokeStyle,
         roughness: this.app.state.currentItemRoughness,
         opacity: this.app.state.currentItemOpacity,
-        text: "",
+        text: symbolBody?.defaultTextSuffix ?? "",
         fontSize,
         baseFontSize:
           shouldBindToContainer && isStickyNoteElement(container)
@@ -1165,7 +1178,11 @@ export class AppText {
         initialCaretSceneCoords: existingTextElement
           ? initialCaretSceneCoords
           : null,
-        initialSelection: existingTextElement ? initialSelection : null,
+        initialSelection: existingTextElement
+          ? initialSelection
+          : symbolBody?.defaultTextSuffix
+          ? { start: 0, end: 0 }
+          : null,
         placeholder,
       });
     } else {

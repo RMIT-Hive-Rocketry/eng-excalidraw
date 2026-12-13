@@ -606,24 +606,28 @@ export class AppSelectionTool {
       return true;
     }
 
+    const isRotationHandle = transformHandleType === "rotation";
     this.app.activeResizeHandle =
-      transformHandleType && transformHandleType !== "rotation"
-        ? transformHandleType
-        : null;
+      transformHandleType && !isRotationHandle ? transformHandleType : null;
     this.app.setState({
       // TODO: rename this state field to "isScaling" to distinguish
       // it from the generic "isResizing" which includes scaling and
       // rotating
-      isResizing: transformHandleType && transformHandleType !== "rotation",
-      isRotating: transformHandleType === "rotation",
+      isResizing: transformHandleType && !isRotationHandle,
+      isRotating: isRotationHandle,
       activeEmbeddable: null,
     });
     const pointerCoords = pointerDownState.lastCoords;
-    let [resizeX, resizeY] = getGridPoint(
-      pointerCoords.x - pointerDownState.resize.offset.x,
-      pointerCoords.y - pointerDownState.resize.offset.y,
-      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
-    );
+    let [resizeX, resizeY] = isRotationHandle
+      ? [
+          pointerCoords.x - pointerDownState.resize.offset.x,
+          pointerCoords.y - pointerDownState.resize.offset.y,
+        ]
+      : getGridPoint(
+          pointerCoords.x - pointerDownState.resize.offset.x,
+          pointerCoords.y - pointerDownState.resize.offset.y,
+          event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+        );
 
     const frameElementsOffsetsMap = new Map<
       string,
@@ -649,7 +653,7 @@ export class AppSelectionTool {
 
     // check needed for avoiding flickering when a key gets pressed
     // during dragging
-    if (!this.app.state.selectedElementsAreBeingDragged) {
+    if (!isRotationHandle && !this.app.state.selectedElementsAreBeingDragged) {
       const [gridX, gridY] = getGridPoint(
         pointerCoords.x,
         pointerCoords.y,

@@ -244,7 +244,7 @@ const rotateSingleElement = (
       angle = (angle + SHIFT_LOCKING_ANGLE / 2) as Radians;
       angle = (angle - (angle % SHIFT_LOCKING_ANGLE)) as Radians;
     }
-    angle = normalizeRadians(angle as Radians);
+    angle = clampNearZeroRadians(angle as Radians);
   }
   const boundTextElementId = getBoundTextElementId(element);
 
@@ -435,6 +435,40 @@ export const resizeSingleTextElement = (
   }
 };
 
+const clampNearZeroRadians = (angle: Radians): Radians => {
+  const normalized = normalizeRadians(angle);
+  if (normalized < 1e-6 || normalized > 2 * Math.PI - 1e-6) {
+    return 0 as Radians;
+  }
+  return normalized;
+};
+
+const getCommonRotationPhase = (
+  elements: readonly NonDeletedExcalidrawElement[],
+  originalElements: OriginalElementsMap,
+): number | null => {
+  let basePhase: number | null = null;
+  for (const element of elements) {
+    if (isFrameLikeElement(element) || isElbowArrow(element)) {
+      continue;
+    }
+    const origAngle = originalElements.get(element.id)?.angle ?? element.angle;
+    const phase =
+      ((origAngle % SHIFT_LOCKING_ANGLE) + SHIFT_LOCKING_ANGLE) %
+      SHIFT_LOCKING_ANGLE;
+    if (basePhase === null) {
+      basePhase = phase;
+    } else {
+      const diff = Math.abs(phase - basePhase);
+      const circularDiff = Math.min(diff, SHIFT_LOCKING_ANGLE - diff);
+      if (circularDiff > 1e-4) {
+        return null;
+      }
+    }
+  }
+  return basePhase;
+};
+
 const rotateMultipleElements = (
   originalElements: OriginalElementsMap,
   elements: readonly NonDeletedExcalidrawElement[],
@@ -450,8 +484,16 @@ const rotateMultipleElements = (
   let centerAngle =
     (5 * Math.PI) / 2 + Math.atan2(pointerY - centerY, pointerX - centerX);
   if (shouldRotateWithDiscreteAngle) {
-    centerAngle += SHIFT_LOCKING_ANGLE / 2;
-    centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
+    const basePhase = getCommonRotationPhase(elements, originalElements);
+    if (basePhase !== null) {
+      const targetAngle =
+        Math.round((basePhase + centerAngle) / SHIFT_LOCKING_ANGLE) *
+        SHIFT_LOCKING_ANGLE;
+      centerAngle = targetAngle - basePhase;
+    } else {
+      centerAngle += SHIFT_LOCKING_ANGLE / 2;
+      centerAngle -= centerAngle % SHIFT_LOCKING_ANGLE;
+    }
   }
 
   const rotatedElementsMap = new Map<
@@ -484,7 +526,7 @@ const rotateMultipleElements = (
         : {
             x: element.x + (rotatedCX - cx),
             y: element.y + (rotatedCY - cy),
-            angle: normalizeRadians((centerAngle + origAngle) as Radians),
+            angle: clampNearZeroRadians((centerAngle + origAngle) as Radians),
           };
 
       scene.mutateElement(element, updates);

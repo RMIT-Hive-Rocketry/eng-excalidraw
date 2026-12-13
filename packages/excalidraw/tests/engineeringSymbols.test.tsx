@@ -7,6 +7,7 @@ import {
   getBoundTextElement,
   getCommonBounds,
   getHoveredElementForBinding,
+  getTransformHandlesFromCoords,
   isArrowElement,
   isTextElement,
 } from "@excalidraw/element";
@@ -16,7 +17,7 @@ import {
   PID_SYMBOLS,
   computeDraggedSchematicLayout,
 } from "@excalidraw/engineering";
-import { pointFrom, type GlobalPoint } from "@excalidraw/math";
+import { pointFrom, type GlobalPoint, type Radians } from "@excalidraw/math";
 
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
@@ -1278,5 +1279,90 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       .find((el) => isArrowElement(el));
     expect(checkArrow).toBeTruthy();
     expect(checkArrow!.points[1][0]).toBeLessThan(0);
+  });
+
+  it("allows rotating a horizontal LED back to horizontal both freely with Cartesian grid enabled and with Shift snap", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      gridModeEnabled: true,
+      engineeringGridMode: "cartesian",
+      gridSize: 20,
+    });
+
+    // Place horizontal LED off-grid at [213, 187] -> initially horizontal (angle === 0)
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("led", [213, 187]);
+    });
+    const getLedEls = () => h.app.scene.getNonDeletedElements();
+    expect(getLedEls().every((el) => el.angle === 0)).toBe(true);
+
+    const getGroupRotationTarget = (deltaAngleRad: number) => {
+      const els = getLedEls();
+      const [x1, y1, x2, y2] = getCommonBounds(els);
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const rot = getTransformHandlesFromCoords(
+        [x1, y1, x2, y2, cx, cy],
+        0 as Radians,
+        h.state.zoom,
+        "mouse",
+      ).rotation!;
+      const hx = rot[0] + rot[2] / 2;
+      const hy = rot[1] + rot[3] / 2;
+      const radius = Math.hypot(hx - cx, hy - cy);
+      return {
+        hx,
+        hy,
+        tx: cx + radius * Math.sin(deltaAngleRad),
+        ty: cy - radius * Math.cos(deltaAngleRad),
+        cx,
+        cy,
+      };
+    };
+
+    // 1. Rotate LED freely to ~25° (non-15° angle) while grid is active
+    const delta25 = (25 * Math.PI) / 180;
+    const drag1 = getGroupRotationTarget(delta25);
+    mouse.downAt(drag1.hx, drag1.hy);
+    mouse.moveTo(drag1.tx, drag1.ty);
+    mouse.upAt(drag1.tx, drag1.ty);
+
+    const rotatedAngles = getLedEls().map((el) => el.angle);
+    expect(rotatedAngles[0]).toBeCloseTo(delta25, 2);
+    expect(
+      rotatedAngles.every((a) => Math.abs(a - rotatedAngles[0]) < 1e-4),
+    ).toBe(true);
+
+    // 2. Rotate back counter-clockwise by -25° WITHOUT Shift while 20px Cartesian grid is enabled
+    //    Before fix: getGridPoint quantized the rotation pointer so 0° was unreachable off-grid
+    const drag2 = getGroupRotationTarget(-delta25);
+    mouse.downAt(drag2.hx, drag2.hy);
+    mouse.moveTo(drag2.tx, drag2.ty);
+    mouse.upAt(drag2.tx, drag2.ty);
+
+    for (const el of getLedEls()) {
+      expect(el.angle).toBe(0);
+    }
+
+    // 3. Rotate LED freely to an awkward off-step angle (~23.7°), then rotate back with Shift near -25° -> snaps to exact 0°
+    const delta237 = (23.7 * Math.PI) / 180;
+    const drag3 = getGroupRotationTarget(delta237);
+    mouse.downAt(drag3.hx, drag3.hy);
+    mouse.moveTo(drag3.tx, drag3.ty);
+    mouse.upAt(drag3.tx, drag3.ty);
+    expect(getLedEls()[0].angle).toBeCloseTo(delta237, 2);
+
+    const drag4 = getGroupRotationTarget((-25 * Math.PI) / 180);
+    mouse.downAt(drag4.hx, drag4.hy);
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      mouse.moveTo(drag4.tx, drag4.ty);
+      mouse.upAt(drag4.tx, drag4.ty);
+    });
+
+    for (const el of getLedEls()) {
+      expect(el.angle).toBe(0);
+    }
   });
 });

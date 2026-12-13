@@ -102,7 +102,16 @@ export const computeClickSchematicLayout = (
   symbol: SchematicSymbolDefinition,
   originX: number,
   originY: number,
+  rotationRad = 0,
 ): ResolvedSchematicLayout => {
+  if (Math.abs(rotationRad) >= 1e-6) {
+    return transformLayoutRigidly(
+      symbol,
+      [symbol.width / 2, symbol.height / 2],
+      [originX + symbol.width / 2, originY + symbol.height / 2],
+      rotationRad,
+    );
+  }
   const primitives: ResolvedSchematicPrimitive[] = symbol.primitives.map(
     (prim) => {
       if (prim.kind === "line") {

@@ -138,6 +138,9 @@ export const canExpandPinnedPalettes = (viewportWidth: number): boolean =>
 export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
   "eng-excalidraw-electrical-standard";
 
+export const ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY =
+  "eng-excalidraw-symbol-rotate-hint-seen";
+
 export type EngineeringToolType =
   | "wire"
   | "calibrate_scale"
@@ -278,6 +281,9 @@ export class AppEngineering {
   private symbolInsertCount = 0;
   private pendingElectricalSymbolId: ElectricalSymbolId | null = null;
   private pendingPidSymbolId: PidSymbolId | null = null;
+  private symbolPlacementRotationSteps: 0 | 1 | 2 | 3 = 0;
+  private symbolRotateHintSeenLoaded = false;
+  private symbolRotateHintSeen = false;
   private symbolPortGridCache: {
     nonce: number;
     ports: readonly [number, number][];
@@ -354,6 +360,69 @@ export class AppEngineering {
     if (!this.hasFlashedScaleForLinearDim) {
       this.hasFlashedScaleForLinearDim = true;
       this.triggerScaleBoxFlash();
+    }
+  };
+
+  private ensureSymbolRotateHintSeenLoaded(): void {
+    if (this.symbolRotateHintSeenLoaded) {
+      return;
+    }
+    this.symbolRotateHintSeenLoaded = true;
+    try {
+      this.symbolRotateHintSeen =
+        this.app.ownerWindow?.localStorage?.getItem(
+          ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+        ) === "1";
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  public getSymbolPlacementRotation = (): number =>
+    (this.symbolPlacementRotationSteps * Math.PI) / 2;
+
+  public rotateGhostSymbol = (): void => {
+    this.symbolPlacementRotationSteps = ((this.symbolPlacementRotationSteps +
+      1) %
+      4) as 0 | 1 | 2 | 3;
+    this.app.scene.triggerUpdate();
+    this.notify();
+  };
+
+  public notifyToolSelected = (
+    prevToolType: ToolType | "custom",
+    nextToolType: ToolType | "custom",
+  ): void => {
+    if (
+      nextToolType === "dimension_linear" &&
+      prevToolType !== "dimension_linear"
+    ) {
+      this.notifyLinearDimensionToolSelected();
+    }
+
+    if (!this.isSymbolPlacementTool(nextToolType)) {
+      this.symbolPlacementRotationSteps = 0;
+      return;
+    }
+
+    if (!this.isSymbolPlacementTool(prevToolType)) {
+      this.symbolPlacementRotationSteps = 0;
+      this.ensureSymbolRotateHintSeenLoaded();
+      if (!this.symbolRotateHintSeen) {
+        this.symbolRotateHintSeen = true;
+        try {
+          this.app.ownerWindow?.localStorage?.setItem(
+            ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+            "1",
+          );
+        } catch {
+          // Ignore storage quota / privacy restrictions
+        }
+        this.app.setToast({
+          message: t("engineering.symbolRotateHintToast"),
+          closable: true,
+        });
+      }
     }
   };
 
@@ -563,6 +632,9 @@ export class AppEngineering {
     this.pendingElectricalSymbolId;
 
   public selectElectricalSymbol = (symbolId: ElectricalSymbolId): void => {
+    if (this.pendingElectricalSymbolId !== symbolId) {
+      this.symbolPlacementRotationSteps = 0;
+    }
     this.pendingElectricalSymbolId = symbolId;
     this.app.setActiveTool({ type: "electrical_symbol" });
     this.notify();
@@ -572,6 +644,9 @@ export class AppEngineering {
     this.pendingPidSymbolId;
 
   public selectPidSymbol = (symbolId: PidSymbolId): void => {
+    if (this.pendingPidSymbolId !== symbolId) {
+      this.symbolPlacementRotationSteps = 0;
+    }
     this.pendingPidSymbolId = symbolId;
     this.app.setActiveTool({ type: "pid_symbol" });
     this.notify();
@@ -622,6 +697,16 @@ export class AppEngineering {
   public handleToolShortcut = (
     event: React.KeyboardEvent | KeyboardEvent,
   ): boolean => {
+    if (
+      event.shiftKey &&
+      matchKey(event, KEYS.R) &&
+      !this.dragState &&
+      this.isSymbolPlacementTool(this.app.state.activeTool.type)
+    ) {
+      this.rotateGhostSymbol();
+      return true;
+    }
+
     if (!matchKey(event, KEYS.W)) {
       return false;
     }
@@ -2121,6 +2206,7 @@ export class AppEngineering {
             marker,
             current[0] - marker.width / 2,
             current[1] - marker.height / 2,
+            this.getSymbolPlacementRotation(),
           );
           return {
             kind: "schematic_preview",
@@ -2204,6 +2290,7 @@ export class AppEngineering {
           symbol,
           this.symbolHoverPoint[0] - symbol.width / 2,
           this.symbolHoverPoint[1] - symbol.height / 2,
+          this.getSymbolPlacementRotation(),
         );
         if (
           activeToolType === "pid_symbol" &&
@@ -2671,7 +2758,12 @@ export class AppEngineering {
       originY = center.y - symbol.height / 2 + stagger;
     }
     this.insertSchematicLayout(
-      computeClickSchematicLayout(symbol, originX, originY),
+      computeClickSchematicLayout(
+        symbol,
+        originX,
+        originY,
+        this.getSymbolPlacementRotation(),
+      ),
       !centerPoint,
       symbol.id,
       pidLabelDesignator,

@@ -23,6 +23,7 @@ import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
+  ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
@@ -43,6 +44,9 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
       ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
     );
     window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
+    window.localStorage.removeItem(
+      ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+    );
   });
 
   it("activates electrical_symbol tool on selection, places grouped symbol at clicked canvas point, cancels on Escape, and repeats when locked", async () => {
@@ -1470,5 +1474,123 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
     });
     mouse.moveTo(560, 340);
     expect(h.app.engineering.getLiveOverlay()).toBeNull();
+  });
+
+  it("rotates ghosted symbols in 90-degree increments with Shift+R and shows the shortcut hint only on first symbol arm", async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    // 1. First time arming a symbol placement tool shows a closable Shift+R hint toast once
+    expect(
+      window.localStorage.getItem(
+        ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+      ),
+    ).toBeNull();
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    expect(h.state.toast?.message).toContain("Shift+R");
+    expect(h.state.toast?.closable).toBe(true);
+    expect(
+      window.localStorage.getItem(
+        ENGINEERING_SYMBOL_ROTATE_HINT_SEEN_STORAGE_KEY,
+      ),
+    ).toBe("1");
+
+    // Switching away and arming another symbol does NOT show the hint again
+    API.setAppState({ toast: null });
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    expect(h.state.toast).toBeNull();
+
+    // 2. Ghost resistor starts horizontal (0 deg) and rotates by 90 deg on each Shift+R
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.moveTo(240, 200);
+    const ghost0 = h.app.engineering.getLiveOverlay();
+    expect(ghost0?.kind).toBe("schematic_preview");
+    if (ghost0?.kind === "schematic_preview") {
+      // Horizontal resistor ports share Y and differ in X
+      expect(ghost0.ports[0][1]).toBeCloseTo(ghost0.ports[1][1], 1);
+      expect(Math.abs(ghost0.ports[1][0] - ghost0.ports[0][0])).toBeGreaterThan(
+        80,
+      );
+    }
+
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.R);
+    });
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    expect(h.app.engineering.getSymbolPlacementRotation()).toBeCloseTo(
+      Math.PI / 2,
+      5,
+    );
+
+    const ghost90 = h.app.engineering.getLiveOverlay();
+    expect(ghost90?.kind).toBe("schematic_preview");
+    if (ghost90?.kind === "schematic_preview") {
+      // 90 deg rotated resistor ports share X ≈ 240 and differ vertically in Y
+      expect(ghost90.ports[0][0]).toBeCloseTo(240, 1);
+      expect(ghost90.ports[1][0]).toBeCloseTo(240, 1);
+      expect(
+        Math.abs(ghost90.ports[1][1] - ghost90.ports[0][1]),
+      ).toBeGreaterThan(80);
+    }
+
+    // With tool lock active, placing keeps the 90 deg orientation, then cycling 180 -> 270 -> 0 resets
+    act(() => {
+      h.app.toggleLock();
+    });
+    mouse.clickAt(240, 200);
+    expect(h.state.activeTool.type).toBe("electrical_symbol");
+    const placedPorts = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+    expect(placedPorts).toHaveLength(2);
+    expect(placedPorts[0].x + placedPorts[0].width / 2).toBeCloseTo(240, 1);
+    expect(placedPorts[1].x + placedPorts[1].width / 2).toBeCloseTo(240, 1);
+    expect(Math.abs(placedPorts[1].y - placedPorts[0].y)).toBeGreaterThan(80);
+
+    // Cycle remaining 3 steps: 180 -> 270 -> 0
+    for (const expectedStep of [Math.PI, (3 * Math.PI) / 2, 0]) {
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyPress(KEYS.R);
+      });
+      expect(h.app.engineering.getSymbolPlacementRotation()).toBeCloseTo(
+        expectedStep,
+        5,
+      );
+    }
+
+    // Selecting P&ID symbol with labels ON also rotates ghost + label cleanly
+    act(() => {
+      h.app.engineering.setPidLabelsEnabled(true);
+      h.app.engineering.selectPidSymbol("solenoid_valve");
+    });
+    Keyboard.withModifierKeys({ shift: true }, () => {
+      Keyboard.keyPress(KEYS.R);
+    });
+    mouse.moveTo(420, 260);
+    const pidGhost90 = h.app.engineering.getLiveOverlay();
+    expect(pidGhost90?.kind).toBe("schematic_preview");
+    if (pidGhost90?.kind === "schematic_preview") {
+      expect(pidGhost90.ports[0][0]).toBeCloseTo(pidGhost90.ports[1][0], 1);
+      expect(
+        pidGhost90.primitives.some(
+          (prim) => prim.kind === "text" && prim.text === "SV-1",
+        ),
+      ).toBe(true);
+    }
+
+    // Leaving symbol tool resets rotation; plain R still selects rectangle
+    act(() => {
+      h.app.setActiveTool({ type: "selection" });
+    });
+    expect(h.app.engineering.getSymbolPlacementRotation()).toBe(0);
+    Keyboard.keyPress(KEYS.R);
+    expect(h.state.activeTool.type).toBe("rectangle");
   });
 });

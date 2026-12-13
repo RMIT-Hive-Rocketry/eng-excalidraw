@@ -922,5 +922,54 @@ export const PID_SYMBOLS: readonly PidSymbolDefinition[] = [
   },
 ];
 
+export const PID_SYMBOL_DESIGNATORS: Record<PidSymbolId, string> = {
+  manual_valve: "MV",
+  ball_valve: "BV",
+  solenoid_valve: "SV",
+  check_valve: "CV",
+  pressure_regulator: "PR",
+  relief_valve: "PRV",
+  burst_disc: "BD",
+  filter: "F",
+  pump: "P",
+  tank: "TK",
+  pressure_sensor: "PT",
+  temp_sensor: "TT",
+  flow_meter: "FT",
+  thermocouple: "TC",
+  load_cell: "LC",
+  heat_exchanger: "HX",
+};
+
+export const getNextPidDesignator = (
+  elements: readonly {
+    type?: string;
+    isDeleted?: boolean;
+    text?: string;
+    originalText?: string;
+  }[],
+  symbolId: PidSymbolId,
+): string => {
+  const prefix = PID_SYMBOL_DESIGNATORS[symbolId];
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+  let maxNum = 0;
+
+  for (const el of elements) {
+    if (el.isDeleted || el.type !== "text") {
+      continue;
+    }
+    const raw = (el.originalText ?? el.text ?? "").trim();
+    const match = pattern.exec(raw);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+
+  return `${prefix}-${maxNum + 1}`;
+};
+
 export const getPidSymbolById = (id: string): PidSymbolDefinition | undefined =>
   PID_SYMBOLS.find((symbol) => symbol.id === id);

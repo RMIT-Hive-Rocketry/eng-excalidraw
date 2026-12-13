@@ -41,6 +41,7 @@ import {
   computeDraggedSchematicLayout,
   computeLeaderPoints,
   computeLinearDimensionGeometry,
+  computePidLabelBox,
   formatAngleValue,
   formatBalloonLabel,
   formatLinearValue,
@@ -48,6 +49,7 @@ import {
   getElectricalSymbolById,
   getEngineeringData,
   getNextBalloonNumber,
+  getNextPidDesignator,
   getPidSymbolById,
   getAerospaceMarkerById,
   isDrawingScaleCalibrated,
@@ -224,6 +226,7 @@ export class AppEngineering {
   private pinnedPalettesLoaded = false;
   private electricalStandard: ElectricalStandard = "ansi";
   private electricalStandardLoaded = false;
+  private pidLabelsEnabled = false;
   private editingDimensionId: string | null = null;
   private lastBalloonFingerprint = "";
   private pendingSyncedBalloonCounter: number | null = null;
@@ -423,6 +426,20 @@ export class AppEngineering {
     this.pendingPidSymbolId = symbolId;
     this.app.setActiveTool({ type: "pid_symbol" });
     this.notify();
+  };
+
+  public getPidLabelsEnabled = (): boolean => this.pidLabelsEnabled;
+
+  public setPidLabelsEnabled = (enabled: boolean): void => {
+    if (this.pidLabelsEnabled === enabled) {
+      return;
+    }
+    this.pidLabelsEnabled = enabled;
+    this.notify();
+  };
+
+  public togglePidLabelsEnabled = (): void => {
+    this.setPidLabelsEnabled(!this.pidLabelsEnabled);
   };
 
   public getEditingDimensionId = (): string | null => this.editingDimensionId;
@@ -1484,9 +1501,44 @@ export class AppEngineering {
             : undefined;
         if (symbol) {
           const layout = computeDraggedSchematicLayout(symbol, start, current);
+          let primitives = layout.primitives;
+          if (
+            tool === "pid_symbol" &&
+            this.pidLabelsEnabled &&
+            this.pendingPidSymbolId
+          ) {
+            const designator = getNextPidDesignator(
+              this.app.scene.getNonDeletedElements(),
+              this.pendingPidSymbolId,
+            );
+            const labelBox = computePidLabelBox(layout, designator);
+            if (labelBox) {
+              primitives = [
+                ...layout.primitives,
+                {
+                  kind: "rectangle",
+                  cx: labelBox.x + labelBox.width / 2,
+                  cy: labelBox.y + labelBox.height / 2,
+                  width: labelBox.width,
+                  height: labelBox.height,
+                  angle: 0,
+                },
+                {
+                  kind: "text",
+                  cx: labelBox.x + labelBox.width / 2,
+                  cy: labelBox.y + labelBox.height / 2,
+                  text: designator,
+                  fontSize: 13,
+                  textAlign: "center",
+                  verticalAlign: "middle",
+                  centeredAtPoint: true,
+                },
+              ];
+            }
+          }
           return {
             kind: "schematic_preview",
-            primitives: layout.primitives,
+            primitives,
             ports: layout.ports,
             snappedStart: this.dragState.snappedStart ?? null,
             snappedEnd: this.dragState.snappedEnd ?? null,
@@ -1705,7 +1757,10 @@ export class AppEngineering {
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
-      this.insertSchematicSymbol(symbol, centerPoint);
+      const labelDesignator = this.pidLabelsEnabled
+        ? getNextPidDesignator(this.app.scene.getNonDeletedElements(), symbolId)
+        : undefined;
+      this.insertSchematicSymbol(symbol, centerPoint, labelDesignator);
     }
   };
 
@@ -1716,10 +1771,14 @@ export class AppEngineering {
   ): void => {
     const symbol = getPidSymbolById(symbolId);
     if (symbol) {
+      const labelDesignator = this.pidLabelsEnabled
+        ? getNextPidDesignator(this.app.scene.getNonDeletedElements(), symbolId)
+        : undefined;
       this.insertSchematicLayout(
         computeDraggedSchematicLayout(symbol, start, end),
         false,
         symbol.id,
+        labelDesignator,
       );
     }
   };
@@ -1737,6 +1796,7 @@ export class AppEngineering {
   private insertSchematicSymbol = (
     symbol: SchematicSymbolDefinition,
     centerPoint?: [number, number],
+    pidLabelDesignator?: string,
   ): void => {
     let originX: number;
     let originY: number;
@@ -1760,6 +1820,7 @@ export class AppEngineering {
       computeClickSchematicLayout(symbol, originX, originY),
       !centerPoint,
       symbol.id,
+      pidLabelDesignator,
     );
   };
 
@@ -1767,6 +1828,7 @@ export class AppEngineering {
     layout: ResolvedSchematicLayout,
     revertToSelection: boolean,
     symbolId?: string,
+    pidLabelDesignator?: string,
   ): void => {
     const groupId = randomId();
     const strokeColor = this.app.state.currentItemStrokeColor;
@@ -1953,6 +2015,57 @@ export class AppEngineering {
       return;
     }
 
+    let boundLabelRect: ReturnType<typeof newElement> | null = null;
+    let labelText: ReturnType<typeof newTextElement> | null = null;
+
+    if (pidLabelDesignator) {
+      const labelBox = computePidLabelBox(layout, pidLabelDesignator);
+      if (labelBox) {
+        const labelRect = newElement({
+          type: "rectangle",
+          x: labelBox.x,
+          y: labelBox.y,
+          width: labelBox.width,
+          height: labelBox.height,
+          strokeColor,
+          backgroundColor: "transparent",
+          fillStyle,
+          strokeWidth,
+          strokeStyle: "solid",
+          roughness,
+          opacity,
+          roundness: null,
+          groupIds: [groupId],
+          locked: false,
+          customData: {
+            engineering: {
+              kind: "pid_label",
+              symbolId: symbolId ?? "",
+            },
+          },
+        });
+        labelText = newTextElement({
+          x: labelBox.x + labelBox.width / 2,
+          y: labelBox.y + labelBox.height / 2,
+          text: pidLabelDesignator,
+          fontSize: 13,
+          fontFamily: FONT_FAMILY.Cascadia,
+          strokeColor,
+          textAlign: TEXT_ALIGN.CENTER,
+          verticalAlign: VERTICAL_ALIGN.MIDDLE,
+          containerId: labelRect.id,
+          groupIds: [groupId],
+          locked: false,
+          renderEnvironment: this.app.renderEnvironment,
+        });
+        boundLabelRect = {
+          ...labelRect,
+          boundElements: [{ type: "text" as const, id: labelText.id }],
+        };
+        created.push(boundLabelRect, labelText);
+      }
+    }
+
     const selectedElementIds = created.reduce(
       (acc: Record<string, true>, el) => {
         acc[el.id] = true;
@@ -1962,6 +2075,9 @@ export class AppEngineering {
     );
 
     this.app.insertNewElements(created);
+    if (boundLabelRect && labelText) {
+      redrawTextBoundingBox(labelText, boundLabelRect, this.app.scene);
+    }
     if (revertToSelection) {
       this.app.setActiveTool({ type: "selection" });
     }

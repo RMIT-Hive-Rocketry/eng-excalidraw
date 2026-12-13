@@ -51,6 +51,7 @@ import {
   PidFilterIcon,
   PidFlowMeterIcon,
   PidHeatExchangerIcon,
+  PidLabelIcon,
   PidLoadCellIcon,
   PidManualValveIcon,
   PidPressureRegulatorIcon,
@@ -274,6 +275,7 @@ const SymbolSubmenu = <TId extends string>({
   icons,
   isPinned,
   showPinButton,
+  headerActions,
   headerExtra,
   activeToolType,
   selectedSymbolId,
@@ -288,6 +290,7 @@ const SymbolSubmenu = <TId extends string>({
   icons: Record<TId, JSX.Element>;
   isPinned: boolean;
   showPinButton: boolean;
+  headerActions?: JSX.Element;
   headerExtra?: JSX.Element;
   activeToolType: boolean;
   selectedSymbolId: TId | null;
@@ -309,30 +312,35 @@ const SymbolSubmenu = <TId extends string>({
         {title}
       </DropdownMenu.Sub.Trigger>
       <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
-        {(showPinButton || headerExtra) && (
+        {(showPinButton || headerActions || headerExtra) && (
           <div className="App-toolbar__engineering-sub-header">
-            {showPinButton && (
+            {(showPinButton || headerActions) && (
               <div className="App-toolbar__engineering-sub-header-row">
                 <span className="App-toolbar__engineering-sub-title">
                   {title}
                 </span>
-                <button
-                  type="button"
-                  className={clsx("App-toolbar__engineering-pin-btn", {
-                    "is-pinned": isPinned,
-                  })}
-                  title={pinLabel}
-                  aria-label={pinLabel}
-                  aria-pressed={isPinned}
-                  data-testid={`toolbar-${testPrefix}-pin-btn`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onTogglePin();
-                  }}
-                >
-                  {PinIcon}
-                </button>
+                <div className="App-toolbar__engineering-sub-actions">
+                  {headerActions}
+                  {showPinButton && (
+                    <button
+                      type="button"
+                      className={clsx("App-toolbar__engineering-pin-btn", {
+                        "is-pinned": isPinned,
+                      })}
+                      title={pinLabel}
+                      aria-label={pinLabel}
+                      aria-pressed={isPinned}
+                      data-testid={`toolbar-${testPrefix}-pin-btn`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onTogglePin();
+                      }}
+                    >
+                      {PinIcon}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
             {headerExtra}
@@ -374,6 +382,13 @@ export const EngineeringToolMenuItems = ({
     app.engineering.subscribe,
     app.engineering.getElectricalStandard,
   );
+  const pidLabelsEnabled = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPidLabelsEnabled,
+  );
+  const pidLabelToggleText = pidLabelsEnabled
+    ? t("engineering.pidLabelsDisable")
+    : t("engineering.pidLabelsEnable");
 
   return (
     <>
@@ -443,6 +458,25 @@ export const EngineeringToolMenuItems = ({
         icons={PID_SYMBOL_ICONS}
         isPinned={pinnedPalettes.includes("pid")}
         showPinButton={showPinButtons}
+        headerActions={
+          <button
+            type="button"
+            className={clsx("App-toolbar__engineering-pin-btn", {
+              "is-active": pidLabelsEnabled,
+            })}
+            title={pidLabelToggleText}
+            aria-label={pidLabelToggleText}
+            aria-pressed={pidLabelsEnabled}
+            data-testid="toolbar-pid-label-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              app.engineering.togglePidLabelsEnabled();
+            }}
+          >
+            {PidLabelIcon}
+          </button>
+        }
         activeToolType={activeTool.type === "pid_symbol"}
         selectedSymbolId={app.engineering.getSelectedPidSymbol()}
         disabled={isToolButtonDisabled(app, "pid_symbol")}

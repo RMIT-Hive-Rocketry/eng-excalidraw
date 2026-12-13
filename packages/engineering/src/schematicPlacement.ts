@@ -644,3 +644,73 @@ export const computeDraggedSchematicLayout = (
     localPorts,
   );
 };
+
+export const computeSchematicLayoutBounds = (
+  layout: ResolvedSchematicLayout,
+): { minX: number; minY: number; maxX: number; maxY: number } | null => {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const includePoint = (x: number, y: number) => {
+    if (x < minX) {
+      minX = x;
+    }
+    if (y < minY) {
+      minY = y;
+    }
+    if (x > maxX) {
+      maxX = x;
+    }
+    if (y > maxY) {
+      maxY = y;
+    }
+  };
+
+  for (const prim of layout.primitives) {
+    if (prim.kind === "line" || prim.kind === "arrow") {
+      for (const [px, py] of prim.points) {
+        includePoint(px, py);
+      }
+    } else if (prim.kind === "rectangle" || prim.kind === "ellipse") {
+      const cos = Math.abs(Math.cos(prim.angle));
+      const sin = Math.abs(Math.sin(prim.angle));
+      const hx = (prim.width / 2) * cos + (prim.height / 2) * sin;
+      const hy = (prim.width / 2) * sin + (prim.height / 2) * cos;
+      includePoint(prim.cx - hx, prim.cy - hy);
+      includePoint(prim.cx + hx, prim.cy + hy);
+    } else if (prim.kind === "text") {
+      includePoint(prim.cx, prim.cy - prim.fontSize / 2);
+      includePoint(prim.cx, prim.cy + prim.fontSize / 2);
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    return null;
+  }
+
+  return { minX, minY, maxX, maxY };
+};
+
+export const computePidLabelBox = (
+  layout: ResolvedSchematicLayout,
+  designator: string,
+): { x: number; y: number; width: number; height: number } | null => {
+  const bounds = computeSchematicLayoutBounds(layout);
+  if (!bounds) {
+    return null;
+  }
+
+  const gap = 8;
+  const height = 24;
+  const width = Math.max(52, Math.ceil(designator.length * 8.5 + 16));
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+
+  return {
+    x: centerX - width / 2,
+    y: bounds.maxY + gap,
+    width,
+    height,
+  };
+};

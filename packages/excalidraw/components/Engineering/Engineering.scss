@@ -269,7 +269,15 @@
       }
     }
 
-    &__unpin {
+    &__actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      flex-shrink: 0;
+    }
+
+    &__unpin,
+    &__action-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -289,7 +297,8 @@
         display: block;
       }
 
-      &.is-pinned {
+      &.is-pinned,
+      &.is-active {
         background-color: var(--color-surface-primary-container);
         color: var(--color-primary);
         border-color: var(--color-primary);

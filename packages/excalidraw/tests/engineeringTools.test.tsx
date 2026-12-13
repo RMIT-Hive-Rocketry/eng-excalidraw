@@ -34,6 +34,10 @@ import {
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { shouldDockPinnedPalettesToSide } from "../components/Engineering/PinnedSymbolPalettes";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
+import {
+  bakeEngineeringElementsForStandardExcalidraw,
+  needsEngineeringExportBaking,
+} from "../data/engineeringCompat";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -1959,5 +1963,175 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     expect(wire3.startBinding).toBeNull();
     expect(wire3.endBinding).toBeNull();
     expect(wire3.x).toBe(pStartCenter[0] + 5);
+  });
+
+  it("toggles optional P&ID designator label boxes from both dropdown and pinned palette", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+
+    // 1. Electrical submenu does NOT show a label toggle button; P&ID submenu shows it off by default
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+    await screen.findByTestId("toolbar-electrical-pin-btn");
+    expect(screen.queryByTestId("toolbar-electrical-label-btn")).toBeNull();
+    expect(screen.queryByTestId("toolbar-pid-label-btn")).toBeNull();
+
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    const pidLabelBtn = await screen.findByTestId("toolbar-pid-label-btn");
+    const pidPinBtn = await screen.findByTestId("toolbar-pid-pin-btn");
+    expect(pidLabelBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(pidLabelBtn.parentElement).toBe(pidPinBtn.parentElement);
+
+    // 2. With label toggle OFF (default), click and drag P&ID placements do not add a label box
+    fireEvent.click(await screen.findByTestId("toolbar-pid-solenoid_valve"));
+    mouse.clickAt(200, 180);
+
+    expect(
+      h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.customData?.engineering?.kind === "pid_label"),
+    ).toHaveLength(0);
+
+    // Re-open P&ID dropdown, toggle label ON, and pin P&ID palette to check synced state
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
+    const labelBtnDropdown = await screen.findByTestId("toolbar-pid-label-btn");
+    fireEvent.click(labelBtnDropdown);
+    expect(labelBtnDropdown.getAttribute("aria-pressed")).toBe("true");
+    expect(h.app.engineering.getPidLabelsEnabled()).toBe(true);
+
+    // Dropdown stays open cleanly so user can immediately pin P&ID palette
+    fireEvent.click(await screen.findByTestId("toolbar-pid-pin-btn"));
+    const pinnedPidPalette = await screen.findByTestId("pinned-palette-pid");
+    const pinnedLabelBtn = await screen.findByTestId(
+      "pinned-palette-pid-label-btn",
+    );
+    expect(pinnedPidPalette.contains(pinnedLabelBtn)).toBe(true);
+    expect(pinnedLabelBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.queryByTestId("pinned-palette-electrical-label-btn"),
+    ).toBeNull();
+
+    // 3. Click-place Solenoid Valve with label ON -> grouped rectangle below symbol bound to "SV-1"
+    const beforeLabeledCount = h.app.scene.getNonDeletedElements().length;
+    fireEvent.click(screen.getByTestId("pinned-pid-solenoid_valve"));
+    mouse.clickAt(380, 200);
+
+    const sv1Els = h.app.scene
+      .getNonDeletedElements()
+      .slice(beforeLabeledCount);
+    const sv1LabelRect = sv1Els.find(
+      (el) => el.customData?.engineering?.kind === "pid_label",
+    );
+    expect(sv1LabelRect).toBeTruthy();
+    expect(sv1LabelRect?.type).toBe("rectangle");
+    expect(sv1LabelRect?.groupIds.length).toBe(1);
+
+    const sv1SymbolEls = sv1Els.filter(
+      (el) =>
+        el.id !== sv1LabelRect?.id &&
+        !(isTextElement(el) && el.containerId === sv1LabelRect?.id) &&
+        el.customData?.engineering?.kind !== "symbol_port",
+    );
+    const [, , , sv1SymbolMaxY] = getCommonBounds(sv1SymbolEls);
+    expect(sv1LabelRect!.y).toBeGreaterThan(sv1SymbolMaxY);
+
+    for (const el of sv1Els) {
+      expect(el.groupIds).toEqual(sv1LabelRect!.groupIds);
+    }
+
+    const sv1Text = getBoundTextElement(
+      sv1LabelRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(sv1Text?.text).toBe("SV-1");
+    expect(sv1Text?.textAlign).toBe("center");
+
+    // 4. Falstad click-and-drag a second Solenoid Valve -> preview & placed symbol show "SV-2"
+    const beforeDraggedCount = h.app.scene.getNonDeletedElements().length;
+    fireEvent.click(screen.getByTestId("pinned-pid-solenoid_valve"));
+    mouse.downAt(520, 200);
+    mouse.moveTo(680, 200);
+    const previewOverlay = h.app.engineering.getLiveOverlay();
+    expect(previewOverlay?.kind).toBe("schematic_preview");
+    if (previewOverlay?.kind === "schematic_preview") {
+      expect(
+        previewOverlay.primitives.some(
+          (prim) => prim.kind === "text" && prim.text === "SV-2",
+        ),
+      ).toBe(true);
+    }
+    mouse.upAt(680, 200);
+
+    const sv2Els = h.app.scene
+      .getNonDeletedElements()
+      .slice(beforeDraggedCount);
+    const sv2LabelRect = sv2Els.find(
+      (el) => el.customData?.engineering?.kind === "pid_label",
+    );
+    expect(sv2LabelRect).toBeTruthy();
+    const sv2Text = getBoundTextElement(
+      sv2LabelRect!,
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(sv2Text?.text).toBe("SV-2");
+
+    // 5. Placing another P&ID symbol type uses its own prefix ("PT-1"), and electrical symbols are unaffected
+    const beforeSensorCount = h.app.scene.getNonDeletedElements().length;
+    fireEvent.click(screen.getByTestId("pinned-pid-pressure_sensor"));
+    mouse.clickAt(380, 380);
+    const pt1Els = h.app.scene.getNonDeletedElements().slice(beforeSensorCount);
+    const pt1LabelRect = pt1Els.find(
+      (el) => el.customData?.engineering?.kind === "pid_label",
+    );
+    expect(pt1LabelRect).toBeTruthy();
+    expect(
+      getBoundTextElement(pt1LabelRect!, h.app.scene.getNonDeletedElementsMap())
+        ?.text,
+    ).toBe("PT-1");
+
+    const beforeElecCount = h.app.scene.getNonDeletedElements().length;
+    act(() => {
+      h.app.engineering.selectElectricalSymbol("resistor");
+    });
+    mouse.clickAt(580, 380);
+    const elecEls = h.app.scene.getNonDeletedElements().slice(beforeElecCount);
+    expect(
+      elecEls.some((el) => el.customData?.engineering?.kind === "pid_label"),
+    ).toBe(false);
+
+    // 6. Standard Excalidraw export compatibility keeps pid_label rectangle & bound text intact
+    expect(needsEngineeringExportBaking(sv1LabelRect!)).toBe(false);
+    expect(needsEngineeringExportBaking(sv1Text!)).toBe(false);
+    const exported = bakeEngineeringElementsForStandardExcalidraw(
+      h.app.scene.getNonDeletedElements(),
+      h.state,
+    );
+    expect(exported.some((el) => el.id === sv1LabelRect!.id)).toBe(true);
+    expect(exported.some((el) => el.id === sv1Text!.id)).toBe(true);
+
+    // 7. Toggle back OFF via pinned palette button -> subsequent P&ID symbols omit label box, existing ones stay
+    fireEvent.click(pinnedLabelBtn);
+    expect(pinnedLabelBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(h.app.engineering.getPidLabelsEnabled()).toBe(false);
+
+    const existingLabelCount = h.app.scene
+      .getNonDeletedElements()
+      .filter((el) => el.customData?.engineering?.kind === "pid_label").length;
+    expect(existingLabelCount).toBe(3);
+
+    fireEvent.click(screen.getByTestId("pinned-pid-ball_valve"));
+    mouse.clickAt(200, 380);
+    expect(
+      h.app.scene
+        .getNonDeletedElements()
+        .filter((el) => el.customData?.engineering?.kind === "pid_label"),
+    ).toHaveLength(3);
   });
 });

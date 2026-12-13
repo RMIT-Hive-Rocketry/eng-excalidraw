@@ -6,7 +6,12 @@ import { getElectricalSymbols, PID_SYMBOLS } from "@excalidraw/engineering";
 import { trackEvent } from "../../analytics";
 import { t } from "../../i18n";
 import { Island } from "../Island";
-import { ElectricalSymbolIcon, PidSymbolIcon, PinIcon } from "../icons";
+import {
+  ElectricalSymbolIcon,
+  PidLabelIcon,
+  PidSymbolIcon,
+  PinIcon,
+} from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
 import {
@@ -146,6 +151,7 @@ const PinnedPaletteCard = <TId extends string>({
   palette,
   title,
   headerIcon,
+  headerActions,
   headerExtra,
   symbols,
   icons,
@@ -159,6 +165,7 @@ const PinnedPaletteCard = <TId extends string>({
   palette: EngineeringSymbolPalette;
   title: string;
   headerIcon: JSX.Element;
+  headerActions?: JSX.Element;
   headerExtra?: JSX.Element;
   symbols: readonly { id: TId; label: string }[];
   icons: Record<TId, JSX.Element>;
@@ -188,16 +195,19 @@ const PinnedPaletteCard = <TId extends string>({
             </span>
             <span>{title}</span>
           </span>
-          <button
-            type="button"
-            className="engineering-pinned-palette__unpin is-pinned"
-            title={t("engineering.unpinPalette")}
-            aria-label={t("engineering.unpinPalette")}
-            data-testid={`pinned-palette-${palette}-unpin`}
-            onClick={onUnpin}
-          >
-            {PinIcon}
-          </button>
+          <div className="engineering-pinned-palette__actions">
+            {headerActions}
+            <button
+              type="button"
+              className="engineering-pinned-palette__unpin is-pinned"
+              title={t("engineering.unpinPalette")}
+              aria-label={t("engineering.unpinPalette")}
+              data-testid={`pinned-palette-${palette}-unpin`}
+              onClick={onUnpin}
+            >
+              {PinIcon}
+            </button>
+          </div>
         </div>
         {headerExtra}
         <div className="engineering-pinned-palette__grid">
@@ -260,6 +270,13 @@ export const PinnedSymbolPalettes = ({
     app.engineering.subscribe,
     app.engineering.getSelectedPidSymbol,
   );
+  const pidLabelsEnabled = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getPidLabelsEnabled,
+  );
+  const pidLabelToggleText = pidLabelsEnabled
+    ? t("engineering.pidLabelsDisable")
+    : t("engineering.pidLabelsEnable");
 
   if (pinnedPalettes.length === 0) {
     return null;
@@ -307,6 +324,21 @@ export const PinnedSymbolPalettes = ({
             palette="pid"
             title={t("engineering.pidSymbols")}
             headerIcon={PidSymbolIcon}
+            headerActions={
+              <button
+                type="button"
+                className={clsx("engineering-pinned-palette__action-btn", {
+                  "is-active": pidLabelsEnabled,
+                })}
+                title={pidLabelToggleText}
+                aria-label={pidLabelToggleText}
+                aria-pressed={pidLabelsEnabled}
+                data-testid="pinned-palette-pid-label-btn"
+                onClick={app.engineering.togglePidLabelsEnabled}
+              >
+                {PidLabelIcon}
+              </button>
+            }
             symbols={PID_SYMBOLS}
             icons={PID_SYMBOL_ICONS}
             activeTool={activeTool}

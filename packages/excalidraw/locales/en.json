@@ -876,6 +876,8 @@
     "standardAnsi": "ANSI",
     "standardIec": "IEC",
     "pidSymbols": "P&ID symbols",
+    "pidLabelsEnable": "Show designator label below P&ID symbols",
+    "pidLabelsDisable": "Hide designator label below P&ID symbols",
     "pinPalette": "Pin to canvas",
     "unpinPalette": "Unpin from canvas",
     "selectSymbolHint": "Select a symbol",

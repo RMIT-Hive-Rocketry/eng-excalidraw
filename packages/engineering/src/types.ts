@@ -81,6 +81,10 @@ export type EngineeringElementData =
       defaultTextFontSize?: number;
     }
   | {
+      kind: "pid_label";
+      symbolId: string;
+    }
+  | {
       kind: "wire";
     };
 

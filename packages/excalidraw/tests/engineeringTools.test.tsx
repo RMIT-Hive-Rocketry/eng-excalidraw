@@ -9,7 +9,10 @@ import {
 } from "@excalidraw/common";
 import { getBoundTextElement, getCommonBounds } from "@excalidraw/element";
 
-import { ENGINEERING_PINNED_PALETTES_STORAGE_KEY } from "../components/App.engineering";
+import {
+  ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+  ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+} from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
 import { shouldDockPinnedPalettesToSide } from "../components/Engineering/PinnedSymbolPalettes";
 import { Excalidraw } from "../index";
@@ -25,6 +28,7 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
   beforeEach(() => {
     window.localStorage.removeItem(ENGINEERING_TOOLS_SEEN_STORAGE_KEY);
     window.localStorage.removeItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY);
+    window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
   });
 
   it("shows first-boot unread dot on Engineering Tools, clears it on click, and omits removed tools", async () => {
@@ -767,5 +771,91 @@ describe("Engineering annotation kit, sidebar & toolbar", () => {
     } finally {
       rectSpy.mockRestore();
     }
+  });
+
+  it("switches Electrical symbols between ANSI and IEC standards in dropdown and pinned palette", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const trigger = document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+
+    const ansiBtn = await screen.findByTestId(
+      "toolbar-electrical-standard-ansi",
+    );
+    const iecBtn = await screen.findByTestId("toolbar-electrical-standard-iec");
+    expect(ansiBtn.getAttribute("aria-checked")).toBe("true");
+    expect(iecBtn.getAttribute("aria-checked")).toBe("false");
+
+    // Toggle to IEC inside dropdown without closing submenu
+    fireEvent.click(iecBtn);
+    expect(iecBtn.getAttribute("aria-checked")).toBe("true");
+    expect(
+      window.localStorage.getItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY),
+    ).toBe("iec");
+    expect(screen.getByTestId("toolbar-electrical-resistor")).toBeTruthy();
+
+    // Place IEC Resistor -> box (1 rectangle + 2 leads)
+    fireEvent.click(screen.getByTestId("toolbar-electrical-resistor"));
+    mouse.clickAt(200, 200);
+    const iecResistorEls = h.app.scene.getNonDeletedElements();
+    expect(iecResistorEls).toHaveLength(3);
+    expect(iecResistorEls.filter((el) => el.type === "rectangle")).toHaveLength(
+      1,
+    );
+    expect(iecResistorEls.filter((el) => el.type === "line")).toHaveLength(2);
+
+    // Place IEC Inductor -> filled rectangle + 2 leads
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("inductor", [400, 200]);
+    });
+    const afterInductor = h.app.scene.getNonDeletedElements();
+    const iecInductorEls = afterInductor.slice(iecResistorEls.length);
+    const inductorRect = iecInductorEls.find((el) => el.type === "rectangle");
+    expect(inductorRect).toBeTruthy();
+    expect(inductorRect?.backgroundColor).toBe(inductorRect?.strokeColor);
+
+    // Place IEC Op-Amp -> rectangular body + "∞" label
+    act(() => {
+      h.app.engineering.insertElectricalSymbol("opamp", [600, 200]);
+    });
+    const afterOpamp = h.app.scene.getNonDeletedElements();
+    const iecOpampEls = afterOpamp.slice(afterInductor.length);
+    expect(iecOpampEls.some((el) => el.type === "rectangle")).toBe(true);
+    expect(
+      iecOpampEls.some((el) => el.type === "text" && el.text === "∞"),
+    ).toBe(true);
+
+    // Pin Electrical palette and switch back to ANSI from pinned card
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
+    );
+    fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
+
+    const pinnedIecBtn = await screen.findByTestId(
+      "pinned-electrical-standard-iec",
+    );
+    const pinnedAnsiBtn = screen.getByTestId("pinned-electrical-standard-ansi");
+    expect(pinnedIecBtn.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(pinnedAnsiBtn);
+    expect(pinnedAnsiBtn.getAttribute("aria-checked")).toBe("true");
+    expect(
+      window.localStorage.getItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY),
+    ).toBe("ansi");
+
+    // Place ANSI Resistor from pinned card -> single zig-zag line
+    fireEvent.click(screen.getByTestId("pinned-electrical-resistor"));
+    mouse.clickAt(300, 360);
+    const afterAnsiResistor = h.app.scene.getNonDeletedElements();
+    const ansiResistorEls = afterAnsiResistor.slice(afterOpamp.length);
+    expect(ansiResistorEls).toHaveLength(1);
+    expect(ansiResistorEls[0].type).toBe("line");
   });
 });

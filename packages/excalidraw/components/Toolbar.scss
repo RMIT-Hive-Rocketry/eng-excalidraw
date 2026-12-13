@@ -85,13 +85,19 @@
     top: 0;
     z-index: 1;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.125rem 0.25rem 0.25rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.125rem 0.25rem 0.35rem;
     margin-bottom: 0.125rem;
     border-bottom: 1px solid var(--default-border-color);
     background-color: var(--island-bg-color);
+  }
+
+  .App-toolbar__engineering-sub-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .App-toolbar__engineering-sub-title {

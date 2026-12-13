@@ -3,8 +3,9 @@ import clsx from "clsx";
 import { Fragment, useState, useSyncExternalStore } from "react";
 
 import {
-  ELECTRICAL_SYMBOLS,
+  getElectricalSymbols,
   PID_SYMBOLS,
+  type ElectricalStandard,
   type ElectricalSymbolId,
   type PidSymbolId,
 } from "@excalidraw/engineering";
@@ -27,11 +28,16 @@ import {
   ElectricalBatteryIcon,
   ElectricalCapacitorIcon,
   ElectricalDiodeIcon,
+  ElectricalDiodeIecIcon,
   ElectricalGroundIcon,
   ElectricalInductorIcon,
+  ElectricalInductorIecIcon,
   ElectricalLedIcon,
+  ElectricalLedIecIcon,
   ElectricalOpAmpIcon,
+  ElectricalOpAmpIecIcon,
   ElectricalResistorIcon,
+  ElectricalResistorIecIcon,
   ElectricalSwitchIcon,
   ElectricalSymbolIcon,
   EngineeringToolsIcon,
@@ -125,6 +131,23 @@ export const ELECTRICAL_SYMBOL_ICONS: Record<ElectricalSymbolId, JSX.Element> =
     opamp: ElectricalOpAmpIcon,
   };
 
+export const ELECTRICAL_SYMBOL_ICONS_IEC: Record<
+  ElectricalSymbolId,
+  JSX.Element
+> = {
+  ...ELECTRICAL_SYMBOL_ICONS,
+  resistor: ElectricalResistorIecIcon,
+  inductor: ElectricalInductorIecIcon,
+  diode: ElectricalDiodeIecIcon,
+  led: ElectricalLedIecIcon,
+  opamp: ElectricalOpAmpIecIcon,
+};
+
+export const getElectricalSymbolIcons = (
+  standard: ElectricalStandard = "ansi",
+): Record<ElectricalSymbolId, JSX.Element> =>
+  standard === "iec" ? ELECTRICAL_SYMBOL_ICONS_IEC : ELECTRICAL_SYMBOL_ICONS;
+
 export const PID_SYMBOL_ICONS: Record<PidSymbolId, JSX.Element> = {
   manual_valve: PidManualValveIcon,
   ball_valve: PidBallValveIcon,
@@ -146,10 +169,11 @@ export const getEngineeringToolIcon = (
   type: UIAppState["activeTool"]["type"],
   selectedElectricalSymbol?: ElectricalSymbolId | null,
   selectedPidSymbol?: PidSymbolId | null,
+  electricalStandard: ElectricalStandard = "ansi",
 ): JSX.Element | null => {
   if (type === "electrical_symbol") {
     return selectedElectricalSymbol
-      ? ELECTRICAL_SYMBOL_ICONS[selectedElectricalSymbol]
+      ? getElectricalSymbolIcons(electricalStandard)[selectedElectricalSymbol]
       : ElectricalSymbolIcon;
   }
   if (type === "pid_symbol") {
@@ -183,6 +207,54 @@ const markSeenEngineeringTools = (app: AppClassProperties): void => {
   }
 };
 
+export const ElectricalStandardToggle = ({
+  standard,
+  onChange,
+  testIdPrefix = "electrical-standard",
+}: {
+  standard: ElectricalStandard;
+  onChange: (standard: ElectricalStandard) => void;
+  testIdPrefix?: string;
+}) => (
+  <div
+    className="engineering-standard-toggle"
+    role="radiogroup"
+    aria-label={t("engineering.electricalStandardLabel")}
+    onPointerDown={(e) => e.stopPropagation()}
+    onMouseDown={(e) => e.stopPropagation()}
+    onClick={(e) => e.stopPropagation()}
+  >
+    {(["ansi", "iec"] as const).map((opt) => {
+      const active = standard === opt;
+      const label =
+        opt === "ansi"
+          ? t("engineering.standardAnsi")
+          : t("engineering.standardIec");
+      return (
+        <button
+          key={opt}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          className={clsx("engineering-standard-toggle__btn", {
+            "is-active": active,
+          })}
+          data-testid={`${testIdPrefix}-${opt}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onChange(opt);
+          }}
+        >
+          {label}
+        </button>
+      );
+    })}
+  </div>
+);
+
 const SymbolSubmenu = <TId extends string>({
   palette,
   title,
@@ -191,6 +263,7 @@ const SymbolSubmenu = <TId extends string>({
   icons,
   isPinned,
   showPinButton,
+  headerExtra,
   activeToolType,
   selectedSymbolId,
   disabled,
@@ -204,6 +277,7 @@ const SymbolSubmenu = <TId extends string>({
   icons: Record<TId, JSX.Element>;
   isPinned: boolean;
   showPinButton: boolean;
+  headerExtra?: JSX.Element;
   activeToolType: boolean;
   selectedSymbolId: TId | null;
   disabled: boolean;
@@ -224,26 +298,33 @@ const SymbolSubmenu = <TId extends string>({
         {title}
       </DropdownMenu.Sub.Trigger>
       <DropdownMenu.Sub.Content className="App-toolbar__engineering-sub-dropdown">
-        {showPinButton && (
+        {(showPinButton || headerExtra) && (
           <div className="App-toolbar__engineering-sub-header">
-            <span className="App-toolbar__engineering-sub-title">{title}</span>
-            <button
-              type="button"
-              className={clsx("App-toolbar__engineering-pin-btn", {
-                "is-pinned": isPinned,
-              })}
-              title={pinLabel}
-              aria-label={pinLabel}
-              aria-pressed={isPinned}
-              data-testid={`toolbar-${testPrefix}-pin-btn`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onTogglePin();
-              }}
-            >
-              {PinIcon}
-            </button>
+            {showPinButton && (
+              <div className="App-toolbar__engineering-sub-header-row">
+                <span className="App-toolbar__engineering-sub-title">
+                  {title}
+                </span>
+                <button
+                  type="button"
+                  className={clsx("App-toolbar__engineering-pin-btn", {
+                    "is-pinned": isPinned,
+                  })}
+                  title={pinLabel}
+                  aria-label={pinLabel}
+                  aria-pressed={isPinned}
+                  data-testid={`toolbar-${testPrefix}-pin-btn`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onTogglePin();
+                  }}
+                >
+                  {PinIcon}
+                </button>
+              </div>
+            )}
+            {headerExtra}
           </div>
         )}
         {symbols.map((sym) => (
@@ -277,6 +358,10 @@ export const EngineeringToolMenuItems = ({
   const pinnedPalettes = useSyncExternalStore(
     app.engineering.subscribe,
     app.engineering.getPinnedSymbolPalettes,
+  );
+  const electricalStandard = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getElectricalStandard,
   );
 
   return (
@@ -315,10 +400,17 @@ export const EngineeringToolMenuItems = ({
         palette="electrical"
         title={t("engineering.electricalSymbols")}
         triggerIcon={ElectricalSymbolIcon}
-        symbols={ELECTRICAL_SYMBOLS}
-        icons={ELECTRICAL_SYMBOL_ICONS}
+        symbols={getElectricalSymbols(electricalStandard)}
+        icons={getElectricalSymbolIcons(electricalStandard)}
         isPinned={pinnedPalettes.includes("electrical")}
         showPinButton={showPinButtons}
+        headerExtra={
+          <ElectricalStandardToggle
+            standard={electricalStandard}
+            onChange={app.engineering.setElectricalStandard}
+            testIdPrefix="toolbar-electrical-standard"
+          />
+        }
         activeToolType={activeTool.type === "electrical_symbol"}
         selectedSymbolId={app.engineering.getSelectedElectricalSymbol()}
         disabled={isToolButtonDisabled(app, "electrical_symbol")}
@@ -370,10 +462,15 @@ export const EngineeringToolsDropdown = ({
   const [hasSeen, setHasSeen] = useState(() =>
     readHasSeenEngineeringTools(app),
   );
+  const electricalStandard = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getElectricalStandard,
+  );
   const activeIcon = getEngineeringToolIcon(
     activeTool.type,
     app.engineering.getSelectedElectricalSymbol(),
     app.engineering.getSelectedPidSymbol(),
+    electricalStandard,
   );
 
   return (

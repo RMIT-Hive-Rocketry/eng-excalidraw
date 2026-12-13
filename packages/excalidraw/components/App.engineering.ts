@@ -37,6 +37,7 @@ import {
   parseDimensionLengthInput,
   snapPointToAngleIncrement,
   worldToPx,
+  type ElectricalStandard,
   type ElectricalSymbolId,
   type PidSymbolId,
   type SchematicSymbolDefinition,
@@ -60,6 +61,9 @@ export type EngineeringSymbolPalette = "electrical" | "pid";
 
 export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
   "eng-excalidraw-pinned-symbol-palettes";
+
+export const ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY =
+  "eng-excalidraw-electrical-standard";
 
 export type EngineeringToolType =
   | "calibrate_scale"
@@ -150,6 +154,8 @@ export class AppEngineering {
   private pendingPidSymbolId: PidSymbolId | null = null;
   private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
   private pinnedPalettesLoaded = false;
+  private electricalStandard: ElectricalStandard = "ansi";
+  private electricalStandardLoaded = false;
   private editingDimensionId: string | null = null;
 
   constructor(private app: App) {}
@@ -217,6 +223,45 @@ export class AppEngineering {
     if (cur.includes(palette)) {
       this.savePinnedPalettes(cur.filter((p) => p !== palette));
     }
+  };
+
+  private ensureElectricalStandardLoaded(): void {
+    if (this.electricalStandardLoaded) {
+      return;
+    }
+    this.electricalStandardLoaded = true;
+    try {
+      const raw = this.app.ownerWindow?.localStorage?.getItem(
+        ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+      );
+      if (raw === "iec" || raw === "ansi") {
+        this.electricalStandard = raw;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  public getElectricalStandard = (): ElectricalStandard => {
+    this.ensureElectricalStandardLoaded();
+    return this.electricalStandard;
+  };
+
+  public setElectricalStandard = (standard: ElectricalStandard): void => {
+    this.ensureElectricalStandardLoaded();
+    if (this.electricalStandard === standard) {
+      return;
+    }
+    this.electricalStandard = standard;
+    try {
+      this.app.ownerWindow?.localStorage?.setItem(
+        ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
+        standard,
+      );
+    } catch {
+      // Ignore storage quota / privacy restrictions
+    }
+    this.notify();
   };
 
   public getSelectedElectricalSymbol = (): ElectricalSymbolId | null =>
@@ -1033,7 +1078,10 @@ export class AppEngineering {
     symbolId: ElectricalSymbolId,
     centerPoint?: [number, number],
   ): void => {
-    const symbol = getElectricalSymbolById(symbolId);
+    const symbol = getElectricalSymbolById(
+      symbolId,
+      this.getElectricalStandard(),
+    );
     if (symbol) {
       this.insertSchematicSymbol(symbol, centerPoint);
     }

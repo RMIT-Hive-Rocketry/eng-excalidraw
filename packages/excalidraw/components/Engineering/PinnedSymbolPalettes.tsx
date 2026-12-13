@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
-import { ELECTRICAL_SYMBOLS, PID_SYMBOLS } from "@excalidraw/engineering";
+import { getElectricalSymbols, PID_SYMBOLS } from "@excalidraw/engineering";
 
 import { trackEvent } from "../../analytics";
 import { t } from "../../i18n";
@@ -10,7 +10,8 @@ import { ElectricalSymbolIcon, PidSymbolIcon, PinIcon } from "../icons";
 import { isToolButtonDisabled } from "../toolButtons";
 
 import {
-  ELECTRICAL_SYMBOL_ICONS,
+  ElectricalStandardToggle,
+  getElectricalSymbolIcons,
   PID_SYMBOL_ICONS,
 } from "./EngineeringToolsDropdown";
 
@@ -145,6 +146,7 @@ const PinnedPaletteCard = <TId extends string>({
   palette,
   title,
   headerIcon,
+  headerExtra,
   symbols,
   icons,
   activeTool,
@@ -157,6 +159,7 @@ const PinnedPaletteCard = <TId extends string>({
   palette: EngineeringSymbolPalette;
   title: string;
   headerIcon: JSX.Element;
+  headerExtra?: JSX.Element;
   symbols: readonly { id: TId; label: string }[];
   icons: Record<TId, JSX.Element>;
   activeTool: UIAppState["activeTool"];
@@ -196,6 +199,7 @@ const PinnedPaletteCard = <TId extends string>({
             {PinIcon}
           </button>
         </div>
+        {headerExtra}
         <div className="engineering-pinned-palette__grid">
           {symbols.map((sym) => {
             const isSelected = toolIsActive && selectedSymbolId === sym.id;
@@ -248,6 +252,10 @@ export const PinnedSymbolPalettes = ({
     app.engineering.subscribe,
     app.engineering.getSelectedElectricalSymbol,
   );
+  const electricalStandard = useSyncExternalStore(
+    app.engineering.subscribe,
+    app.engineering.getElectricalStandard,
+  );
   const selectedPidSymbol = useSyncExternalStore(
     app.engineering.subscribe,
     app.engineering.getSelectedPidSymbol,
@@ -273,8 +281,15 @@ export const PinnedSymbolPalettes = ({
             palette="electrical"
             title={t("engineering.electricalSymbols")}
             headerIcon={ElectricalSymbolIcon}
-            symbols={ELECTRICAL_SYMBOLS}
-            icons={ELECTRICAL_SYMBOL_ICONS}
+            headerExtra={
+              <ElectricalStandardToggle
+                standard={electricalStandard}
+                onChange={app.engineering.setElectricalStandard}
+                testIdPrefix="pinned-electrical-standard"
+              />
+            }
+            symbols={getElectricalSymbols(electricalStandard)}
+            icons={getElectricalSymbolIcons(electricalStandard)}
             activeTool={activeTool}
             selectedSymbolId={selectedElectricalSymbol}
             disabled={isToolButtonDisabled(app, "electrical_symbol")}

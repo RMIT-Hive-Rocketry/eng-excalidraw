@@ -15,6 +15,8 @@ export type ElectricalSymbolId =
   | "switch"
   | "opamp";
 
+export type ElectricalStandard = "ansi" | "iec";
+
 export type ElectricalSymbolPrimitive = SchematicSymbolPrimitive;
 
 export type ElectricalSymbolDefinition =
@@ -448,7 +450,219 @@ export const ELECTRICAL_SYMBOLS: readonly ElectricalSymbolDefinition[] = [
   },
 ];
 
+const ANSI_BY_ID = Object.fromEntries(
+  ELECTRICAL_SYMBOLS.map((symbol) => [symbol.id, symbol]),
+) as Record<ElectricalSymbolId, ElectricalSymbolDefinition>;
+
+export const ELECTRICAL_SYMBOLS_IEC: readonly ElectricalSymbolDefinition[] = [
+  {
+    id: "resistor",
+    label: "Resistor",
+    width: 120,
+    height: 36,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 18],
+          [24, 18],
+        ],
+      },
+      {
+        kind: "rectangle",
+        x: 24,
+        y: 6,
+        width: 72,
+        height: 24,
+      },
+      {
+        kind: "line",
+        points: [
+          [96, 18],
+          [120, 18],
+        ],
+      },
+    ],
+  },
+  ANSI_BY_ID.capacitor,
+  {
+    id: "inductor",
+    label: "Inductor",
+    width: 120,
+    height: 32,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 16],
+          [24, 16],
+        ],
+      },
+      {
+        kind: "rectangle",
+        x: 24,
+        y: 6,
+        width: 72,
+        height: 20,
+        filled: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [96, 16],
+          [120, 16],
+        ],
+      },
+    ],
+  },
+  {
+    id: "diode",
+    label: "Diode",
+    width: 100,
+    height: 44,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 22],
+          [100, 22],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 4],
+          [66, 22],
+          [34, 40],
+          [34, 4],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 4],
+          [66, 40],
+        ],
+      },
+    ],
+  },
+  {
+    id: "led",
+    label: "LED",
+    width: 100,
+    height: 60,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 38],
+          [100, 38],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [34, 20],
+          [66, 38],
+          [34, 56],
+          [34, 20],
+        ],
+        polygon: true,
+      },
+      {
+        kind: "line",
+        points: [
+          [66, 20],
+          [66, 56],
+        ],
+      },
+      {
+        kind: "arrow",
+        points: [
+          [52, 14],
+          [66, 0],
+        ],
+      },
+      {
+        kind: "arrow",
+        points: [
+          [66, 18],
+          [80, 4],
+        ],
+      },
+    ],
+  },
+  ANSI_BY_ID.ground,
+  ANSI_BY_ID.battery,
+  ANSI_BY_ID.ac_source,
+  ANSI_BY_ID.switch,
+  {
+    id: "opamp",
+    label: "Op-Amp",
+    width: 120,
+    height: 80,
+    primitives: [
+      {
+        kind: "line",
+        points: [
+          [0, 22],
+          [26, 22],
+        ],
+      },
+      {
+        kind: "line",
+        points: [
+          [0, 58],
+          [26, 58],
+        ],
+      },
+      {
+        kind: "rectangle",
+        x: 26,
+        y: 0,
+        width: 68,
+        height: 80,
+      },
+      {
+        kind: "line",
+        points: [
+          [94, 40],
+          [120, 40],
+        ],
+      },
+      {
+        kind: "text",
+        x: 52,
+        y: 8,
+        text: "∞",
+        fontSize: 16,
+      },
+      {
+        kind: "text",
+        x: 32,
+        y: 14,
+        text: "-",
+        fontSize: 15,
+      },
+      {
+        kind: "text",
+        x: 32,
+        y: 50,
+        text: "+",
+        fontSize: 15,
+      },
+    ],
+  },
+];
+
+export const getElectricalSymbols = (
+  standard: ElectricalStandard = "ansi",
+): readonly ElectricalSymbolDefinition[] =>
+  standard === "iec" ? ELECTRICAL_SYMBOLS_IEC : ELECTRICAL_SYMBOLS;
+
 export const getElectricalSymbolById = (
   id: string,
+  standard: ElectricalStandard = "ansi",
 ): ElectricalSymbolDefinition | undefined =>
-  ELECTRICAL_SYMBOLS.find((symbol) => symbol.id === id);
+  getElectricalSymbols(standard).find((symbol) => symbol.id === id);

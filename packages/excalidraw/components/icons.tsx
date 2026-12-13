@@ -2956,6 +2956,55 @@ export const ElectricalOpAmpIcon = createIcon(
   tablerIconProps,
 );
 
+export const ElectricalResistorIecIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <rect x="6" y="8" width="12" height="8" rx="0.5" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalInductorIecIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h4" />
+    <rect x="6" y="8.5" width="12" height="7" rx="0.5" fill="currentColor" />
+    <path d="M18 12h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalDiodeIecIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 12h20" />
+    <path d="M8 7l7 5l-7 5z" />
+    <path d="M15 7v10" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalLedIecIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 14h19" />
+    <path d="M8 10l6 4l-6 4z" />
+    <path d="M14 10v8" />
+    <path d="M13 7l3 -3m-2 0h2v2" />
+    <path d="M17 9l3 -3m-2 0h2v2" />
+  </g>,
+  tablerIconProps,
+);
+
+export const ElectricalOpAmpIecIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M2 9h4" />
+    <path d="M2 15h4" />
+    <rect x="6" y="5" width="12" height="14" rx="1" />
+    <path d="M18 12h4" />
+    <path d="M9.5 9.5c.8 -1.2 2 -1.2 2.5 0c.5 1.2 1.7 1.2 2.5 0" />
+  </g>,
+  tablerIconProps,
+);
+
 export const PidSymbolIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M2 15h4" />

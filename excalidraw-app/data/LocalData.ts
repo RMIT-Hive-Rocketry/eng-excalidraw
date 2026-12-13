@@ -11,11 +11,7 @@
  */
 
 import { clearAppStateForLocalStorage } from "@excalidraw/excalidraw/appState";
-import {
-  CANVAS_SEARCH_TAB,
-  DEFAULT_SIDEBAR,
-  debounce,
-} from "@excalidraw/common";
+import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR } from "@excalidraw/common";
 import {
   createStore,
   entries,
@@ -121,24 +117,67 @@ const isQuotaExceededError = (error: any) => {
 
 type SavingLockTypes = "collaboration";
 
-export class LocalData {
-  private static _save = debounce(
-    async (
-      elements: readonly ExcalidrawElement[],
-      appState: AppState,
-      files: BinaryFiles,
-      onFilesSaved: () => void,
-    ) => {
-      saveDataStateToLocalStorage(elements, appState);
+type LocalSaveArgs = [
+  elements: readonly ExcalidrawElement[],
+  appState: AppState,
+  files: BinaryFiles,
+  onFilesSaved: () => void,
+];
 
-      await this.fileStorage.saveFiles({
-        elements,
-        files,
-      });
-      onFilesSaved();
-    },
-    SAVE_TO_LOCAL_STORAGE_TIMEOUT,
-  );
+export class LocalData {
+  // Deadline-based debounce state for `_save`. Instead of clearing and
+  // re-creating the timeout on every scene edit, `_save` stores `latestSaveArgs`
+  // and bumps `saveDeadline = performance.now() + SAVE_TO_LOCAL_STORAGE_TIMEOUT`,
+  // scheduling a single timer only when none is active. When the timer fires,
+  // if activity pushed `saveDeadline` further out, it reschedules once for the
+  // remaining duration; once the deadline passes (or `flushSave` runs), both
+  // `saveTimerId` and `latestSaveArgs` are cleared before executing the save so
+  // old scene snapshots are not retained in memory.
+  private static saveTimerId: number | null = null;
+  private static latestSaveArgs: LocalSaveArgs | null = null;
+  private static saveDeadline = 0;
+
+  private static executeSave = async ([
+    elements,
+    appState,
+    files,
+    onFilesSaved,
+  ]: LocalSaveArgs) => {
+    saveDataStateToLocalStorage(elements, appState);
+
+    await this.fileStorage.saveFiles({
+      elements,
+      files,
+    });
+    onFilesSaved();
+  };
+
+  private static onSaveTimer = () => {
+    const remaining = this.saveDeadline - performance.now();
+    if (remaining > 0 && this.latestSaveArgs !== null) {
+      this.saveTimerId = window.setTimeout(this.onSaveTimer, remaining);
+      return;
+    }
+
+    this.saveTimerId = null;
+    this.saveDeadline = 0;
+    const args = this.latestSaveArgs;
+    this.latestSaveArgs = null;
+    if (args) {
+      void this.executeSave(args);
+    }
+  };
+
+  private static _save = (...args: LocalSaveArgs) => {
+    this.latestSaveArgs = args;
+    this.saveDeadline = performance.now() + SAVE_TO_LOCAL_STORAGE_TIMEOUT;
+    if (this.saveTimerId === null) {
+      this.saveTimerId = window.setTimeout(
+        this.onSaveTimer,
+        SAVE_TO_LOCAL_STORAGE_TIMEOUT,
+      );
+    }
+  };
 
   /** Saves DataState, including files. Bails if saving is paused */
   static save = (
@@ -154,7 +193,16 @@ export class LocalData {
   };
 
   static flushSave = () => {
-    this._save.flush();
+    if (this.saveTimerId !== null) {
+      window.clearTimeout(this.saveTimerId);
+      this.saveTimerId = null;
+    }
+    this.saveDeadline = 0;
+    const args = this.latestSaveArgs;
+    this.latestSaveArgs = null;
+    if (args) {
+      void this.executeSave(args);
+    }
   };
 
   private static locker = new Locker<SavingLockTypes>();

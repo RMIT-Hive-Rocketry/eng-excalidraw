@@ -1,2 +1,5 @@
+# eng-excalidraw robots.txt
+# LLM-friendly overview: https://eng-excalidraw.hiverocketry.com/llms.txt
+
 User-agent: *
 Allow: /

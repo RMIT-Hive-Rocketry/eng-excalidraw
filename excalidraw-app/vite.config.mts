@@ -10,6 +10,7 @@ import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
 import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
+import { llmsTxtPlugin } from "./llmsTxtPlugin";
 
 import type { Plugin, Rollup } from "vite";
 
@@ -215,6 +216,7 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       woff2BrowserPlugin(),
+      llmsTxtPlugin(),
       lazyChunksPlugin(
         /[\\/]node_modules[\\/]@excalidraw[\\/]mermaid-to-excalidraw[\\/]/,
         mermaidChunkFileNames,
@@ -255,6 +257,8 @@ export default defineConfig(({ mode }) => {
           // don't precache fonts, locales and separate chunks
           globIgnores: [
             "404.html",
+            "llms.txt",
+            "robots.txt",
             "fonts.css",
             "**/locales/**",
             "service-worker.js",

@@ -1,0 +1,35 @@
+# eng-excalidraw
+
+> An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX math, and schematic symbol tools — built for RMIT Hive student rocketry and hosted as a static, local-only web app at {{SITE_URL}}. Saves standard `.excalidraw` files that open cleanly in upstream Excalidraw while restoring full live engineering metadata when reopened in eng-excalidraw. Not a certified CAD tool; intended for conceptual engineering diagrams only.
+
+- Site URL: {{SITE_URL}}
+- Repository: {{REPO_URL}}
+- Build Version: {{VERSION}}
+- Build Date (UTC): {{BUILD_DATE}}
+- Commit SHA: {{COMMIT_SHA}}
+
+## Engineering Features
+
+{{ENGINEERING_FEATURES}}
+
+## Schematic Symbol Libraries
+
+### Electrical symbols (ANSI & IEC)
+
+{{ELECTRICAL_SYMBOLS}}
+
+### P&ID symbols
+
+{{PID_SYMBOLS}}
+
+### Aerospace markers
+
+{{AEROSPACE_MARKERS}}
+
+## Links
+
+- [Launch App]({{SITE_URL}})
+- [GitHub Repository]({{REPO_URL}})
+- [Documentation (README)]({{REPO_URL}}/blob/main/README.md)
+- [Issue Tracker]({{REPO_URL}}/issues)
+- [robots.txt]({{SITE_URL}}/robots.txt)

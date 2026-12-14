@@ -53,3 +53,49 @@
     @include active-state;
   }
 }
+
+// Bordered strip of joined square icon buttons (pin / grid-list toggles).
+@mixin icon-btn-group {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--default-border-color);
+  border-radius: var(--border-radius-md);
+  overflow: hidden;
+  background: var(--color-surface-lowest, transparent);
+}
+
+// A button inside an `icon-btn-group`; neighbours get a 1px separator.
+@mixin icon-btn-group-btn($size, $icon-size) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: $size;
+  height: $size;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+
+  & + button {
+    border-inline-start: 1px solid var(--default-border-color);
+  }
+
+  svg {
+    width: $icon-size;
+    height: $icon-size;
+    display: block;
+  }
+
+  &:hover {
+    background-color: var(--button-hover-bg);
+  }
+
+  &.is-pinned,
+  &.is-active {
+    @include active-state($border: false);
+  }
+}

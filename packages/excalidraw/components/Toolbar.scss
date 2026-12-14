@@ -109,45 +109,10 @@
   }
 
   .App-toolbar__engineering-sub-actions {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-    border: 1px solid var(--default-border-color);
-    border-radius: var(--border-radius-md);
-    overflow: hidden;
-    background: var(--color-surface-lowest, transparent);
+    @include eng.icon-btn-group;
   }
 
   .App-toolbar__engineering-pin-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.55rem;
-    height: 1.55rem;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    color: var(--icon-fill-color);
-    cursor: pointer;
-
-    & + button {
-      border-inline-start: 1px solid var(--default-border-color);
-    }
-
-    svg {
-      width: 0.95rem;
-      height: 0.95rem;
-      display: block;
-    }
-
-    &:hover {
-      background-color: var(--button-hover-bg);
-    }
-
-    &.is-pinned,
-    &.is-active {
-      @include eng.active-state($border: false);
-    }
+    @include eng.icon-btn-group-btn($size: 1.55rem, $icon-size: 0.95rem);
   }
 }

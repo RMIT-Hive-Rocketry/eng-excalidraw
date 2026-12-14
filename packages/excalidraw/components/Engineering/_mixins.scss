@@ -99,3 +99,30 @@
     @include active-state($border: false);
   }
 }
+
+// Theme-aware colours + hover/pressed states for a standalone button,
+// honouring the editor's --button-* overrides. Include it after the
+// caller's own declarations.
+@mixin button-states($border-fallback: var(--default-border-color)) {
+  border: 1px solid var(--button-border, #{$border-fallback});
+  background: var(--button-bg, var(--color-surface-mid));
+  color: var(--button-color, var(--color-on-surface));
+  cursor: pointer;
+
+  &:hover {
+    background: var(--button-hover-bg);
+    border-color: var(
+      --button-hover-border,
+      var(--button-border, #{$border-fallback})
+    );
+    color: var(
+      --button-hover-color,
+      var(--button-color, var(--color-on-surface))
+    );
+  }
+
+  &:active {
+    background: var(--button-active-bg, var(--island-bg-color));
+    border-color: var(--button-active-border, var(--color-primary-darkest));
+  }
+}

@@ -12,3 +12,44 @@
     border-color: var(--color-primary);
   }
 }
+
+// Track of a segmented control (a row of mutually exclusive options).
+// Layout (grid columns / flow) is left to the caller.
+@mixin segmented(
+  $radius: var(--border-radius-md),
+  $bg: var(--button-bg, var(--color-surface-mid)),
+  $bordered: true
+) {
+  gap: 2px;
+  padding: 2px;
+  border-radius: $radius;
+  background: $bg;
+  box-sizing: border-box;
+
+  @if $bordered {
+    border: 1px solid var(--default-border-color);
+  }
+}
+
+// One option inside a `segmented` track.
+@mixin segmented-btn($padding: 0.2rem 0.5rem, $font-size: 0.72rem) {
+  padding: $padding;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-sm, 0.25rem);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--ui-font);
+  font-size: $font-size;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+
+  &:hover:not(.is-active) {
+    background: var(--button-hover-bg);
+    color: var(--color-on-surface);
+  }
+
+  &.is-active {
+    @include active-state;
+  }
+}

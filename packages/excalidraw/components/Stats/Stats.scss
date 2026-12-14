@@ -126,14 +126,12 @@
   &__eng-segmented {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 2px;
     width: 92px;
     height: 24px;
-    padding: 2px;
-    border-radius: var(--border-radius-sm);
-    border: 1px solid var(--default-border-color);
-    background: var(--input-bg-color);
-    box-sizing: border-box;
+    @include eng.segmented(
+      $radius: var(--border-radius-sm),
+      $bg: var(--input-bg-color)
+    );
   }
 
   &__eng-segmented-btn {

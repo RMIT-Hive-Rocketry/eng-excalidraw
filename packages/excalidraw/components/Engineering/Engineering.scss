@@ -285,12 +285,7 @@
     display: inline-grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--border-radius-md);
-    border: 1px solid var(--default-border-color);
-    background: var(--button-bg, var(--color-surface-mid));
-    box-sizing: border-box;
+    @include eng.segmented;
 
     &--full {
       display: grid;
@@ -304,26 +299,8 @@
     }
 
     &__btn {
-      padding: 0.2rem 0.5rem;
-      border: 1px solid transparent;
-      border-radius: var(--border-radius-sm, 0.25rem);
-      background: transparent;
-      color: var(--color-text-secondary);
-      font-family: var(--ui-font);
-      font-size: 0.72rem;
-      font-weight: 600;
-      line-height: 1.2;
       white-space: nowrap;
-      cursor: pointer;
-
-      &:hover:not(.is-active) {
-        background: var(--button-hover-bg);
-        color: var(--color-on-surface);
-      }
-
-      &.is-active {
-        @include eng.active-state;
-      }
+      @include eng.segmented-btn;
     }
   }
 
@@ -620,32 +597,13 @@
   .engineering-standard-toggle {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--border-radius-md);
-    background: var(--button-bg, var(--color-surface-mid));
-    box-sizing: border-box;
+    @include eng.segmented($bordered: false);
 
     &__btn {
-      padding: 0.15rem 0.35rem;
-      border: 1px solid transparent;
-      border-radius: var(--border-radius-sm, 0.25rem);
-      background: transparent;
-      color: var(--color-text-secondary);
-      font-family: var(--ui-font);
-      font-size: 0.6875rem;
-      font-weight: 600;
-      line-height: 1.2;
-      cursor: pointer;
-
-      &:hover:not(.is-active) {
-        background: var(--button-hover-bg);
-        color: var(--color-on-surface);
-      }
-
-      &.is-active {
-        @include eng.active-state;
-      }
+      @include eng.segmented-btn(
+        $padding: 0.15rem 0.35rem,
+        $font-size: 0.6875rem
+      );
     }
   }
 

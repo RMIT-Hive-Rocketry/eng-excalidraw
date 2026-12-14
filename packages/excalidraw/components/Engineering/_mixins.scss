@@ -126,3 +126,34 @@
     border-color: var(--button-active-border, var(--color-primary-darkest));
   }
 }
+
+// Secondary-coloured supporting text: labels, captions, hints, read-outs.
+@mixin muted-text($size: 0.72rem, $weight: null) {
+  font-size: $size;
+  font-weight: $weight;
+  color: var(--color-text-secondary);
+}
+
+// Small uppercase section heading.
+@mixin eyebrow($size: 0.75rem) {
+  font-size: $size;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
+}
+
+// Single-line text truncated with an ellipsis.
+@mixin ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Bordered input / select / textarea surface.
+@mixin field($radius: var(--border-radius-md)) {
+  border-radius: $radius;
+  border: 1px solid var(--default-border-color);
+  background: var(--color-surface-lowest);
+  color: var(--color-on-surface);
+}

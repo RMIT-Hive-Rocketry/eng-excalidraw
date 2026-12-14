@@ -102,9 +102,7 @@
   }
 
   .App-toolbar__engineering-sub-title {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--color-text-secondary);
+    @include eng.muted-text(0.75rem, 600);
     padding-inline-start: 0.25rem;
   }
 

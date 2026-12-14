@@ -1,4 +1,5 @@
 @use "../css/variables.module" as *;
+@use "./Engineering/mixins" as eng;
 
 .excalidraw {
   .App-toolbar {
@@ -146,8 +147,7 @@
 
     &.is-pinned,
     &.is-active {
-      background-color: var(--color-surface-primary-container);
-      color: var(--color-primary);
+      @include eng.active-state($border: false);
     }
   }
 }

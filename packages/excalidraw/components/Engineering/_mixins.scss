@@ -1,0 +1,14 @@
+// Shared building blocks for the engineering UI. Import with
+// `@use "<relative>/Engineering/mixins" as eng;` and `@include eng.<name>`.
+
+// The single "selected / on" look used by every engineering toggle, chip,
+// tab and palette button. Pass `$border: false` for borderless buttons that
+// sit inside a bordered group (otherwise their separator border would tint).
+@mixin active-state($border: true) {
+  background: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+
+  @if $border {
+    border-color: var(--color-primary);
+  }
+}

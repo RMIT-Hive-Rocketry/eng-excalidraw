@@ -1,3 +1,5 @@
+@use "../Engineering/mixins" as eng;
+
 .exc-stats {
   width: 204px;
   font-size: 12px;
@@ -145,8 +147,7 @@
     cursor: pointer;
 
     &.is-active {
-      background: var(--color-primary);
-      color: var(--color-surface-lowest);
+      @include eng.active-state($border: false);
     }
   }
 }

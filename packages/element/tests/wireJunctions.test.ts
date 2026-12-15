@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { pointFrom, type LocalPoint, type Radians } from "@excalidraw/math";
 
-import { newArrowElement, newLinearElement } from "../src/newElement";
+import {
+  newArrowElement,
+  newElement,
+  newLinearElement,
+} from "../src/newElement";
 import { computeWireJunctionDots } from "../src/wireJunctions";
 
 const makeWire = (
@@ -36,6 +40,58 @@ const makeWire = (
         endArrowhead: null,
       });
   return opts?.isDeleted ? { ...wire, isDeleted: true as const } : wire;
+};
+
+const makeSymbolPort = (
+  x: number,
+  y: number,
+  opts?: {
+    groupId?: string;
+    extraGroupIds?: readonly string[];
+    strokeColor?: string;
+    strokeWidth?: number;
+    opacity?: number;
+    isDeleted?: boolean;
+    withSibling?: boolean;
+  },
+) => {
+  const groupIds = opts?.groupId
+    ? [opts.groupId, ...(opts.extraGroupIds ?? [])]
+    : [...(opts?.extraGroupIds ?? [])];
+  const port = newElement({
+    type: "ellipse",
+    x: x - 5,
+    y: y - 5,
+    width: 10,
+    height: 10,
+    strokeColor: "transparent",
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: 1,
+    roughness: 0,
+    opacity: opts?.opacity ?? 100,
+    groupIds,
+    customData: {
+      engineering: { kind: "symbol_port" as const },
+    },
+  });
+  const finalPort = opts?.isDeleted
+    ? { ...port, isDeleted: true as const }
+    : port;
+  const sibling =
+    opts?.withSibling !== false && opts?.groupId
+      ? newLinearElement({
+          type: "line",
+          x: x - 20,
+          y,
+          points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(20, 0)],
+          strokeColor: opts?.strokeColor ?? "#0b57d0",
+          strokeWidth: opts?.strokeWidth ?? 3,
+          opacity: opts?.opacity ?? 100,
+          groupIds,
+        })
+      : null;
+  return { port: finalPort, sibling };
 };
 
 describe("wire/pipe junction dots", () => {
@@ -254,5 +310,313 @@ describe("wire/pipe junction dots", () => {
     expect(afterTrailingRemoved).not.toBe(withThree);
     expect(afterTrailingRemoved).toHaveLength(1);
     expect(afterTrailingRemoved[0].x).toBeCloseTo(260, 4);
+  });
+
+  it("emits a visible dot when 3 symbol ports meet (with or without zero-length port-join wires)", () => {
+    const s1 = makeSymbolPort(200, 200, {
+      groupId: "sym-1",
+      strokeColor: "#0b57d0",
+      strokeWidth: 3,
+    });
+    const s2 = makeSymbolPort(200, 200, {
+      groupId: "sym-2",
+      strokeColor: "#0b57d0",
+      strokeWidth: 3,
+    });
+    const s3 = makeSymbolPort(200, 200, {
+      groupId: "sym-3",
+      strokeColor: "#0b57d0",
+      strokeWidth: 3,
+    });
+
+    const dotsNoWires = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      s3.port,
+    ]);
+    expect(dotsNoWires).toHaveLength(1);
+    expect(dotsNoWires[0].x).toBeCloseTo(200, 4);
+    expect(dotsNoWires[0].y).toBeCloseTo(200, 4);
+    expect(dotsNoWires[0].strokeColor).toBe("#0b57d0");
+    expect(dotsNoWires[0].strokeColor).not.toBe("transparent");
+    expect(dotsNoWires[0].radius).toBeCloseTo(6, 4);
+
+    // With zero-length port-join wires and even an outer group wrapper (Cmd+G)
+    const join12 = makeWire(200, 200, [
+      [0, 0],
+      [0, 0],
+    ]);
+    const join13 = makeWire(200, 200, [
+      [0, 0],
+      [0, 0],
+    ]);
+    const grouped1 = { ...s1.port, groupIds: ["sym-1", "outer-group"] };
+    const grouped2 = { ...s2.port, groupIds: ["sym-2", "outer-group"] };
+    const grouped3 = { ...s3.port, groupIds: ["sym-3", "outer-group"] };
+    const dotsWithJoinWires = computeWireJunctionDots([
+      s1.sibling!,
+      grouped1,
+      s2.sibling!,
+      grouped2,
+      s3.sibling!,
+      grouped3,
+      join12,
+      join13,
+    ]);
+    expect(dotsWithJoinWires).toHaveLength(1);
+    expect(dotsWithJoinWires[0].x).toBeCloseTo(200, 4);
+    expect(dotsWithJoinWires[0].y).toBeCloseTo(200, 4);
+    expect(dotsWithJoinWires[0].strokeColor).toBe("#0b57d0");
+  });
+
+  it("omits dots when only 2 symbol ports meet (with no wires, zero-length, or short 2px port-join wires)", () => {
+    const s1 = makeSymbolPort(200, 200, { groupId: "sym-a" });
+    const s2 = makeSymbolPort(200, 200, { groupId: "sym-b" });
+
+    expect(
+      computeWireJunctionDots([s1.sibling!, s1.port, s2.sibling!, s2.port]),
+    ).toHaveLength(0);
+
+    const zeroJoin = makeWire(200, 200, [
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(
+      computeWireJunctionDots([
+        s1.sibling!,
+        s1.port,
+        s2.sibling!,
+        s2.port,
+        zeroJoin,
+      ]),
+    ).toHaveLength(0);
+
+    const shortJoin = makeWire(200, 200, [
+      [0, 0],
+      [2, 0],
+    ]);
+    const s2Offset = makeSymbolPort(202, 200, { groupId: "sym-b2" });
+    expect(
+      computeWireJunctionDots([
+        s1.sibling!,
+        s1.port,
+        s2Offset.sibling!,
+        s2Offset.port,
+        shortJoin,
+      ]),
+    ).toHaveLength(0);
+  });
+
+  it("emits a dot for mixed symbol port and wire 3+ branch junctions while omitting 2-branch connections", () => {
+    const s1 = makeSymbolPort(200, 200, { groupId: "sym-1" });
+    const s2 = makeSymbolPort(200, 200, { groupId: "sym-2" });
+    const s3 = makeSymbolPort(200, 200, { groupId: "sym-3" });
+    const join12 = makeWire(200, 200, [
+      [0, 0],
+      [0, 0],
+    ]);
+    const join13 = makeWire(200, 200, [
+      [0, 0],
+      [0, 0],
+    ]);
+    const realWire1 = makeWire(
+      200,
+      200,
+      [
+        [0, 0],
+        [0, 90],
+      ],
+      { strokeColor: "#c92a2a", strokeWidth: 2 },
+    );
+
+    // 3 symbol ports + zero-length port-join wires + 1 real wire -> 1 dot
+    const threePlusWire = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      s3.port,
+      join12,
+      join13,
+      realWire1,
+    ]);
+    expect(threePlusWire).toHaveLength(1);
+    expect(threePlusWire[0].x).toBeCloseTo(200, 4);
+    expect(threePlusWire[0].y).toBeCloseTo(200, 4);
+
+    // 2 symbol ports + 1 real wire -> 1 dot
+    const twoPlusWire = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      join12,
+      realWire1,
+    ]);
+    expect(twoPlusWire).toHaveLength(1);
+    expect(twoPlusWire[0].x).toBeCloseTo(200, 4);
+    expect(twoPlusWire[0].y).toBeCloseTo(200, 4);
+
+    // 1 symbol port + 2 real wires -> 1 dot
+    const realWire2 = makeWire(200, 200, [
+      [0, 0],
+      [90, 0],
+    ]);
+    const onePlusTwoWires = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      realWire1,
+      realWire2,
+    ]);
+    expect(onePlusTwoWires).toHaveLength(1);
+
+    // 1 symbol port + 1 real wire -> 0 dots
+    expect(
+      computeWireJunctionDots([s1.sibling!, s1.port, realWire1]),
+    ).toHaveLength(0);
+  });
+
+  it("emits a dot when a symbol port sits on the interior of a continuous wire", () => {
+    const bus = makeWire(100, 200, [
+      [0, 0],
+      [200, 0],
+    ]);
+    const sym = makeSymbolPort(200, 200, {
+      groupId: "sym-tee",
+      strokeWidth: 3,
+    });
+
+    const dots = computeWireJunctionDots([bus, sym.sibling!, sym.port]);
+    expect(dots).toHaveLength(1);
+    expect(dots[0].x).toBeCloseTo(200, 4);
+    expect(dots[0].y).toBeCloseTo(200, 4);
+    expect(dots[0].radius).toBeCloseTo(6, 4);
+  });
+
+  it("ignores overlapping ports belonging to the same symbol (no self-junction)", () => {
+    const portA = makeSymbolPort(200, 200, { groupId: "same-sym" });
+    const portB = makeSymbolPort(200, 200, {
+      groupId: "same-sym",
+      withSibling: false,
+    });
+    const wire = makeWire(200, 200, [
+      [0, 0],
+      [80, 0],
+    ]);
+
+    expect(
+      computeWireJunctionDots([portA.sibling!, portA.port, portB.port, wire]),
+    ).toHaveLength(0);
+  });
+
+  it("invalidates cache on symbol port or sibling style changes while preserving hits on unrelated edits", () => {
+    const s1 = makeSymbolPort(200, 200, {
+      groupId: "cache-sym-1",
+      strokeColor: "#111111",
+      strokeWidth: 2,
+    });
+    const s2 = makeSymbolPort(200, 200, {
+      groupId: "cache-sym-2",
+      strokeColor: "#111111",
+      strokeWidth: 2,
+    });
+    const s3 = makeSymbolPort(200, 200, {
+      groupId: "cache-sym-3",
+      strokeColor: "#111111",
+      strokeWidth: 2,
+    });
+    const unrelated = newElement({
+      type: "rectangle",
+      x: 10,
+      y: 10,
+      width: 40,
+      height: 40,
+    });
+
+    const first = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      s3.port,
+    ]);
+    expect(first).toHaveLength(1);
+    expect(first[0].strokeColor).toBe("#111111");
+
+    // Adding an unrelated element still hits the cache
+    expect(
+      computeWireJunctionDots([
+        unrelated,
+        s1.sibling!,
+        s1.port,
+        s2.sibling!,
+        s2.port,
+        s3.sibling!,
+        s3.port,
+      ]),
+    ).toBe(first);
+
+    // Changing a symbol sibling's stroke style invalidates the cache
+    const mutableSibling = s1.sibling! as typeof s1.sibling & {
+      strokeColor: string;
+      strokeWidth: number;
+      version: number;
+      versionNonce: number;
+    };
+    mutableSibling.strokeColor = "#d9480f";
+    mutableSibling.strokeWidth = 4;
+    mutableSibling.version += 1;
+    mutableSibling.versionNonce += 1;
+
+    const afterStyleChange = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      s3.port,
+    ]);
+    expect(afterStyleChange).not.toBe(first);
+    expect(afterStyleChange[0].strokeColor).toBe("#d9480f");
+    expect(afterStyleChange[0].radius).toBeCloseTo(7.5, 4);
+
+    // Moving a symbol port away breaks the junction and invalidates the cache
+    const movedPort3 = {
+      ...s3.port,
+      x: 320,
+      version: s3.port.version + 1,
+      versionNonce: s3.port.versionNonce + 1,
+    };
+    const afterMove = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      movedPort3,
+    ]);
+    expect(afterMove).toHaveLength(0);
+
+    // Deleting a symbol port breaks the junction
+    const deletedPort3 = {
+      ...s3.port,
+      isDeleted: true as const,
+      version: s3.port.version + 2,
+      versionNonce: s3.port.versionNonce + 2,
+    };
+    const afterDelete = computeWireJunctionDots([
+      s1.sibling!,
+      s1.port,
+      s2.sibling!,
+      s2.port,
+      s3.sibling!,
+      deletedPort3,
+    ]);
+    expect(afterDelete).toHaveLength(0);
   });
 });

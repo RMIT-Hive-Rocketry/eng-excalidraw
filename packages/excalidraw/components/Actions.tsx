@@ -1007,7 +1007,6 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
         className="zoom-menu"
         align="start"
         onClickOutside={() => setIsOpen(false)}
-        onSelect={() => setIsOpen(false)}
       >
         {renderItem(actionZoomIn, t("buttons.zoomIn"), {
           disabled: zoomValue >= MAX_ZOOM,

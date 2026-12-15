@@ -467,18 +467,7 @@ export class LinearElementEditor {
     // Move the arrow over the bindable object in terms of z-index
     if (isBindingElement(element)) {
       if (hit) {
-        moveArrowAboveBindable(
-          LinearElementEditor.getPointGlobalCoordinates(
-            element,
-            element.points[element.points.length - 1],
-            elementsMap,
-          ),
-          element,
-          elements,
-          elementsMap,
-          app.scene,
-          hit,
-        );
+        moveArrowAboveBindable(element, hit, app.scene);
       }
     }
 
@@ -701,20 +690,7 @@ export class LinearElementEditor {
     // Move the arrow over the bindable object in terms of z-index
     if (isBindingElement(element) && startIsSelected !== endIsSelected) {
       if (hit) {
-        moveArrowAboveBindable(
-          LinearElementEditor.getPointGlobalCoordinates(
-            element,
-            startIsSelected
-              ? element.points[0]
-              : element.points[element.points.length - 1],
-            elementsMap,
-          ),
-          element,
-          elements,
-          elementsMap,
-          app.scene,
-          hit,
-        );
+        moveArrowAboveBindable(element, hit, app.scene);
       }
     }
 

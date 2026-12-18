@@ -14,6 +14,47 @@ const MIN_RENDERABLE_GRID_PX = 4;
 const MIN_MINOR_GRID_PX = 10;
 const POLAR_RAY_STEP_DEG = 15;
 const POLAR_BOLD_RAY_STEP_DEG = 45;
+const ISO_COS_30 = Math.sqrt(3) / 2;
+const ISO_SLOPE = 0.5 / ISO_COS_30; // tan(30°) = 1 / sqrt(3)
+
+interface GridRenderMetrics {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly thinWidth: number;
+  readonly boldWidth: number;
+  readonly showMinor: boolean;
+}
+
+const getGridRenderMetrics = (
+  gridSize: number,
+  scrollX: number,
+  scrollY: number,
+  zoom: Zoom,
+  width: number,
+  height: number,
+  scale: number,
+): GridRenderMetrics | null => {
+  const actualGridSize = gridSize * zoom.value;
+  if (actualGridSize < MIN_RENDERABLE_GRID_PX) {
+    return null;
+  }
+
+  const left = -scrollX;
+  const top = -scrollY;
+  const devicePixels = zoom.value * scale;
+
+  return {
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    thinWidth: Math.min(scale, devicePixels) / devicePixels,
+    boldWidth: Math.min(scale, 2 * devicePixels) / devicePixels,
+    showMinor: actualGridSize >= MIN_MINOR_GRID_PX,
+  };
+};
 
 const strokeIsometricGrid = (
   context: CanvasRenderingContext2D,
@@ -27,68 +68,115 @@ const strokeIsometricGrid = (
   height: number,
   scale: number,
 ) => {
-  const actualGridSize = gridSize * zoom.value;
-  if (actualGridSize < MIN_RENDERABLE_GRID_PX) {
+  const metrics = getGridRenderMetrics(
+    gridSize,
+    scrollX,
+    scrollY,
+    zoom,
+    width,
+    height,
+    scale,
+  );
+  if (!metrics) {
     return;
   }
 
-  const left = -scrollX;
-  const top = -scrollY;
-  const right = left + width;
-  const bottom = top + height;
+  const hasBold = gridStep > 1;
+  if (!metrics.showMinor && !hasBold) {
+    return;
+  }
 
-  const devicePixels = zoom.value * scale;
-  const thinWidth = Math.min(scale, devicePixels) / devicePixels;
-  const boldWidth = Math.min(scale, 2 * devicePixels) / devicePixels;
+  const { left, top, right, bottom, thinWidth, boldWidth, showMinor } = metrics;
 
   // Isometric basis: vertical lines + ±30° lines (tan 30° = 1 / sqrt(3))
-  const cos30 = Math.sqrt(3) / 2;
-  const sin30 = 0.5;
-  const spacing = gridSize;
+  const xStep = gridSize * ISO_COS_30;
+  const startK = Math.floor(left / xStep) - 1;
+  const endK = Math.ceil(right / xStep) + 1;
+
+  const cStep = gridSize / ISO_COS_30;
+  const diagonalRanges = ([-1, 1] as const).map((dir) => {
+    const cValues = [
+      top - dir * ISO_SLOPE * left,
+      top - dir * ISO_SLOPE * right,
+      bottom - dir * ISO_SLOPE * left,
+      bottom - dir * ISO_SLOPE * right,
+    ];
+    return {
+      dir,
+      minC: Math.floor(Math.min(...cValues) / cStep) - 1,
+      maxC: Math.ceil(Math.max(...cValues) / cStep) + 1,
+    };
+  });
 
   context.save();
   context.translate(scrollX, scrollY);
 
-  const xStep = spacing * cos30;
-  const startK = Math.floor(left / xStep) - 1;
-  const endK = Math.ceil(right / xStep) + 1;
-  for (let k = startK; k <= endK; k++) {
-    const isBold = gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
-    if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
-      continue;
-    }
-    const x = k * xStep;
+  // Batch directly on the 2D context instead of `new Path2D()` because
+  // Excalidraw supports headless host environments without global `Path2D`.
+  if (showMinor) {
+    let hasThin = false;
     context.beginPath();
-    context.lineWidth = isBold ? boldWidth : thinWidth;
-    context.strokeStyle = isBold ? colors.bold : colors.regular;
-    context.moveTo(x, top);
-    context.lineTo(x, bottom);
-    context.stroke();
-  }
+    context.lineWidth = thinWidth;
+    context.strokeStyle = colors.regular;
 
-  const cStep = spacing / cos30;
-  const slope = sin30 / cos30;
-  for (const dir of [-1, 1] as const) {
-    const cValues = [
-      top - dir * slope * left,
-      top - dir * slope * right,
-      bottom - dir * slope * left,
-      bottom - dir * slope * right,
-    ];
-    const minC = Math.floor(Math.min(...cValues) / cStep) - 1;
-    const maxC = Math.ceil(Math.max(...cValues) / cStep) + 1;
-    for (let k = minC; k <= maxC; k++) {
-      const isBold =
-        gridStep > 1 && ((k % gridStep) + gridStep) % gridStep === 0;
-      if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
+    for (let k = startK; k <= endK; k++) {
+      if (hasBold && k % gridStep === 0) {
         continue;
       }
-      const c = k * cStep;
-      context.beginPath();
-      context.lineWidth = isBold ? boldWidth : thinWidth;
-      context.strokeStyle = isBold ? colors.bold : colors.regular;
-      context.moveTo(left, dir * slope * left + c);
-      context.lineTo(right, dir * slope * right + c);
+      const x = k * xStep;
+      context.moveTo(x, top);
+      context.lineTo(x, bottom);
+      hasThin = true;
+    }
+
+    for (const { dir, minC, maxC } of diagonalRanges) {
+      for (let k = minC; k <= maxC; k++) {
+        if (hasBold && k % gridStep === 0) {
+          continue;
+        }
+        const c = k * cStep;
+        context.moveTo(left, dir * ISO_SLOPE * left + c);
+        context.lineTo(right, dir * ISO_SLOPE * right + c);
+        hasThin = true;
+      }
+    }
+
+    if (hasThin) {
+      context.stroke();
+    }
+  }
+
+  if (hasBold) {
+    let hasBoldLines = false;
+    context.beginPath();
+    context.lineWidth = boldWidth;
+    context.strokeStyle = colors.bold;
+
+    for (
+      let k = Math.ceil(startK / gridStep) * gridStep;
+      k <= endK;
+      k += gridStep
+    ) {
+      const x = k * xStep;
+      context.moveTo(x, top);
+      context.lineTo(x, bottom);
+      hasBoldLines = true;
+    }
+
+    for (const { dir, minC, maxC } of diagonalRanges) {
+      for (
+        let k = Math.ceil(minC / gridStep) * gridStep;
+        k <= maxC;
+        k += gridStep
+      ) {
+        const c = k * cStep;
+        context.moveTo(left, dir * ISO_SLOPE * left + c);
+        context.lineTo(right, dir * ISO_SLOPE * right + c);
+        hasBoldLines = true;
+      }
+    }
+
+    if (hasBoldLines) {
       context.stroke();
     }
   }

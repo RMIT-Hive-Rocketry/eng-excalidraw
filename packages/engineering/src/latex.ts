@@ -59,7 +59,7 @@ let pipelinePromise: Promise<MathJaxPipeline> | null = null;
 
 const getMathJaxPipeline = (): Promise<MathJaxPipeline> => {
   if (!pipelinePromise) {
-    pipelinePromise = (async () => {
+    const pending = (async () => {
       const [
         { mathjax },
         { TeX },
@@ -96,7 +96,14 @@ const getMathJaxPipeline = (): Promise<MathJaxPipeline> => {
           return svgMatch ? svgMatch[0] : htmlStr;
         },
       };
-    })();
+    })().catch((error) => {
+      if (pipelinePromise === pending) {
+        pipelinePromise = null;
+      }
+      throw error;
+    });
+
+    pipelinePromise = pending;
   }
   return pipelinePromise;
 };

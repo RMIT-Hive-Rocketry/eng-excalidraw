@@ -77,12 +77,18 @@ const getMathJaxPipeline = (): Promise<MathJaxPipeline> => {
       ]);
 
       const adaptor = liteAdaptor();
-      RegisterHTMLHandler(adaptor);
-      const tex = new TeX({
-        packages: AllPackages.filter((pkg) => pkg !== "noundefined"),
-      });
-      const svg = new SVG({ fontCache: "none" });
-      const html = mathjax.document("", { InputJax: tex, OutputJax: svg });
+      const handler = RegisterHTMLHandler(adaptor);
+      let html: ReturnType<typeof mathjax.document>;
+      try {
+        const tex = new TeX({
+          packages: AllPackages.filter((pkg) => pkg !== "noundefined"),
+        });
+        const svg = new SVG({ fontCache: "none" });
+        html = mathjax.document("", { InputJax: tex, OutputJax: svg });
+      } catch (error) {
+        mathjax.handlers.unregister(handler);
+        throw error;
+      }
 
       return {
         convert: (latex: string, display: boolean) => {

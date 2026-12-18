@@ -806,4 +806,120 @@ describe("rotated dimension label editor positioning", () => {
       4,
     );
   });
+
+  it("pins p0 in scene space when editing the length of a rotated linear dimension", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const dim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 300,
+        y: 300,
+        angle: (Math.PI / 2) as Radians,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+        startArrowhead: "arrow",
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: 40,
+            extGap: 4,
+            extOvershoot: 8,
+          },
+        },
+      },
+    );
+    API.setElements([dim]);
+
+    const beforeP0 = LinearElementEditor.getPointGlobalCoordinates(
+      dim,
+      dim.points[0],
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+
+    act(() => {
+      expect(h.app.engineering.commitLinearDimensionLength(dim.id, "80")).toBe(
+        true,
+      );
+    });
+
+    const updated = h.app.scene.getElement(dim.id) as typeof dim;
+    const afterP0 = LinearElementEditor.getPointGlobalCoordinates(
+      updated,
+      updated.points[0],
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(afterP0[0]).toBeCloseTo(beforeP0[0], 4);
+    expect(afterP0[1]).toBeCloseTo(beforeP0[1], 4);
+  });
+
+  it("pins p0 in scene space when editing the angle of a rotated angular dimension", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 1,
+        unit: "px",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const dim = newElementWith(
+      API.createElement({
+        type: "line",
+        x: 480,
+        y: 200,
+        angle: (Math.PI / 3) as Radians,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(-80, 0),
+          pointFrom<LocalPoint>(-80, 100),
+        ],
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_angular",
+            arcRadius: 40,
+          },
+        },
+      },
+    );
+    API.setElements([dim]);
+
+    const beforeP0 = LinearElementEditor.getPointGlobalCoordinates(
+      dim,
+      dim.points[0],
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+
+    act(() => {
+      expect(h.app.engineering.commitAngularDimensionAngle(dim.id, "45")).toBe(
+        true,
+      );
+    });
+
+    const updated = h.app.scene.getElement(dim.id) as typeof dim;
+    const afterP0 = LinearElementEditor.getPointGlobalCoordinates(
+      updated,
+      updated.points[0],
+      h.app.scene.getNonDeletedElementsMap(),
+    );
+    expect(afterP0[0]).toBeCloseTo(beforeP0[0], 4);
+    expect(afterP0[1]).toBeCloseTo(beforeP0[1], 4);
+  });
 });

@@ -19,12 +19,7 @@ import {
   parseDimensionLengthInput,
   worldToPx,
 } from "@excalidraw/engineering";
-import {
-  pointFrom,
-  pointRotateRads,
-  type GlobalPoint,
-  type LocalPoint,
-} from "@excalidraw/math";
+import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -360,57 +355,8 @@ export class EngineeringDimensionEditor {
     if (!isLinearElement(element)) {
       return;
     }
-    const oldPoints = element.points;
     let nextX = element.x + p0[0];
     let nextY = element.y + p0[1];
-    if (element.angle) {
-      const boundsOf = (pts: readonly LocalPoint[]) => {
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        for (const [px, py] of pts) {
-          if (px < minX) {
-            minX = px;
-          }
-          if (py < minY) {
-            minY = py;
-          }
-          if (px > maxX) {
-            maxX = px;
-          }
-          if (py > maxY) {
-            maxY = py;
-          }
-        }
-        return [minX, minY, maxX, maxY] as const;
-      };
-      const [oldMinX, oldMinY, oldMaxX, oldMaxY] = boundsOf(oldPoints);
-      const oldCenter = pointFrom<GlobalPoint>(
-        element.x + (oldMinX + oldMaxX) / 2,
-        element.y + (oldMinY + oldMaxY) / 2,
-      );
-      const oldP0Scene = pointRotateRads(
-        pointFrom<GlobalPoint>(element.x + p0[0], element.y + p0[1]),
-        oldCenter,
-        element.angle,
-      );
-
-      const [newMinX, newMinY, newMaxX, newMaxY] = boundsOf(newPoints);
-      const newCenter = pointFrom<GlobalPoint>(
-        nextX + (newMinX + newMaxX) / 2,
-        nextY + (newMinY + newMaxY) / 2,
-      );
-      const newP0Scene = pointRotateRads(
-        pointFrom<GlobalPoint>(nextX, nextY),
-        newCenter,
-        element.angle,
-      );
-
-      nextX += oldP0Scene[0] - newP0Scene[0];
-      nextY += oldP0Scene[1] - newP0Scene[1];
-    }
-
     const engChanged = eng !== getEngineeringData(element);
     const hasOverrideText =
       "overrideText" in eng && eng.overrideText !== undefined;
@@ -425,6 +371,32 @@ export class EngineeringDimensionEditor {
         ...element.customData,
         engineering: nextEng,
       };
+    }
+
+    if (element.angle) {
+      const elementsMap = this.app.scene.getNonDeletedElementsMap();
+      const oldP0Scene = LinearElementEditor.getPointGlobalCoordinates(
+        element,
+        p0,
+        elementsMap,
+      );
+      const candidateElement = {
+        ...element,
+        x: nextX,
+        y: nextY,
+        points: newPoints,
+        ...getSizeFromPoints(newPoints),
+        ...(engChanged || hasOverrideText
+          ? { customData: nextCustomData }
+          : {}),
+      };
+      const newP0Scene = LinearElementEditor.getPointGlobalCoordinates(
+        candidateElement,
+        newPoints[0],
+        elementsMap,
+      );
+      nextX += oldP0Scene[0] - newP0Scene[0];
+      nextY += oldP0Scene[1] - newP0Scene[1];
     }
 
     if (unbindEnd && isArrowElement(element) && element.endBinding) {

@@ -716,6 +716,24 @@
       @include eng.muted-text(0.74rem);
       line-height: 1.4;
     }
+
+    &__caveat {
+      margin: 0.75rem 0 0;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--border-radius-md);
+      border: 1px solid var(--default-border-color);
+      background: var(--color-surface-low);
+      @include eng.muted-text(0.74rem);
+      line-height: 1.45;
+
+      strong {
+        color: var(--color-on-surface);
+      }
+
+      code {
+        font-size: 0.72rem;
+      }
+    }
   }
 }
 

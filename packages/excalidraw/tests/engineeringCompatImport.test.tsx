@@ -38,8 +38,52 @@ import type { BinaryFiles } from "../types";
 
 const { h } = window;
 
+/** Drops `customData.engineeringSource`, as regular upstream Excalidraw does. */
+const stripEngineeringSource = (parsed: any) => ({
+  ...parsed,
+  appState: Object.fromEntries(
+    Object.entries(parsed.appState).filter(
+      ([key]) => !key.startsWith("engineering"),
+    ),
+  ),
+  elements: parsed.elements.map((el: ExcalidrawElement) => {
+    if (!el.customData || !("engineeringSource" in el.customData)) {
+      return el;
+    }
+    const { engineeringSource: _removed, ...restCustomData } = el.customData;
+    return {
+      ...el,
+      customData:
+        Object.keys(restCustomData).length > 0 ? restCustomData : undefined,
+    };
+  }),
+});
+
+const importAsRegularExcalidraw = (parsed: any) =>
+  loadFromBlob(
+    new File(
+      [JSON.stringify(stripEngineeringSource(parsed), null, 2)],
+      "exported-from-eng.excalidraw",
+      { type: MIME_TYPES.excalidraw },
+    ),
+    null,
+    null,
+  );
+
+const getBakedGroupIdFor = (parsed: any, sourceId: string): string => {
+  const carrier = parsed.elements.find(
+    (el: ExcalidrawElement) =>
+      el.customData?.engineeringSource?.element?.id === sourceId,
+  );
+  return carrier.customData.engineeringSource.bakedGroupId;
+};
+
 describe("Regular Excalidraw import compatibility", () => {
-  it("exports all eng-excalidraw features as regular Excalidraw primitives and imports cleanly back without engineering metadata", async () => {
+  /**
+   * Builds a scene covering every eng-excalidraw feature and serializes it,
+   * which bakes the engineering elements down to standard primitives.
+   */
+  const buildAndExportFullEngineeringScene = async () => {
     await render(<Excalidraw />);
 
     API.setAppState({
@@ -321,106 +365,132 @@ describe("Regular Excalidraw import compatibility", () => {
       files,
       "local",
     );
-    const parsed = JSON.parse(json);
+
+    return {
+      parsed: JSON.parse(json),
+      latexFileId,
+      centerRect,
+      phantomEllipse,
+      standaloneArchTickArrow,
+      deletedCompatCheck,
+    };
+  };
+
+  it("bakes every exported element down to the standard Excalidraw schema", async () => {
+    const { parsed, latexFileId } = await buildAndExportFullEngineeringScene();
 
     expect(isValidExcalidrawData(parsed)).toBe(true);
     expect(parsed.files[latexFileId]).toBeTruthy();
 
-    // Every exported element must conform strictly to regular upstream Excalidraw schemas
     const exportedElements: ExcalidrawElement[] = parsed.elements;
     expect(exportedElements.length).toBeGreaterThan(15);
 
-    for (let i = 0; i < exportedElements.length; i++) {
-      const el = exportedElements[i];
-      expect(STANDARD_EXCALIDRAW_ELEMENT_TYPES.has(el.type)).toBe(true);
-      expect(STANDARD_EXCALIDRAW_STROKE_STYLES.has(el.strokeStyle)).toBe(true);
-      expect(el.index).toBeTruthy();
-      if (i > 0) {
-        expect(exportedElements[i - 1].index! < el.index!).toBe(true);
-      }
+    expect(
+      exportedElements
+        .map((el) => el.type)
+        .filter((type) => !STANDARD_EXCALIDRAW_ELEMENT_TYPES.has(type)),
+    ).toEqual([]);
+    expect(
+      exportedElements
+        .map((el) => el.strokeStyle)
+        .filter((style) => !STANDARD_EXCALIDRAW_STROKE_STYLES.has(style)),
+    ).toEqual([]);
+    expect(
+      exportedElements.filter((el) => !el.index).map((el) => el.id),
+    ).toEqual([]);
 
-      if (el.type === "arrow") {
-        if (el.startArrowhead !== null) {
-          expect(STANDARD_EXCALIDRAW_ARROWHEADS.has(el.startArrowhead)).toBe(
-            true,
-          );
-        }
-        if (el.endArrowhead !== null) {
-          expect(STANDARD_EXCALIDRAW_ARROWHEADS.has(el.endArrowhead)).toBe(
-            true,
-          );
-        }
-      }
+    // fractional indices stay strictly ascending in export order
+    const indices = exportedElements.map((el) => el.index!);
+    expect(indices).toEqual([...indices].sort());
+    expect(new Set(indices).size).toBe(indices.length);
 
-      const engKind = el.customData?.engineering?.kind;
-      if (engKind) {
-        expect(INCOMPATIBLE_ENGINEERING_KINDS.has(engKind)).toBe(false);
-      }
-    }
+    expect(
+      exportedElements
+        .flatMap((el) =>
+          el.type === "arrow" ? [el.startArrowhead, el.endArrowhead] : [],
+        )
+        .filter(
+          (arrowhead) =>
+            arrowhead !== null &&
+            !STANDARD_EXCALIDRAW_ARROWHEADS.has(arrowhead),
+        ),
+    ).toEqual([]);
 
-    // Deleted element stayed deleted and had strokeStyle/arrowheads normalized
-    const exportedDeleted = exportedElements.find(
-      (el) => el.id === deletedCompatCheck.id,
+    expect(
+      exportedElements
+        .map((el) => el.customData?.engineering?.kind)
+        .filter((kind) => kind && INCOMPATIBLE_ENGINEERING_KINDS.has(kind)),
+    ).toEqual([]);
+  });
+
+  it("keeps deleted elements deleted and normalizes their incompatible stroke style", async () => {
+    const { parsed, deletedCompatCheck } =
+      await buildAndExportFullEngineeringScene();
+
+    const exportedDeleted = parsed.elements.find(
+      (el: ExcalidrawElement) => el.id === deletedCompatCheck.id,
     );
     expect(exportedDeleted?.isDeleted).toBe(true);
     expect(exportedDeleted?.strokeStyle).toBe("dashed");
+  });
 
-    // Standalone arch_tick arrow became a grouped standard arrow + 2 tick lines
-    const exportedStandaloneArrow = exportedElements.find(
-      (el) => el.id === standaloneArchTickArrow.id,
+  it("bakes arch_tick arrowheads into a grouped standard arrow plus tick lines", async () => {
+    const { parsed, standaloneArchTickArrow } =
+      await buildAndExportFullEngineeringScene();
+
+    const exportedArrow = parsed.elements.find(
+      (el: ExcalidrawElement) => el.id === standaloneArchTickArrow.id,
     );
-    expect(exportedStandaloneArrow).toBeTruthy();
-    expect((exportedStandaloneArrow as any).startArrowhead).toBeNull();
-    expect((exportedStandaloneArrow as any).endArrowhead).toBeNull();
-    const standaloneTickGroupId = exportedStandaloneArrow!.groupIds[0];
-    const standaloneGroup = exportedElements.filter((el) =>
-      el.groupIds.includes(standaloneTickGroupId),
+    expect(exportedArrow).toBeTruthy();
+    expect(exportedArrow.startArrowhead).toBeNull();
+    expect(exportedArrow.endArrowhead).toBeNull();
+
+    const tickGroupId = exportedArrow.groupIds[0];
+    const group = parsed.elements.filter((el: ExcalidrawElement) =>
+      el.groupIds.includes(tickGroupId),
     );
     expect(
-      standaloneGroup.filter((el) => el.type === "line").length,
+      group.filter((el: ExcalidrawElement) => el.type === "line").length,
     ).toBeGreaterThanOrEqual(2);
+  });
 
-    // engineeringSource is stored once per baked element (7 non-deleted baked elements),
-    // never duplicated across every primitive in a baked group
-    expect(
-      exportedElements.filter((el) => el.customData?.engineeringSource).length,
-    ).toBe(7);
+  it("stores engineeringSource once per baked source, never on every primitive of a baked group", async () => {
+    const { parsed } = await buildAndExportFullEngineeringScene();
 
-    // Strip eng-excalidraw appState properties and customData.engineeringSource
-    // to simulate regular upstream Excalidraw (which ignores customData.engineeringSource)
-    const strippedAppState = Object.fromEntries(
-      Object.entries(parsed.appState).filter(
-        ([key]) => !key.startsWith("engineering"),
-      ),
+    const carriers: ExcalidrawElement[] = parsed.elements.filter(
+      (el: ExcalidrawElement) => el.customData?.engineeringSource !== undefined,
     );
-    const strippedElements = parsed.elements.map((el: ExcalidrawElement) => {
-      if (!el.customData || !("engineeringSource" in el.customData)) {
-        return el;
-      }
-      const { engineeringSource: _removed, ...restCustomData } = el.customData;
-      return {
-        ...el,
-        customData:
-          Object.keys(restCustomData).length > 0 ? restCustomData : undefined,
-      };
+    expect(carriers.length).toBeGreaterThan(0);
+
+    const sourceIds = carriers.map(
+      (el) => (el.customData!.engineeringSource as any).element.id as string,
+    );
+    expect(new Set(sourceIds).size).toBe(sourceIds.length);
+
+    // Single-element bakes (e.g. a normalized center-stroke shape) carry no
+    // bakedGroupId; the rest must own their baked group alone.
+    const groupedCarriers = carriers.filter(
+      (el) => (el.customData!.engineeringSource as any).bakedGroupId,
+    );
+    expect(groupedCarriers.length).toBeGreaterThan(0);
+
+    const carriersPerBakedGroup = groupedCarriers.map((carrier) => {
+      const bakedGroupId = (carrier.customData!.engineeringSource as any)
+        .bakedGroupId as string;
+      return parsed.elements.filter(
+        (el: ExcalidrawElement) =>
+          el.groupIds.includes(bakedGroupId) &&
+          el.customData?.engineeringSource !== undefined,
+      ).length;
     });
-    const regularExcalidrawBlob = new File(
-      [
-        JSON.stringify(
-          {
-            ...parsed,
-            elements: strippedElements,
-            appState: strippedAppState,
-          },
-          null,
-          2,
-        ),
-      ],
-      "exported-from-eng.excalidraw",
-      { type: MIME_TYPES.excalidraw },
-    );
+    expect(carriersPerBakedGroup.filter((count) => count !== 1)).toEqual([]);
+  });
 
-    const imported = await loadFromBlob(regularExcalidrawBlob, null, null);
+  it("preserves baked labels and groups when re-imported as regular Excalidraw", async () => {
+    const { parsed, latexFileId, centerRect, phantomEllipse } =
+      await buildAndExportFullEngineeringScene();
+
+    const imported = await importAsRegularExcalidraw(parsed);
     expect(imported.files[latexFileId]?.mimeType).toBe(MIME_TYPES.svg);
 
     const importedNonDeleted = getNonDeletedElements(imported.elements);
@@ -436,7 +506,7 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(importedTexts).toContain("B-1");
     expect(importedTexts).toContain("R = 10 kΩ, Ø12 ±0.1");
 
-    // Verify angular dimension baked a multi-point arc line (> 10 vertices) + 2 rays + pill + text
+    // Angular dimension baked a multi-point arc line (> 10 vertices) + 2 rays + pill + text
     const angularLabelEl = importedNonDeleted.find(
       (el: any) => el.type === "text" && el.text === "90.0°",
     )!;
@@ -449,7 +519,7 @@ describe("Regular Excalidraw import compatibility", () => {
       ),
     ).toBe(true);
 
-    // Verify linear dimension group contains witness lines, arrow, arch ticks, pill, and text
+    // Linear dimension group contains witness lines, arrow, arch ticks, pill, and text
     const linearLabelEl = importedNonDeleted.find(
       (el: any) => el.type === "text" && el.text === "100.0 ±0.2 mm",
     )!;
@@ -463,21 +533,25 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(linearGroup.some((el) => el.type === "rectangle")).toBe(true);
 
     // Center/phantom stroke shapes normalized to standard dashed lines
-    const importedCenterRect = importedNonDeleted.find(
-      (el) => el.id === centerRect.id,
-    );
-    const importedPhantomEllipse = importedNonDeleted.find(
-      (el) => el.id === phantomEllipse.id,
-    );
-    expect(importedCenterRect?.strokeStyle).toBe("dashed");
-    expect(importedPhantomEllipse?.strokeStyle).toBe("dashed");
+    expect(
+      importedNonDeleted.find((el) => el.id === centerRect.id)?.strokeStyle,
+    ).toBe("dashed");
+    expect(
+      importedNonDeleted.find((el) => el.id === phantomEllipse.id)?.strokeStyle,
+    ).toBe("dashed");
 
     // Preserved overall scene bounds cleanly
     const [bx1, by1, bx2, by2] = getCommonBounds(importedNonDeleted);
     expect(bx2 - bx1).toBeGreaterThan(600);
     expect(by2 - by1).toBeGreaterThan(350);
+  });
 
-    // Render imported scene with UNCALIBRATED default appState (as regular Excalidraw would)
+  it("renders the baked labels into an SVG export from an uncalibrated scene", async () => {
+    const { parsed } = await buildAndExportFullEngineeringScene();
+    const imported = await importAsRegularExcalidraw(parsed);
+
+    // Render the imported scene with UNCALIBRATED default appState, as regular
+    // Excalidraw would.
     const defaultAppState = {
       ...getDefaultAppState(),
       width: 1200,
@@ -487,11 +561,12 @@ describe("Regular Excalidraw import compatibility", () => {
     const svg = await exportScene({
       type: "svg",
       data: {
-        elements: importedNonDeleted,
+        elements: getNonDeletedElements(imported.elements),
         appState: defaultAppState as any,
         files: imported.files,
       },
     });
+
     const svgText = new XMLSerializer().serializeToString(svg);
     expect(svgText).toContain("100.0 ±0.2 mm");
     expect(svgText).toContain("90.0°");
@@ -502,9 +577,7 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(svgText).toContain("R = 10 kΩ, Ø12 ±0.1");
   });
 
-  it("leaves plain standard Excalidraw scenes and database serialization untouched", async () => {
-    await render(<Excalidraw />);
-
+  it("leaves a plain standard Excalidraw scene untouched when baking", () => {
     const plainRect = API.createElement({
       type: "rectangle",
       x: 10,
@@ -521,9 +594,14 @@ describe("Regular Excalidraw import compatibility", () => {
       endArrowhead: "arrow",
     });
     const plainScene = [plainRect, plainArrow];
+
     expect(bakeEngineeringElementsForStandardExcalidraw(plainScene)).toBe(
       plainScene,
     );
+  });
+
+  it("keeps engineering metadata unbaked on the database serialization path", async () => {
+    await render(<Excalidraw />);
 
     const centerDim = newElementWith(
       API.createElement({
@@ -546,6 +624,7 @@ describe("Regular Excalidraw import compatibility", () => {
         },
       },
     );
+
     const dbSerialized = JSON.parse(
       serializeAsJSON([centerDim], h.state, {}, "database"),
     );
@@ -556,7 +635,11 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(dbSerialized.elements[0].strokeStyle).toBe("center");
   });
 
-  it("losslessly unbakes customData.engineeringSource back into live editable elements on eng-excalidraw load", async () => {
+  /**
+   * Builds a scene of live engineering elements and serializes it, so the export
+   * carries `customData.engineeringSource` for the unbake path.
+   */
+  const buildAndExportLiveEngineeringScene = async () => {
     await render(<Excalidraw />);
 
     API.setAppState({
@@ -746,20 +829,56 @@ describe("Regular Excalidraw import compatibility", () => {
       {},
       "local",
     );
-    const nativeBlob = new File([json], "native-eng.excalidraw", {
-      type: MIME_TYPES.excalidraw,
-    });
 
-    const restored = await loadFromBlob(nativeBlob, null, null);
+    return {
+      json,
+      parsed: JSON.parse(json),
+      originalElements,
+      userGroupId,
+      centerRect,
+      phantomEllipse,
+      archArrow,
+      linearDim,
+      angularDim,
+      radialDim,
+      boundRectId,
+      boundDimId,
+    };
+  };
+
+  it("unbakes engineeringSource back into live editable elements on an eng-excalidraw round-trip", async () => {
+    const {
+      json,
+      originalElements,
+      userGroupId,
+      centerRect,
+      phantomEllipse,
+      archArrow,
+      linearDim,
+      angularDim,
+      radialDim,
+      boundRectId,
+      boundDimId,
+    } = await buildAndExportLiveEngineeringScene();
+
+    const restored = await loadFromBlob(
+      new File([json], "native-eng.excalidraw", {
+        type: MIME_TYPES.excalidraw,
+      }),
+      null,
+      null,
+    );
     const restoredNonDeleted = getNonDeletedElements(restored.elements);
 
     // Exact element count restored: no leftover baked witness/arc/tick/pill primitives
     expect(restoredNonDeleted).toHaveLength(originalElements.length);
 
     // No restored live element keeps engineeringSource metadata
-    for (const el of restoredNonDeleted) {
-      expect(el.customData?.engineeringSource).toBeUndefined();
-    }
+    expect(
+      restoredNonDeleted.filter(
+        (el) => el.customData?.engineeringSource !== undefined,
+      ),
+    ).toEqual([]);
 
     const restoredLinear = restoredNonDeleted.find(
       (el) => el.id === linearDim.id,
@@ -801,14 +920,10 @@ describe("Regular Excalidraw import compatibility", () => {
     expect(restoredCenter?.strokeStyle).toBe("center");
     expect(restoredCenter?.groupIds).toEqual([userGroupId]);
 
-    const restoredPhantom = restoredNonDeleted.find(
-      (el) => el.id === phantomEllipse.id,
-    );
-    expect(restoredPhantom?.strokeStyle).toBe("phantom");
+    expect(
+      restoredNonDeleted.find((el) => el.id === phantomEllipse.id)?.strokeStyle,
+    ).toBe("phantom");
 
-    const restoredBoundRect = restoredNonDeleted.find(
-      (el) => el.id === boundRectId,
-    );
     const restoredBoundDim = restoredNonDeleted.find(
       (el) => el.id === boundDimId,
     ) as any;
@@ -822,42 +937,12 @@ describe("Regular Excalidraw import compatibility", () => {
       fixedPoint: [1, 0],
       mode: "inside",
     });
-    expect(restoredBoundRect?.boundElements).toContainEqual({
+    expect(
+      restoredNonDeleted.find((el) => el.id === boundRectId)?.boundElements,
+    ).toContainEqual({
       id: boundDimId,
       type: "arrow",
     });
-
-    // Also verify the serialized blob with engineeringSource stripped imports cleanly as regular Excalidraw
-    const serializedParsed = JSON.parse(json);
-    const strippedRegular = {
-      ...serializedParsed,
-      appState: Object.fromEntries(
-        Object.entries(serializedParsed.appState).filter(
-          ([key]) => !key.startsWith("engineering"),
-        ),
-      ),
-      elements: serializedParsed.elements.map((el: ExcalidrawElement) => {
-        if (!el.customData || !("engineeringSource" in el.customData)) {
-          return el;
-        }
-        const { engineeringSource: _removed, ...restCustom } = el.customData;
-        return {
-          ...el,
-          customData:
-            Object.keys(restCustom).length > 0 ? restCustom : undefined,
-        };
-      }),
-    };
-    const regularImported = await loadFromBlob(
-      new File([JSON.stringify(strippedRegular)], "regular.excalidraw", {
-        type: MIME_TYPES.excalidraw,
-      }),
-      null,
-      null,
-    );
-    expect(
-      getNonDeletedElements(regularImported.elements).length,
-    ).toBeGreaterThan(originalElements.length);
 
     expect(restored.appState.engineeringScale).toEqual({
       pixelsPerUnit: 2,
@@ -866,40 +951,57 @@ describe("Regular Excalidraw import compatibility", () => {
       showScaleBar: true,
     });
     expect(restored.appState.engineeringGridMode).toBe("polar");
+  });
 
-    // Edge cases via restoreElements:
-    // 1. Deleted baked group stays deleted instead of resurrecting
-    const parsedExport = JSON.parse(json);
-    const linearCarrier = parsedExport.elements.find(
-      (el: ExcalidrawElement) =>
-        el.customData?.engineeringSource?.element?.id === linearDim.id,
-    );
-    const linearBakedGid =
-      linearCarrier.customData.engineeringSource.bakedGroupId;
-    const withDeletedGroup = parsedExport.elements.map(
-      (el: ExcalidrawElement) =>
-        el.groupIds.includes(linearBakedGid) ? { ...el, isDeleted: true } : el,
-    );
-    const unbakedDeleted = restoreElements(withDeletedGroup, null);
-    const deletedLinearResult = unbakedDeleted.find(
-      (el) => el.id === linearDim.id,
-    );
-    expect(deletedLinearResult?.isDeleted).toBe(true);
+  it("expands the same export into extra primitives when engineeringSource is stripped", async () => {
+    const { parsed, originalElements } =
+      await buildAndExportLiveEngineeringScene();
 
-    // 2. Ungrouped/mismatched baked primitives (where bakedGroupId was removed) stay
-    // as standard primitives and get stale engineeringSource stripped
-    const withBrokenGroup = parsedExport.elements.map((el: ExcalidrawElement) =>
+    const regularImported = await loadFromBlob(
+      new File(
+        [JSON.stringify(stripEngineeringSource(parsed))],
+        "regular.excalidraw",
+        { type: MIME_TYPES.excalidraw },
+      ),
+      null,
+      null,
+    );
+
+    expect(
+      getNonDeletedElements(regularImported.elements).length,
+    ).toBeGreaterThan(originalElements.length);
+  });
+
+  it("keeps a deleted baked group deleted instead of resurrecting its source element", async () => {
+    const { parsed, linearDim } = await buildAndExportLiveEngineeringScene();
+
+    const linearBakedGid = getBakedGroupIdFor(parsed, linearDim.id);
+    const withDeletedGroup = parsed.elements.map((el: ExcalidrawElement) =>
+      el.groupIds.includes(linearBakedGid) ? { ...el, isDeleted: true } : el,
+    );
+
+    const unbaked = restoreElements(withDeletedGroup, null);
+    expect(unbaked.find((el) => el.id === linearDim.id)?.isDeleted).toBe(true);
+  });
+
+  it("strips stale engineeringSource when the baked group has been broken up", async () => {
+    const { parsed, linearDim, userGroupId } =
+      await buildAndExportLiveEngineeringScene();
+
+    // Regular Excalidraw users can ungroup baked primitives, which drops the
+    // bakedGroupId the unbake step keys on.
+    const linearBakedGid = getBakedGroupIdFor(parsed, linearDim.id);
+    const withBrokenGroup = parsed.elements.map((el: ExcalidrawElement) =>
       el.groupIds.includes(linearBakedGid)
         ? { ...el, groupIds: [userGroupId] }
         : el,
     );
-    const unbakedBroken = restoreElements(withBrokenGroup, null);
-    expect(unbakedBroken.some((el) => el.id === linearDim.id)).toBe(false);
+
+    const unbaked = restoreElements(withBrokenGroup, null);
+    expect(unbaked.some((el) => el.id === linearDim.id)).toBe(false);
     expect(
-      unbakedBroken.every(
-        (el) => el.customData?.engineeringSource === undefined,
-      ),
-    ).toBe(true);
+      unbaked.filter((el) => el.customData?.engineeringSource !== undefined),
+    ).toEqual([]);
   });
 
   it("keeps exported file size compact and stable across repeated save/load round-trips", async () => {

@@ -19,6 +19,8 @@ import {
   parseBalloonLabel,
 } from "@excalidraw/engineering";
 
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
 import { actionWrapSelectionInFrame } from "../actions/actionFrame";
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
@@ -36,6 +38,180 @@ import { GlobalTestState, render } from "./test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
+
+type Point = [number, number];
+
+const renderEditor = async (props?: { handleKeyboardGlobally?: boolean }) => {
+  await render(<Excalidraw {...props} />);
+  API.setAppState({ width: 1200, height: 800 });
+};
+
+const getBalloons = () =>
+  h.app.scene
+    .getNonDeletedElements()
+    .filter((el) => el.customData?.engineering?.kind === "balloon");
+
+const getBalloonLabel = (balloon: ExcalidrawElement) =>
+  getBoundTextElement(balloon, h.app.scene.getNonDeletedElementsMap())?.text;
+
+/** Places balloons on the y = 120 row with the balloon tool. */
+const placeBalloonsAt = (...xs: number[]) => {
+  act(() => {
+    h.app.setActiveTool({ type: "balloon" });
+  });
+  for (const x of xs) {
+    mouse.clickAt(x, 120);
+  }
+};
+
+const exitToSelection = () =>
+  Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
+
+const deleteElements = (
+  elements: Parameters<typeof API.setSelectedElements>[0],
+) => {
+  API.setSelectedElements(elements);
+  Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
+};
+
+const renameBalloonAt = async (x: number, y: number, label: string) => {
+  mouse.doubleClickAt(x, y);
+  const editor = await waitFor(() => {
+    const el = document.querySelector(
+      ".excalidraw-wysiwyg",
+    ) as HTMLTextAreaElement | null;
+    expect(el).toBeTruthy();
+    return el!;
+  });
+  fireEvent.input(editor, { target: { value: label } });
+  fireEvent.keyDown(editor, { key: KEYS.ESCAPE });
+  await waitFor(() => {
+    expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
+  });
+};
+
+const activateWireFromToolbar = async () => {
+  fireEvent.click(
+    document.querySelector(
+      '[data-testid="toolbar-engineering-trigger"]',
+    ) as HTMLElement,
+  );
+  fireEvent.click(await screen.findByTestId("toolbar-wire"));
+};
+
+const getWires = () =>
+  h.app.scene
+    .getNonDeletedElements()
+    .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
+
+const getCenter = (el: ExcalidrawElement): Point => [
+  el.x + el.width / 2,
+  el.y + el.height / 2,
+];
+
+const getWireEnd = (wire: any): Point => [
+  wire.x + wire.points[wire.points.length - 1][0],
+  wire.y + wire.points[wire.points.length - 1][1],
+];
+
+const dragWire = (from: Point, to: Point) => {
+  mouse.downAt(from[0], from[1]);
+  mouse.moveTo(to[0], to[1]);
+  mouse.upAt(to[0], to[1]);
+};
+
+/**
+ * Inserts two resistors and returns the right port of the first one (`startPort`)
+ * and both ports of the second one (`endPort` on the left, `endPortRight`).
+ */
+const insertTwoResistors = () => {
+  act(() => {
+    h.app.engineering.insertElectricalSymbol("resistor", [160, 200]);
+    h.app.engineering.insertElectricalSymbol("resistor", [420, 320]);
+  });
+  const ports = h.app.scene
+    .getNonDeletedElements()
+    .filter((el) => el.customData?.engineering?.kind === "symbol_port");
+  expect(ports).toHaveLength(4);
+
+  const [, startPort, endPort, endPortRight] = ports;
+  return {
+    startPort,
+    endPort,
+    endPortRight,
+    pStartCenter: getCenter(startPort),
+    pEndCenter: getCenter(endPort),
+  };
+};
+
+/** Off-center points that are still within the port proximity snap radius. */
+const nearStart = ([x, y]: Point): Point => [x + 5, y - 4];
+const nearEnd = ([x, y]: Point): Point => [x - 4, y + 5];
+
+const drawWireBetweenResistors = () => {
+  const resistors = insertTwoResistors();
+  act(() => {
+    h.app.setActiveTool({ type: "wire" });
+  });
+  dragWire(nearStart(resistors.pStartCenter), nearEnd(resistors.pEndCenter));
+  const wires = getWires();
+  expect(wires).toHaveLength(1);
+  return { ...resistors, wire: wires[0] };
+};
+
+const getElbowCornersButton = (corners: "sharp" | "rounded") =>
+  screen.getByTestId(`elbow-corners-${corners}-btn`);
+
+const getExportedPathD = async () => {
+  const svg = await exportScene({
+    type: "svg",
+    data: {
+      elements: h.app.scene.getNonDeletedElements(),
+      appState: {
+        viewBackgroundColor: "#ffffff",
+      },
+      files: {},
+    },
+    config: { canvasBackgroundColor: false },
+  });
+  return Array.from(svg.querySelectorAll("path"))
+    .map((p) => p.getAttribute("d") ?? "")
+    .filter(Boolean)
+    .join(" ");
+};
+
+const getFirstElementSharpElbow = () =>
+  h.app.scene.getNonDeletedElements()[0].customData?.engineering?.sharpElbow;
+
+/**
+ * Draws a wire with W and pins its corners to (70, 0) and (70, 60) so the SVG
+ * output has known vertices, leaving the wire selected.
+ */
+const drawSelectedWireWithKnownCorners = async () => {
+  await render(<Excalidraw handleKeyboardGlobally={true} />);
+  API.setAppState({ width: 1200, height: 800, currentItemRoughness: 0 });
+
+  Keyboard.keyPress(KEYS.W);
+  dragWire([100, 100], [240, 220]);
+  const wires = getWires();
+  expect(wires).toHaveLength(1);
+  const wire = wires[0];
+
+  act(() => {
+    API.updateElement(wire, {
+      roughness: 0,
+      points: [
+        [0, 0],
+        [70, 0],
+        [70, 60],
+        [140, 60],
+      ] as any,
+    });
+    h.app.setActiveTool({ type: "selection" });
+    API.setSelectedElements([wire]);
+  });
+  return wire;
+};
 
 describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
   beforeEach(() => {
@@ -138,200 +314,190 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     expect(textEl.y).toBeLessThan(70);
   });
 
-  it("parses balloon labels cleanly and tracks highest balloon across deletions, renames, manual overrides, and prefix switches", async () => {
-    // Unit checks for parsing helpers & getNextBalloonNumber
-    expect(fromAlphaSequence("A")).toBe(1);
-    expect(fromAlphaSequence("Z")).toBe(26);
-    expect(fromAlphaSequence("AA")).toBe(27);
-    expect(fromAlphaSequence("B-1")).toBeNull();
-
-    expect(parseBalloonLabel("12", "", "numeric")).toBe(12);
-    expect(parseBalloonLabel("B-04", "B-", "numeric")).toBe(4);
-    expect(parseBalloonLabel("D-AB", "D-", "alpha")).toBe(28);
-    expect(parseBalloonLabel("4", "B-", "numeric")).toBeNull();
-
-    expect(
-      getNextBalloonNumber(
-        [
-          {
-            id: "b1",
-            type: "ellipse",
-            customData: {
-              engineering: {
-                kind: "balloon",
-                number: 1,
-                prefix: "",
-                style: "numeric",
-              },
-            },
-            boundElements: [{ type: "text", id: "t1" }],
-          },
-          {
-            id: "t1",
-            type: "text",
-            containerId: "b1",
-            originalText: "9",
-            text: "9",
-          },
-          {
-            id: "b2",
-            type: "ellipse",
-            isDeleted: true,
-            customData: {
-              engineering: {
-                kind: "balloon",
-                number: 42,
-                prefix: "",
-                style: "numeric",
-              },
-            },
-          },
-        ],
-        "",
-        "numeric",
-      ),
-    ).toBe(10);
-
-    await render(<Excalidraw />);
-    API.setAppState({ width: 1200, height: 800 });
-
-    const getBalloons = () =>
-      h.app.scene
-        .getNonDeletedElements()
-        .filter((el) => el.customData?.engineering?.kind === "balloon");
-
-    // 1. Place balloons 1, 2, 3 -> counter becomes 4
-    act(() => {
-      h.app.setActiveTool({ type: "balloon" });
+  describe("balloon label parsing", () => {
+    it.each<[string, number | null]>([
+      ["A", 1],
+      ["Z", 26],
+      ["AA", 27],
+      ["B-1", null],
+    ])("fromAlphaSequence(%j) returns %j", (alpha, expected) => {
+      expect(fromAlphaSequence(alpha)).toBe(expected);
     });
-    mouse.clickAt(100, 120);
-    mouse.clickAt(180, 120);
-    mouse.clickAt(260, 120);
-    expect(getBalloons()).toHaveLength(3);
-    expect(h.state.engineeringBalloonCounter).toBe(4);
 
-    // 2. Delete balloon 3 -> counter drops to 3, placing next creates "3"
-    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
-    const balloon3 = getBalloons()[2];
-    API.setSelectedElements([balloon3]);
-    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
-    expect(getBalloons()).toHaveLength(2);
-    expect(h.state.engineeringBalloonCounter).toBe(3);
-
-    act(() => {
-      h.app.setActiveTool({ type: "balloon" });
-    });
-    mouse.clickAt(260, 120);
-    expect(getBalloons()).toHaveLength(3);
-    expect(
-      getBoundTextElement(
-        getBalloons()[2],
-        h.app.scene.getNonDeletedElementsMap(),
-      )?.text,
-    ).toBe("3");
-    expect(h.state.engineeringBalloonCounter).toBe(4);
-
-    // 3. Delete middle balloon 2 -> highest is still 3, so counter remains 4
-    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
-    API.setSelectedElements([getBalloons()[1]]);
-    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
-    expect(getBalloons()).toHaveLength(2);
-    expect(h.state.engineeringBalloonCounter).toBe(4);
-
-    // 4. Double-click balloon 3 and rename to "10" -> counter updates to 11 + metadata syncs
-    mouse.doubleClickAt(260, 120);
-    const renameUpEditor = await waitFor(() => {
-      const el = document.querySelector(
-        ".excalidraw-wysiwyg",
-      ) as HTMLTextAreaElement | null;
-      expect(el).toBeTruthy();
-      return el!;
-    });
-    fireEvent.input(renameUpEditor, { target: { value: "10" } });
-    fireEvent.keyDown(renameUpEditor, { key: KEYS.ESCAPE });
-    await waitFor(() => {
-      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
-    });
-    expect(h.state.engineeringBalloonCounter).toBe(11);
-    expect(getBalloons()[1].customData?.engineering?.number).toBe(10);
-
-    // 5. Rename "10" down to "2" -> counter drops to 3, next placement creates "3"
-    mouse.doubleClickAt(260, 120);
-    const renameDownEditor = await waitFor(() => {
-      const el = document.querySelector(
-        ".excalidraw-wysiwyg",
-      ) as HTMLTextAreaElement | null;
-      expect(el).toBeTruthy();
-      return el!;
-    });
-    fireEvent.input(renameDownEditor, { target: { value: "2" } });
-    fireEvent.keyDown(renameDownEditor, { key: KEYS.ESCAPE });
-    await waitFor(() => {
-      expect(document.querySelector(".excalidraw-wysiwyg")).toBeNull();
-    });
-    expect(h.state.engineeringBalloonCounter).toBe(3);
-
-    act(() => {
-      h.app.setActiveTool({ type: "balloon" });
-    });
-    mouse.clickAt(340, 120);
-    expect(
-      getBoundTextElement(
-        getBalloons()[2],
-        h.app.scene.getNonDeletedElementsMap(),
-      )?.text,
-    ).toBe("3");
-    expect(h.state.engineeringBalloonCounter).toBe(4);
-
-    // 6. Prefix switch in sidebar updates counter per prefix and restores on return
-    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
-    API.setAppState({
-      openSidebar: {
-        name: DEFAULT_SIDEBAR.name,
-        tab: ENGINEERING_SIDEBAR_TAB,
+    it.each<[string, string, "numeric" | "alpha", number | null]>([
+      ["12", "", "numeric", 12],
+      ["B-04", "B-", "numeric", 4],
+      ["D-AB", "D-", "alpha", 28],
+      ["4", "B-", "numeric", null],
+    ])(
+      "parseBalloonLabel(%j, prefix %j, %s) returns %j",
+      (label, prefix, style, expected) => {
+        expect(parseBalloonLabel(label, prefix, style)).toBe(expected);
       },
-    });
-    const prefixInput = await screen.findByPlaceholderText("B-");
-    fireEvent.change(prefixInput, { target: { value: "B-" } });
-    expect(h.state.engineeringBalloonPrefix).toBe("B-");
-    expect(h.state.engineeringBalloonCounter).toBe(1);
+    );
 
-    fireEvent.change(prefixInput, { target: { value: "" } });
-    expect(h.state.engineeringBalloonPrefix).toBe("");
-    expect(h.state.engineeringBalloonCounter).toBe(4);
-
-    // 7. Manual number override is preserved across unrelated scene additions
-    API.setAppState({ engineeringBalloonCounter: 8 });
-    act(() => {
-      h.app.insertNewElement(
-        API.createElement({
-          type: "rectangle",
-          x: 500,
-          y: 300,
-          width: 40,
-          height: 40,
-        }),
-      );
+    it("getNextBalloonNumber follows the live bound-text label and ignores deleted balloons", () => {
+      expect(
+        getNextBalloonNumber(
+          [
+            {
+              id: "b1",
+              type: "ellipse",
+              customData: {
+                engineering: {
+                  kind: "balloon",
+                  number: 1,
+                  prefix: "",
+                  style: "numeric",
+                },
+              },
+              boundElements: [{ type: "text", id: "t1" }],
+            },
+            {
+              id: "t1",
+              type: "text",
+              containerId: "b1",
+              originalText: "9",
+              text: "9",
+            },
+            {
+              id: "b2",
+              type: "ellipse",
+              isDeleted: true,
+              customData: {
+                engineering: {
+                  kind: "balloon",
+                  number: 42,
+                  prefix: "",
+                  style: "numeric",
+                },
+              },
+            },
+          ],
+          "",
+          "numeric",
+        ),
+      ).toBe(10);
     });
-    expect(h.state.engineeringBalloonCounter).toBe(8);
-    act(() => {
-      h.app.setActiveTool({ type: "balloon" });
-    });
-    mouse.clickAt(420, 120);
-    expect(
-      getBoundTextElement(
-        getBalloons()[3],
-        h.app.scene.getNonDeletedElementsMap(),
-      )?.text,
-    ).toBe("8");
-    expect(h.state.engineeringBalloonCounter).toBe(9);
+  });
 
-    // 8. Deleting all balloons resets counter to 1
-    Keyboard.keyPress(KEYS.ESCAPE, GlobalTestState.interactiveCanvas);
-    API.setSelectedElements(getBalloons());
-    Keyboard.keyPress(KEYS.DELETE, GlobalTestState.interactiveCanvas);
-    expect(getBalloons()).toHaveLength(0);
-    expect(h.state.engineeringBalloonCounter).toBe(1);
+  describe("balloon counter", () => {
+    it("advances past each placed balloon", async () => {
+      await renderEditor();
+
+      placeBalloonsAt(100, 180, 260);
+
+      expect(getBalloons()).toHaveLength(3);
+      expect(h.state.engineeringBalloonCounter).toBe(4);
+    });
+
+    it("drops back when the highest balloon is deleted so its number is reused", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      deleteElements([getBalloons()[2]]);
+      expect(getBalloons()).toHaveLength(2);
+      expect(h.state.engineeringBalloonCounter).toBe(3);
+
+      placeBalloonsAt(260);
+      expect(getBalloons()).toHaveLength(3);
+      expect(getBalloonLabel(getBalloons()[2])).toBe("3");
+      expect(h.state.engineeringBalloonCounter).toBe(4);
+    });
+
+    it("stays put when a balloon below the highest is deleted", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      deleteElements([getBalloons()[1]]);
+
+      expect(getBalloons()).toHaveLength(2);
+      expect(h.state.engineeringBalloonCounter).toBe(4);
+    });
+
+    it("follows a balloon renamed above the highest and syncs its metadata", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      await renameBalloonAt(260, 120, "10");
+
+      expect(h.state.engineeringBalloonCounter).toBe(11);
+      expect(getBalloons()[2].customData?.engineering?.number).toBe(10);
+    });
+
+    it("drops back when the highest balloon is renamed lower", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+      deleteElements([getBalloons()[1]]);
+
+      await renameBalloonAt(260, 120, "2");
+      expect(h.state.engineeringBalloonCounter).toBe(3);
+
+      placeBalloonsAt(340);
+      expect(getBalloonLabel(getBalloons()[2])).toBe("3");
+      expect(h.state.engineeringBalloonCounter).toBe(4);
+    });
+
+    it("tracks a separate counter per prefix and restores it when switching back", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      API.setAppState({
+        openSidebar: {
+          name: DEFAULT_SIDEBAR.name,
+          tab: ENGINEERING_SIDEBAR_TAB,
+        },
+      });
+      const prefixInput = await screen.findByPlaceholderText("B-");
+
+      fireEvent.change(prefixInput, { target: { value: "B-" } });
+      expect(h.state.engineeringBalloonPrefix).toBe("B-");
+      expect(h.state.engineeringBalloonCounter).toBe(1);
+
+      fireEvent.change(prefixInput, { target: { value: "" } });
+      expect(h.state.engineeringBalloonPrefix).toBe("");
+      expect(h.state.engineeringBalloonCounter).toBe(4);
+    });
+
+    it("keeps a manual override across unrelated scene additions and numbers the next balloon from it", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      API.setAppState({ engineeringBalloonCounter: 8 });
+      act(() => {
+        h.app.insertNewElement(
+          API.createElement({
+            type: "rectangle",
+            x: 500,
+            y: 300,
+            width: 40,
+            height: 40,
+          }),
+        );
+      });
+      expect(h.state.engineeringBalloonCounter).toBe(8);
+
+      placeBalloonsAt(420);
+      expect(getBalloonLabel(getBalloons()[3])).toBe("8");
+      expect(h.state.engineeringBalloonCounter).toBe(9);
+    });
+
+    it("resets to 1 when every balloon is deleted", async () => {
+      await renderEditor();
+      placeBalloonsAt(100, 180, 260);
+      exitToSelection();
+
+      deleteElements(getBalloons());
+
+      expect(getBalloons()).toHaveLength(0);
+      expect(h.state.engineeringBalloonCounter).toBe(1);
+    });
   });
 
   it("skips balloon counter scene scans on in-place drag mutations while still syncing structural or balloon text edits", async () => {
@@ -402,271 +568,282 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     }
   });
 
-  it("provides a Wire / Pipe tool with identical left-panel options to arrow, isolated defaults, proximity snapping, associative binding, and T-junctions", async () => {
-    await render(<Excalidraw />);
-    API.setAppState({ width: 1200, height: 800 });
+  describe("Wire / Pipe tool", () => {
+    it("defaults to elbow routing without arrowheads", async () => {
+      await renderEditor();
 
-    // 1. Compare left-panel shapeActionPredicates for arrow vs wire
-    act(() => {
-      h.app.setActiveTool({ type: "arrow" });
-    });
-    const arrowPredicates = getShapeActionPredicates(
-      h.state,
-      [],
-      h.app.scene.getNonDeletedElementsMap(),
-      h.app,
-    );
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
-    expect(h.state.currentItemEndArrowhead).toBe("arrow");
+      await activateWireFromToolbar();
+      expect(h.state.activeTool.type).toBe("wire");
+      expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
+      expect(h.state.currentItemStartArrowhead).toBeNull();
+      expect(h.state.currentItemEndArrowhead).toBeNull();
 
-    const trigger = document.querySelector(
-      '[data-testid="toolbar-engineering-trigger"]',
-    ) as HTMLElement;
-    fireEvent.click(trigger);
-    const wireItem = await screen.findByTestId("toolbar-wire");
-    fireEvent.click(wireItem);
-
-    expect(h.state.activeTool.type).toBe("wire");
-    // Wire defaults to orthogonal elbow routing with no arrowheads
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
-    expect(h.state.currentItemStartArrowhead).toBeNull();
-    expect(h.state.currentItemEndArrowhead).toBeNull();
-
-    const wirePredicates = getShapeActionPredicates(
-      h.state,
-      [],
-      h.app.scene.getNonDeletedElementsMap(),
-      h.app,
-    );
-    expect(wirePredicates).toEqual(arrowPredicates);
-
-    // Customize wire left-panel preference -> switching back to arrow preserves standard arrow prefs
-    API.setAppState({
-      currentItemArrowType: ARROW_TYPE.sharp,
-      currentItemEndArrowhead: "circle",
-    });
-    act(() => {
-      h.app.setActiveTool({ type: "arrow" });
-    });
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
-    expect(h.state.currentItemEndArrowhead).toBe("arrow");
-
-    // Re-activating wire restores user's customized wire preference; reset back to elbow/none for routing tests
-    act(() => {
-      h.app.setActiveTool({ type: "wire" });
-    });
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.sharp);
-    expect(h.state.currentItemEndArrowhead).toBe("circle");
-
-    API.setAppState({
-      currentItemArrowType: ARROW_TYPE.elbow,
-      currentItemStartArrowhead: null,
-      currentItemEndArrowhead: null,
+      dragWire([600, 500], [760, 620]);
+      const wires = getWires();
+      expect(wires).toHaveLength(1);
+      expect(wires[0].elbowed).toBe(true);
+      expect(wires[0].startArrowhead).toBeNull();
+      expect(wires[0].endArrowhead).toBeNull();
     });
 
-    // 2. Place two resistors via insertElectricalSymbol and verify hover snap + drag snap + move follow
-    act(() => {
-      h.app.engineering.insertElectricalSymbol("resistor", [160, 200]);
-      h.app.engineering.insertElectricalSymbol("resistor", [420, 320]);
-    });
-    const ports = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "symbol_port");
-    expect(ports).toHaveLength(4);
-    const startPort = ports[1]; // right port of resistor 1
-    const endPort = ports[2]; // left port of resistor 2
-    const pStartCenter: [number, number] = [
-      startPort.x + startPort.width / 2,
-      startPort.y + startPort.height / 2,
-    ];
-    const pEndCenter: [number, number] = [
-      endPort.x + endPort.width / 2,
-      endPort.y + endPort.height / 2,
-    ];
+    it("offers the same left-panel options as the arrow tool", async () => {
+      await renderEditor();
+      act(() => {
+        h.app.setActiveTool({ type: "arrow" });
+      });
+      const arrowPredicates = getShapeActionPredicates(
+        h.state,
+        [],
+        h.app.scene.getNonDeletedElementsMap(),
+        h.app,
+      );
 
-    // Hover near startPort -> snap_point indicator centers on startPort
-    mouse.moveTo(pStartCenter[0] + 5, pStartCenter[1] - 4);
-    expect(h.app.engineering.getLiveOverlay()).toEqual({
-      kind: "snap_point",
-      point: pStartCenter,
-      snapKind: "center",
+      await activateWireFromToolbar();
+      const wirePredicates = getShapeActionPredicates(
+        h.state,
+        [],
+        h.app.scene.getNonDeletedElementsMap(),
+        h.app,
+      );
+
+      expect(wirePredicates).toEqual(arrowPredicates);
     });
 
-    // Drag wire from slightly off startPort to slightly off endPort
-    mouse.downAt(pStartCenter[0] + 5, pStartCenter[1] - 4);
-    mouse.moveTo(pEndCenter[0] - 4, pEndCenter[1] + 5);
-    mouse.upAt(pEndCenter[0] - 4, pEndCenter[1] + 5);
+    it("keeps its customized style preferences isolated from the arrow tool", async () => {
+      await renderEditor();
+      act(() => {
+        h.app.setActiveTool({ type: "arrow" });
+      });
+      expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+      expect(h.state.currentItemEndArrowhead).toBe("arrow");
 
-    // Finalizing unlocked wire restores arrow prefs & creates wire element
-    expect(h.state.activeTool.type).toBe("selection");
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
-    expect(h.state.currentItemEndArrowhead).toBe("arrow");
+      await activateWireFromToolbar();
+      API.setAppState({
+        currentItemArrowType: ARROW_TYPE.sharp,
+        currentItemEndArrowhead: "circle",
+      });
 
-    const wires = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
-    expect(wires).toHaveLength(1);
-    const wire1 = wires[0];
-    expect(wire1.elbowed).toBe(true);
-    expect(wire1.startArrowhead).toBeNull();
-    expect(wire1.endArrowhead).toBeNull();
-    expect(wire1.startBinding).toEqual({
-      elementId: startPort.id,
-      fixedPoint: [0.5001, 0.5001],
-      mode: "inside",
+      act(() => {
+        h.app.setActiveTool({ type: "arrow" });
+      });
+      expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+      expect(h.state.currentItemEndArrowhead).toBe("arrow");
+
+      act(() => {
+        h.app.setActiveTool({ type: "wire" });
+      });
+      expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.sharp);
+      expect(h.state.currentItemEndArrowhead).toBe("circle");
     });
-    expect(wire1.endBinding).toEqual({
-      elementId: endPort.id,
-      fixedPoint: [0.5001, 0.5001],
-      mode: "inside",
-    });
-    expect(wire1.x).toBeCloseTo(pStartCenter[0], 0);
-    expect(wire1.y).toBeCloseTo(pStartCenter[1], 0);
-    expect(wire1.x + wire1.points[wire1.points.length - 1][0]).toBeCloseTo(
-      pEndCenter[0],
-      0,
-    );
-    expect(wire1.y + wire1.points[wire1.points.length - 1][1]).toBeCloseTo(
-      pEndCenter[1],
-      0,
-    );
 
-    // Move endPort by (+60, +40) -> connected wire updates end endpoint
-    h.app.scene.mutateElement(endPort, {
-      x: endPort.x + 60,
-      y: endPort.y + 40,
-    });
-    updateBoundElements(endPort, h.app.scene);
-    const updatedWire1 = h.app.scene
-      .getNonDeletedElementsMap()
-      .get(wire1.id) as any;
-    expect(
-      updatedWire1.x + updatedWire1.points[updatedWire1.points.length - 1][0],
-    ).toBeCloseTo(pEndCenter[0] + 60, 0);
-    expect(
-      updatedWire1.y + updatedWire1.points[updatedWire1.points.length - 1][1],
-    ).toBeCloseTo(pEndCenter[1] + 40, 0);
+    it("restores the arrow preferences and selection tool after an unlocked wire is finalized", async () => {
+      await renderEditor();
 
-    // 3. T-junction snap: start a 2nd wire near the first segment of wire1 and end on resistor 2's right port
-    const endPortRight = ports[3];
-    const seg0Start: [number, number] = [
-      updatedWire1.x + updatedWire1.points[0][0],
-      updatedWire1.y + updatedWire1.points[0][1],
-    ];
-    const seg0End: [number, number] = [
-      updatedWire1.x + updatedWire1.points[1][0],
-      updatedWire1.y + updatedWire1.points[1][1],
-    ];
-    const segMidX = (seg0Start[0] + seg0End[0]) / 2;
-    const segMidY = (seg0Start[1] + seg0End[1]) / 2;
-    const isHorizontalSeg = Math.abs(seg0Start[1] - seg0End[1]) < 1;
-    const clickJunctionX = segMidX + (isHorizontalSeg ? 0 : 4);
-    const clickJunctionY = segMidY + (isHorizontalSeg ? 4 : 0);
+      drawWireBetweenResistors();
 
-    act(() => {
-      h.app.setActiveTool({ type: "wire" });
+      expect(h.state.activeTool.type).toBe("selection");
+      expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.round);
+      expect(h.state.currentItemEndArrowhead).toBe("arrow");
     });
-    mouse.downAt(clickJunctionX, clickJunctionY);
-    mouse.moveTo(
-      endPortRight.x + endPortRight.width / 2,
-      endPortRight.y + endPortRight.height / 2,
-    );
-    mouse.upAt(
-      endPortRight.x + endPortRight.width / 2,
-      endPortRight.y + endPortRight.height / 2,
-    );
 
-    const wiresAfterT = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
-    expect(wiresAfterT).toHaveLength(2);
-    const wire2 = wiresAfterT[1];
-    expect(wire2.x).toBeCloseTo(segMidX, 0);
-    expect(wire2.y).toBeCloseTo(segMidY, 0);
-    expect(wire2.endBinding?.elementId).toBe(endPortRight.id);
+    it("shows a snap indicator on a symbol port near the cursor", async () => {
+      await renderEditor();
+      const { pStartCenter } = insertTwoResistors();
+      act(() => {
+        h.app.setActiveTool({ type: "wire" });
+      });
 
-    // 4. Holding Ctrl disables proximity snap and binding
-    act(() => {
-      h.app.setActiveTool({ type: "wire" });
+      const [hoverX, hoverY] = nearStart(pStartCenter);
+      mouse.moveTo(hoverX, hoverY);
+
+      expect(h.app.engineering.getLiveOverlay()).toEqual({
+        kind: "snap_point",
+        point: pStartCenter,
+        snapKind: "center",
+      });
     });
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      mouse.downAt(pStartCenter[0] + 5, pStartCenter[1] - 4);
-      mouse.moveTo(pStartCenter[0] + 120, pStartCenter[1] - 4);
-      mouse.upAt(pStartCenter[0] + 120, pStartCenter[1] - 4);
+
+    it("snaps both wire endpoints to nearby symbol ports and binds them", async () => {
+      await renderEditor();
+
+      const { wire, startPort, endPort, pStartCenter, pEndCenter } =
+        drawWireBetweenResistors();
+
+      expect(wire.startBinding).toEqual({
+        elementId: startPort.id,
+        fixedPoint: [0.5001, 0.5001],
+        mode: "inside",
+      });
+      expect(wire.endBinding).toEqual({
+        elementId: endPort.id,
+        fixedPoint: [0.5001, 0.5001],
+        mode: "inside",
+      });
+      expect(wire.x).toBeCloseTo(pStartCenter[0], 0);
+      expect(wire.y).toBeCloseTo(pStartCenter[1], 0);
+      const [endX, endY] = getWireEnd(wire);
+      expect(endX).toBeCloseTo(pEndCenter[0], 0);
+      expect(endY).toBeCloseTo(pEndCenter[1], 0);
     });
-    const wiresAfterCtrl = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
-    expect(wiresAfterCtrl).toHaveLength(3);
-    const wire3 = wiresAfterCtrl[2];
-    expect(wire3.startBinding).toBeNull();
-    expect(wire3.endBinding).toBeNull();
-    expect(wire3.x).toBe(pStartCenter[0] + 5);
+
+    it("moves a bound wire endpoint along with its symbol port", async () => {
+      await renderEditor();
+      const { wire, endPort, pEndCenter } = drawWireBetweenResistors();
+
+      h.app.scene.mutateElement(endPort, {
+        x: endPort.x + 60,
+        y: endPort.y + 40,
+      });
+      updateBoundElements(endPort, h.app.scene);
+
+      const [endX, endY] = getWireEnd(
+        h.app.scene.getNonDeletedElementsMap().get(wire.id),
+      );
+      expect(endX).toBeCloseTo(pEndCenter[0] + 60, 0);
+      expect(endY).toBeCloseTo(pEndCenter[1] + 40, 0);
+    });
+
+    it("starts a T-junction wire on the segment of an existing wire", async () => {
+      await renderEditor();
+      const { wire, endPortRight } = drawWireBetweenResistors();
+
+      const seg0Start: Point = [
+        wire.x + wire.points[0][0],
+        wire.y + wire.points[0][1],
+      ];
+      const seg0End: Point = [
+        wire.x + wire.points[1][0],
+        wire.y + wire.points[1][1],
+      ];
+      const segMidX = (seg0Start[0] + seg0End[0]) / 2;
+      const segMidY = (seg0Start[1] + seg0End[1]) / 2;
+      const isHorizontalSeg = Math.abs(seg0Start[1] - seg0End[1]) < 1;
+      const nearSegMid: Point = [
+        segMidX + (isHorizontalSeg ? 0 : 4),
+        segMidY + (isHorizontalSeg ? 4 : 0),
+      ];
+
+      act(() => {
+        h.app.setActiveTool({ type: "wire" });
+      });
+      dragWire(nearSegMid, getCenter(endPortRight));
+
+      const wires = getWires();
+      expect(wires).toHaveLength(2);
+      const branch = wires[1];
+      expect(branch.x).toBeCloseTo(segMidX, 0);
+      expect(branch.y).toBeCloseTo(segMidY, 0);
+      expect(branch.endBinding?.elementId).toBe(endPortRight.id);
+    });
+
+    it("disables proximity snapping and binding while Ctrl is held", async () => {
+      await renderEditor();
+      const { pStartCenter } = insertTwoResistors();
+      act(() => {
+        h.app.setActiveTool({ type: "wire" });
+      });
+
+      const start = nearStart(pStartCenter);
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        dragWire(start, [pStartCenter[0] + 120, start[1]]);
+      });
+
+      const wires = getWires();
+      expect(wires).toHaveLength(1);
+      expect(wires[0].startBinding).toBeNull();
+      expect(wires[0].endBinding).toBeNull();
+      expect(wires[0].x).toBe(start[0]);
+    });
   });
 
-  it("activates Wire / Pipe via W (unselected) and Shift+W (anytime) while preserving W wrap toggle on selection", async () => {
-    await render(<Excalidraw handleKeyboardGlobally={true} />);
-    API.setAppState({ width: 1200, height: 800 });
+  describe("Wire / Pipe keyboard shortcuts", () => {
+    it("activates Wire / Pipe with W when nothing is selected", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
 
-    // 1. Plain W with no selection activates Wire / Pipe and swaps in wire arrow prefs
-    Keyboard.keyPress(KEYS.W);
-    expect(h.state.activeTool.type).toBe("wire");
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
-    expect(h.state.currentItemEndArrowhead).toBeNull();
-
-    // Re-pressing W keeps Wire / Pipe active; Escape returns to selection tool
-    Keyboard.keyPress(KEYS.W);
-    expect(h.state.activeTool.type).toBe("wire");
-    Keyboard.keyPress(KEYS.ESCAPE);
-    expect(h.state.activeTool.type).toBe("selection");
-
-    // 2. With text selected, plain W runs actionToggleWrap and does NOT switch to wire
-    const rect = API.createElement({
-      type: "rectangle",
-      id: "wrap-rect",
-      x: 100,
-      y: 100,
-      width: 120,
-      height: 80,
-    });
-    const text = API.createElement({
-      type: "text",
-      id: "wrap-text",
-      x: 260,
-      y: 110,
-      text: "label",
-    });
-    API.setElements([rect, text]);
-    API.setSelectedElements([rect, text]);
-
-    Keyboard.keyPress(KEYS.W);
-    expect(h.state.activeTool.type).toBe("selection");
-    expect((text as any).containerId).toBe(rect.id);
-
-    // 3. Shift+W activates Wire / Pipe even while elements are selected
-    Keyboard.withModifierKeys({ shift: true }, () => {
       Keyboard.keyPress(KEYS.W);
-    });
-    expect(h.state.activeTool.type).toBe("wire");
 
-    // 4. Disabled in viewModeEnabled
-    act(() => {
-      h.app.setActiveTool({ type: "selection" });
+      expect(h.state.activeTool.type).toBe("wire");
     });
-    API.setAppState({ viewModeEnabled: true });
-    Keyboard.withModifierKeys({ shift: true }, () => {
+
+    it("keeps Wire / Pipe active when W is pressed again and leaves it on Escape", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
       Keyboard.keyPress(KEYS.W);
-    });
-    expect(h.state.activeTool.type).toBe("selection");
 
-    // 5. Engineering Tools dropdown displays the shortcut hint
-    API.setAppState({ viewModeEnabled: false });
-    const trigger = document.querySelector(
-      '[data-testid="toolbar-engineering-trigger"]',
-    ) as HTMLElement;
-    fireEvent.click(trigger);
-    const wireMenuItem = await screen.findByTestId("toolbar-wire");
-    expect(wireMenuItem.textContent).toContain("W / Shift+W");
+      Keyboard.keyPress(KEYS.W);
+      expect(h.state.activeTool.type).toBe("wire");
+
+      Keyboard.keyPress(KEYS.ESCAPE);
+      expect(h.state.activeTool.type).toBe("selection");
+    });
+
+    it("runs the wrap toggle instead of Wire / Pipe when W is pressed with a selection", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
+      const rect = API.createElement({
+        type: "rectangle",
+        id: "wrap-rect",
+        x: 100,
+        y: 100,
+        width: 120,
+        height: 80,
+      });
+      const text = API.createElement({
+        type: "text",
+        id: "wrap-text",
+        x: 260,
+        y: 110,
+        text: "label",
+      });
+      API.setElements([rect, text]);
+      API.setSelectedElements([rect, text]);
+
+      Keyboard.keyPress(KEYS.W);
+
+      expect(h.state.activeTool.type).toBe("selection");
+      expect((text as any).containerId).toBe(rect.id);
+    });
+
+    it("activates Wire / Pipe with Shift+W even while elements are selected", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
+      const rect = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 120,
+        height: 80,
+      });
+      API.setElements([rect]);
+      API.setSelectedElements([rect]);
+
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyPress(KEYS.W);
+      });
+
+      expect(h.state.activeTool.type).toBe("wire");
+    });
+
+    it("ignores Shift+W in view mode", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
+      API.setAppState({ viewModeEnabled: true });
+
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyPress(KEYS.W);
+      });
+
+      expect(h.state.activeTool.type).toBe("selection");
+    });
+
+    it("shows the W / Shift+W hint in the Engineering Tools menu", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
+
+      fireEvent.click(
+        document.querySelector(
+          '[data-testid="toolbar-engineering-trigger"]',
+        ) as HTMLElement,
+      );
+      const wireMenuItem = await screen.findByTestId("toolbar-wire");
+
+      expect(wireMenuItem.textContent).toContain("W / Shift+W");
+    });
   });
 
   it("shows a Shift+W toast popup when pressing W wraps selected items in a frame, without firing on unwrap, text wrap, or UI frame action", async () => {
@@ -743,143 +920,85 @@ describe("Engineering balloons, leaders, and wire/pipe annotations", () => {
     expect(h.state.toast).toBeNull();
   });
 
-  it("defaults Wire / Pipe to sharp 90° elbow corners, toggles Rounded/Sharp in SVG export, and supports Undo/Redo", async () => {
-    await render(<Excalidraw handleKeyboardGlobally={true} />);
-    API.setAppState({ width: 1200, height: 800, currentItemRoughness: 0 });
+  describe("Wire / Pipe elbow corners", () => {
+    it("defaults Wire / Pipe to Sharp corners and elbow arrows to Rounded", async () => {
+      await renderEditor({ handleKeyboardGlobally: true });
 
-    // 1. Wire tool defaults to Sharp elbow corners
-    Keyboard.keyPress(KEYS.W);
-    expect(h.state.activeTool.type).toBe("wire");
-    expect(h.state.currentItemArrowType).toBe(ARROW_TYPE.elbow);
-    const wireSharpBtn = await screen.findByTestId("elbow-corners-sharp-btn");
-    const wireRoundedBtn = screen.getByTestId("elbow-corners-rounded-btn");
-    expect(wireSharpBtn.getAttribute("aria-checked")).toBe("true");
-    expect(wireRoundedBtn.getAttribute("aria-checked")).toBe("false");
-
-    // Regular Elbow arrow defaults to Rounded
-    act(() => {
-      h.app.setActiveTool({ type: "arrow" });
-      API.setAppState({ currentItemArrowType: ARROW_TYPE.elbow });
-    });
-    expect(
-      screen
-        .getByTestId("elbow-corners-rounded-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(
-      screen
-        .getByTestId("elbow-corners-sharp-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("false");
-
-    // Switching back to wire preserves its Sharp default and draws a sharp 90° elbow wire
-    Keyboard.withModifierKeys({ shift: true }, () => {
       Keyboard.keyPress(KEYS.W);
-    });
-    expect(
-      screen
-        .getByTestId("elbow-corners-sharp-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("true");
+      expect(
+        (await screen.findByTestId("elbow-corners-sharp-btn")).getAttribute(
+          "aria-checked",
+        ),
+      ).toBe("true");
+      expect(
+        getElbowCornersButton("rounded").getAttribute("aria-checked"),
+      ).toBe("false");
 
-    mouse.downAt(100, 100);
-    mouse.moveTo(240, 220);
-    mouse.upAt(240, 220);
-
-    const drawnWires = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "wire") as any[];
-    expect(drawnWires).toHaveLength(1);
-    const wire = drawnWires[0];
-    expect(wire.elbowed).toBe(true);
-    expect(wire.roundness).toBeNull();
-    expect(wire.customData?.engineering?.sharpElbow).toBe(true);
-
-    // Ensure known orthogonal corners at (70, 0) and (70, 60) for SVG check and select wire
-    act(() => {
-      API.updateElement(wire, {
-        roughness: 0,
-        points: [
-          [0, 0],
-          [70, 0],
-          [70, 60],
-          [140, 60],
-        ] as any,
+      act(() => {
+        h.app.setActiveTool({ type: "arrow" });
+        API.setAppState({ currentItemArrowType: ARROW_TYPE.elbow });
       });
-      h.app.setActiveTool({ type: "selection" });
-      API.setSelectedElements([wire]);
-    });
+      expect(
+        getElbowCornersButton("rounded").getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(getElbowCornersButton("sharp").getAttribute("aria-checked")).toBe(
+        "false",
+      );
 
-    const getExportedPathD = async () => {
-      const els = h.app.scene.getNonDeletedElements();
-      const svg = await exportScene({
-        type: "svg",
-        data: {
-          elements: els,
-          appState: {
-            viewBackgroundColor: "#ffffff",
-          },
-          files: {},
-        },
-        config: { canvasBackgroundColor: false },
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyPress(KEYS.W);
       });
-      const paths = Array.from(svg.querySelectorAll("path"))
-        .map((p) => p.getAttribute("d") ?? "")
-        .filter(Boolean);
-      return paths.join(" ");
-    };
-
-    // Sharp SVG path turns cleanly at exact 90° vertices (70 0 and 70 60)
-    const sharpSvgD = await getExportedPathD();
-    expect(sharpSvgD.length).toBeGreaterThan(0);
-    expect(sharpSvgD).toContain("70 0");
-    expect(sharpSvgD).toContain("70 60");
-
-    // 2. Toggle to Rounded -> immediately updates aria-checked and rounds off corners away from 70 0 / 70 60
-    fireEvent.click(screen.getByTestId("elbow-corners-rounded-btn"));
-    expect(
-      screen
-        .getByTestId("elbow-corners-rounded-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(
-      screen
-        .getByTestId("elbow-corners-sharp-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("false");
-    expect(
-      h.app.scene.getNonDeletedElements()[0].customData?.engineering
-        ?.sharpElbow,
-    ).toBeUndefined();
-
-    const roundedSvgD = await getExportedPathD();
-    expect(roundedSvgD).not.toContain("M70 0");
-
-    // 3. Undo & Redo preserve sharpElbow state cleanly
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.Z);
+      expect(getElbowCornersButton("sharp").getAttribute("aria-checked")).toBe(
+        "true",
+      );
     });
-    expect(
-      h.app.scene.getNonDeletedElements()[0].customData?.engineering
-        ?.sharpElbow,
-    ).toBe(true);
-    expect(
-      screen
-        .getByTestId("elbow-corners-sharp-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("true");
 
-    Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
-      Keyboard.keyPress(KEYS.Z);
+    it("draws a sharp wire whose SVG export turns at exact 90° vertices", async () => {
+      const wire = await drawSelectedWireWithKnownCorners();
+
+      expect(wire.roundness).toBeNull();
+      expect(wire.customData?.engineering?.sharpElbow).toBe(true);
+
+      const sharpSvgD = await getExportedPathD();
+      expect(sharpSvgD.length).toBeGreaterThan(0);
+      expect(sharpSvgD).toContain("70 0");
+      expect(sharpSvgD).toContain("70 60");
     });
-    expect(
-      h.app.scene.getNonDeletedElements()[0].customData?.engineering
-        ?.sharpElbow,
-    ).toBeUndefined();
-    expect(
-      screen
-        .getByTestId("elbow-corners-rounded-btn")
-        .getAttribute("aria-checked"),
-    ).toBe("true");
+
+    it("clears sharpElbow and rounds off the exported corners when toggled to Rounded", async () => {
+      await drawSelectedWireWithKnownCorners();
+
+      fireEvent.click(getElbowCornersButton("rounded"));
+
+      expect(
+        getElbowCornersButton("rounded").getAttribute("aria-checked"),
+      ).toBe("true");
+      expect(getElbowCornersButton("sharp").getAttribute("aria-checked")).toBe(
+        "false",
+      );
+      expect(getFirstElementSharpElbow()).toBeUndefined();
+      expect(await getExportedPathD()).not.toContain("M70 0");
+    });
+
+    it("restores sharpElbow on undo and clears it again on redo", async () => {
+      await drawSelectedWireWithKnownCorners();
+      fireEvent.click(getElbowCornersButton("rounded"));
+
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyPress(KEYS.Z);
+      });
+      expect(getFirstElementSharpElbow()).toBe(true);
+      expect(getElbowCornersButton("sharp").getAttribute("aria-checked")).toBe(
+        "true",
+      );
+
+      Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
+        Keyboard.keyPress(KEYS.Z);
+      });
+      expect(getFirstElementSharpElbow()).toBeUndefined();
+      expect(
+        getElbowCornersButton("rounded").getAttribute("aria-checked"),
+      ).toBe("true");
+    });
   });
 });

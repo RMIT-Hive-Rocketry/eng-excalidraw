@@ -1,0 +1,129 @@
+# eng-excalidraw
+
+> An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX math, and schematic symbol tools — built for RMIT Hive student rocketry and hosted as a static, local-only web app at https://eng-excalidraw.hiverocketry.com. Saves standard `.excalidraw` files that open cleanly in upstream Excalidraw while restoring full live engineering metadata when reopened directly in `eng-excalidraw` (editing and re-saving in stock Excalidraw won't sync changes back to baked engineering objects and drops drawing-level engineering settings). Not a certified CAD tool; intended for conceptual engineering diagrams only.
+
+- Site URL: https://eng-excalidraw.hiverocketry.com
+- Repository: https://github.com/RMIT-Hive-Rocketry/eng-excalidraw
+- Index: https://eng-excalidraw.hiverocketry.com/llms.txt
+
+## Engineering Features
+
+### Drafting, Grids & Scale
+
+- **Default sloppiness (Sketchy / Clean CAD)**: Switch between Sketchy and Clean CAD in the Engineering sidebar (top-right panel) or the bottom status bar. Sets crisp CAD rendering without altering stroke width.
+- **Engineering grids**: Choose Blank, Cartesian, Isometric, or Polar in the Engineering sidebar or the bottom status bar. Select Blank to turn off the grid. Use the Grid snapping checkbox in the sidebar or the magnet button next to Grid in the bottom bar to override grid snapping on or off independently of the visible grid.
+- **Scale calibration & readout**: Canvas defaults to an estimated physical screen scale (Metric `mm` or Imperial `in` by region when hosted on Cloudflare). Click the bottom scale pill or open `Scale & units` in the sidebar to change units (`px`, `mm`, `cm`, `m`, `in`, `mil`, `ft`), toggle the on-canvas scale bar, or click `Calibrate` (or select `Calibrate scale` in Engineering Tools) to drag a known span. The bottom status bar also shows a live `(X, Y)` cursor coordinate readout in the active drawing units.
+- **Engineering strokes & ticks**: Choose Center or Phantom stroke styles and architectural tick arrowheads in the left properties panel.
+
+### Dimensions & Snapping
+
+- **Linear dimension** (`Shift`, `Ctrl/Cmd`): Drag to place a dimension; hold `Shift` to lock to 15° increments, and hold `Ctrl/Cmd` to disable snapping. Snaps to nearby object edges/corners and updates automatically when the target moves, resizes, or rotates.
+- **Edit calibrated length** (`Double-click`, `Enter`): Double-click an unbound, calibrated linear dimension to enter a new real-world length and press `Enter` or click away to resize it. Dimensions connected to an object follow the object's size instead; uncalibrated dimensions prompt you to calibrate scale first.
+- **Angular & radial dimensions** (`Double-click`, `Shift 10°`, `Alt`): Click vertex, 1st ray, then 2nd ray for angles (hold `Shift` for 10° increments), or drag out radius callouts (hold `Alt` while dragging for a diameter `Ø` callout, or toggle `R Radius` / `Ø Diameter` in Stats). Double-click an angular dimension to type an exact angle (`°` or `rad`) and press `Enter` or click away (inline double-click editing applies to linear and angular dimensions, not radial dimensions). Switch between `Smaller` and `Larger` angles in the left panel or Stats to measure reflex (> 180°) angles, and configure offset, tolerance, arc radius, or label override.
+- **Wire / Pipe tool** (`W`, `Shift+W`, `Ctrl/Cmd`): Press `W` (when nothing is selected) or `Shift+W` anytime to activate. Draws schematics with arrow-style left-panel options (defaulting to sharp 90° elbow corners, toggleable between Sharp and Rounded for wires/pipes and elbow arrows), snaps to symbol ports and shapes by default (hold `Ctrl/Cmd` to disable snapping), and renders junction dots automatically at wire/pipe T-junctions and 3+ branch nodes.
+
+### Schematic Symbols & Markers
+
+- **Electrical & P&ID symbols** (`Click / Drag`, `Shift+R`, `Alt`, `Ctrl/Cmd`): Open Engineering Tools in the top toolbar and pick an Electrical or P&ID symbol. The ghost preview anchors at pin 1 / the inlet port (snapping to nearby ports; hold `Ctrl/Cmd` to disable port snapping); press `Shift+R` to rotate around that anchor in 90° steps before clicking to place, hold `Alt` while placing to keep the symbol active for consecutive placements, or click-and-drag (Falstad-style) to rotate and extend leads on inline symbols (extends a stem on `ground` and P&ID sensors; rotates `pump` and `relief_valve`).
+- **Snap ports & standards**: Symbols include invisible connection ports for snapping wires, pipes, and arrows, and joining symbols port-to-port automatically links them with a wire so they stay connected when moved. Switch Electrical symbols between ANSI and IEC in the palette header; place Aerospace CG and CP markers directly from the Engineering Tools menu.
+- **Pin, Grid/List & P&ID labels**: Use the top-right palette controls to Pin symbol palettes beside the top toolbar, switch between Grid and List views (icons with names on wide screens), or toggle automatic ISO 10628 designator labels on newly placed P&ID symbols (split sensor bubbles with horizontal divider lines, interior vessel tags, and oriented valve/equipment labels).
+- **Component value suffixes** (`Double-click`): Double-clicking an **IEC** resistor or inductor body pre-populates `Ω` or `H` (with the caret before the suffix) when entering component values.
+
+### Annotations, Math & Compatibility
+
+- **Leader callout**: Click target, then click elbow to place a bent leader arrow; a text box is automatically added to the flat shelf and focused for typing.
+- **Numbered balloons** (`Esc`): Stays active across consecutive placements until you press `Esc`. Set prefix, `Number`, and style (`1, 2, 3` or `A, B, C`) in the Engineering sidebar; numbering automatically tracks deletions and renames.
+- **LaTeX & inline symbols**: Insert editable pure-SVG LaTeX equations from Engineering Tools, or click Greek, Math, Electrical, and Mech / GD&T symbols in the text properties panel.
+- **Mermaid P&ID diagrams** (`%% pid`, `#mermaid=`): Add `%% pid` to a Mermaid flowchart to translate ISO designators (`TK-01`, `SV-01`, `PT-01`) or explicit symbol IDs (`v1[solenoid_valve: Main]`) into grouped P&ID symbols with ports, ISO 10628 labels, and `wire` pipes. Open diagrams directly via `#mermaid=` or `#mermaidUrl=` URL hashes.
+- **Local-only `.excalidraw` files**: Runs entirely in your browser. Saved `.excalidraw` files open cleanly in stock Excalidraw (baking fork-only elements into standard primitives) and restore losslessly when reopened directly in `eng-excalidraw`. **Round-trip caveat:** if you edit and re-save a file in standard Excalidraw, changes to baked engineering objects won't sync back (reopening restores the original live snapshot unless the baked group is ungrouped or deleted), and drawing-level engineering settings (scale, grid mode, and balloon counter/style) are dropped.
+
+## Schematic Symbol Libraries
+
+### Electrical symbols (ANSI & IEC)
+
+- Resistor
+- Capacitor
+- Inductor
+- Diode
+- LED
+- Ground (GND)
+- DC battery
+- AC source
+- SPST switch
+- Momentary button (NO)
+- Momentary button (NC)
+- Op-amp
+- N-MOSFET
+- P-MOSFET
+
+### P&ID symbols
+
+- **Valves & flow control**: Manual valve, Needle valve, Ball valve, Solenoid valve, Check valve, Pressure regulator
+- **Safety & relief**: Relief valve (PRV), Burst disc
+- **Equipment & vessels**: Filter / strainer, Pump, Pressure vessel / tank, Heat exchanger
+- **Sensors & instrumentation**: Pressure transmitter (PT), Temperature sensor (TT), Flow meter (FT), Thermocouple (TC), Load cell (LC), Capacitive fill sensor (LT), IMU
+
+### Aerospace markers
+
+- Center of gravity (CG)
+- Center of pressure (CP)
+
+## Generating P&ID Diagrams with Mermaid
+
+Add a `%% pid`, `%% eng:pid`, or `%% eng-pid` comment anywhere inside a standard Mermaid `flowchart` or `graph` diagram (`LR`, `RL`, `TD`, `TB`, or `BT` direction) to translate matched nodes into native grouped `eng-excalidraw` P&ID symbols, snap ports, ISO 10628 labels, and `wire` pipe bindings (while keeping valid Mermaid syntax everywhere):
+
+- **ISO designator shorthand**: Start the node ID or label with `<PREFIX>-<NUM>` (e.g., `TK-01[LOX Tank]`, `SV-01[LOX Main]`, `PT-01[Tank Pressure]`, `CV-01`). Node IDs also accept `_` or no separator (e.g., `SV_01`, `TK01`) and an optional trailing letter (e.g., `SV-01A`). Sensor bubbles (`PT`, `TT`, `FT`, `TC`, `LC`, `LT`, `IMU`) render ISO 10628 split bubbles with the function code above and loop tag below; an optional extra description renders neatly beneath the symbol.
+- **Explicit symbol ID syntax**: Name the canonical symbol ID in the label as `node[solenoid_valve: Main LOX]` or `node[pid:filter: 10 micron]`.
+- **Flow orientation & mixed diagrams**: Horizontal inline valves/equipment automatically rotate to match `LR`, `RL`, `TD`, or `BT` flow direction (`TB` normalizes to `TD`; tanks, sensors, pumps, and relief valves remain upright). Edges connected to at least one matched P&ID symbol become snapped `wire` pipes (rendering junction dots at T-junctions/branch nodes). Unmatched nodes, subgraphs, and edges between two unmatched standard nodes remain standard Excalidraw shapes and arrows.
+
+| Prefix | Symbol ID | Description |
+| --- | --- | --- |
+| `MV` | `manual_valve` | Manual valve |
+| `NV` | `needle_valve` | Needle valve |
+| `BV` | `ball_valve` | Ball valve |
+| `SV` | `solenoid_valve` | Solenoid valve |
+| `CV` | `check_valve` | Check valve |
+| `PR` | `pressure_regulator` | Pressure regulator |
+| `PRV` | `relief_valve` | Relief valve (PRV) |
+| `BD` | `burst_disc` | Burst disc |
+| `F` | `filter` | Filter / strainer |
+| `P` | `pump` | Pump |
+| `TK` | `tank` | Pressure vessel / tank |
+| `PT` | `pressure_sensor` | Pressure transmitter (PT) |
+| `TT` | `temp_sensor` | Temperature sensor (TT) |
+| `FT` | `flow_meter` | Flow meter (FT) |
+| `TC` | `thermocouple` | Thermocouple (TC) |
+| `LC` | `load_cell` | Load cell (LC) |
+| `LT` | `capacitive_fill_sensor` | Capacitive fill sensor (LT) |
+| `IMU` | `imu` | IMU |
+| `HX` | `heat_exchanger` | Heat exchanger |
+
+Example P&ID flowchart (can be opened directly via `https://eng-excalidraw.hiverocketry.com/#mermaid=<URL-encoded Mermaid>`):
+
+```mermaid
+%% pid
+flowchart LR
+  He[GN2 Supply] --> PR-01[Pressurant Reg]
+  PR-01 --> TK-01[LOX Tank]
+  TK-01 --- PT-01
+  TK-01 -->|LOX| F-01[10 micron]
+  F-01 --> SV-01[Main LOX]
+  SV-01 --> Chamber[Combustion Chamber]
+```
+
+## Opening Mermaid Diagrams via URL
+
+Pre-fill and open the Mermaid-to-Excalidraw preview dialog without overwriting your existing canvas using a URL hash parameter:
+
+- **Inline Mermaid**: `https://eng-excalidraw.hiverocketry.com/#mermaid=<URL-encoded or base64 Mermaid>` (supports plain `encodeURIComponent(...)`, `base64:<...>`, or raw standard/URL-safe base64 — auto-decoded when starting with a recognized Mermaid diagram header — up to 50,000 characters)
+- **Remote `.mmd` file**: `https://eng-excalidraw.hiverocketry.com/#mermaidUrl=<URL-encoded http:// or https:// .mmd URL>` (requires CORS access from the browser; up to 50,000 characters)
+
+## Links
+
+- [Launch App](https://eng-excalidraw.hiverocketry.com)
+- [LLM Index (llms.txt)](https://eng-excalidraw.hiverocketry.com/llms.txt)
+- [GitHub Repository](https://github.com/RMIT-Hive-Rocketry/eng-excalidraw)
+- [Documentation (README)](https://github.com/RMIT-Hive-Rocketry/eng-excalidraw/blob/master/README.md)
+- [Mermaid P&ID Guide](https://github.com/RMIT-Hive-Rocketry/eng-excalidraw/blob/master/docs/mermaid-pid.md)
+- [Issue Tracker](https://github.com/RMIT-Hive-Rocketry/eng-excalidraw/issues)
+- [robots.txt](https://eng-excalidraw.hiverocketry.com/robots.txt)

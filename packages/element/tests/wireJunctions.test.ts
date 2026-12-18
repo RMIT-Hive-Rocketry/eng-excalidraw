@@ -697,4 +697,136 @@ describe("wire/pipe junction dots", () => {
       ]),
     ).toHaveLength(0);
   });
+
+  it("invalidates the cache when a visible style sibling is added to a previously unstyled symbol port group", () => {
+    const ports = makeThreeCoincidentPorts(200, 200, {
+      withSibling: false,
+    });
+
+    const first = computeWireJunctionDots(portElements(ports));
+    expect(first).toHaveLength(1);
+    expect(first[0].strokeColor).toBe("#1e1e1e");
+    expect(first[0].radius).toBeCloseTo(4.5, 4);
+    expect(computeWireJunctionDots(portElements(ports))).toBe(first);
+
+    const sibling = newLinearElement({
+      type: "line",
+      x: 180,
+      y: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(20, 0)],
+      strokeColor: "#d9480f",
+      strokeWidth: 4,
+      groupIds: [ports[0].port.groupIds[0]],
+    });
+
+    const afterSiblingAdded = computeWireJunctionDots([
+      ...portElements(ports),
+      sibling,
+    ]);
+    expect(afterSiblingAdded).not.toBe(first);
+    expect(afterSiblingAdded[0].strokeColor).toBe("#d9480f");
+    expect(afterSiblingAdded[0].radius).toBeCloseTo(7.5, 4);
+  });
+
+  it("invalidates the cache when a transparent symbol sibling becomes visible", () => {
+    const ports = makeThreeCoincidentPorts(200, 200, {
+      strokeColor: "transparent",
+      strokeWidth: 2,
+    });
+
+    const first = computeWireJunctionDots(portElements(ports));
+    expect(first[0].strokeColor).toBe("#1e1e1e");
+
+    const mutableSibling = ports[0].sibling! as NonNullable<
+      ReturnType<typeof makeSymbolPort>["sibling"]
+    > & {
+      strokeColor: string;
+      strokeWidth: number;
+      version: number;
+      versionNonce: number;
+    };
+    mutableSibling.strokeColor = "#0b57d0";
+    mutableSibling.strokeWidth = 3;
+    mutableSibling.version += 1;
+    mutableSibling.versionNonce += 1;
+
+    const afterVisible = computeWireJunctionDots(portElements(ports));
+    expect(afterVisible).not.toBe(first);
+    expect(afterVisible[0].strokeColor).toBe("#0b57d0");
+    expect(afterVisible[0].radius).toBeCloseTo(6, 4);
+  });
+
+  it("caches independent wire networks without thrashing each other", () => {
+    const busA = makeWire(100, 200, [
+      [0, 0],
+      [200, 0],
+    ]);
+    const branchA = makeWire(200, 200, [
+      [0, 0],
+      [0, 80],
+    ]);
+    const busB = makeWire(500, 200, [
+      [0, 0],
+      [200, 0],
+    ]);
+    const branchB = makeWire(600, 200, [
+      [0, 0],
+      [0, 80],
+    ]);
+
+    const dotsA = computeWireJunctionDots([busA, branchA]);
+    const dotsB = computeWireJunctionDots([busB, branchB]);
+
+    expect(dotsA).toHaveLength(1);
+    expect(dotsB).toHaveLength(1);
+    expect(computeWireJunctionDots([busA, branchA])).toBe(dotsA);
+    expect(computeWireJunctionDots([busB, branchB])).toBe(dotsB);
+  });
+
+  it("does not evict cached junctions when unrelated empty or non-wire scenes are computed", () => {
+    const busA = makeWire(100, 200, [
+      [0, 0],
+      [200, 0],
+    ]);
+    const branchA = makeWire(200, 200, [
+      [0, 0],
+      [0, 80],
+    ]);
+    const unrelatedRect = newElement({
+      type: "rectangle",
+      x: 10,
+      y: 10,
+      width: 40,
+      height: 40,
+    });
+    const singleUnrelatedWire = makeWire(0, 0, [
+      [0, 0],
+      [100, 0],
+    ]);
+
+    const dotsA = computeWireJunctionDots([busA, branchA]);
+    expect(dotsA).toHaveLength(1);
+
+    expect(computeWireJunctionDots([])).toHaveLength(0);
+    expect(computeWireJunctionDots([unrelatedRect])).toHaveLength(0);
+    expect(computeWireJunctionDots([singleUnrelatedWire])).toHaveLength(0);
+
+    expect(computeWireJunctionDots([busA, branchA])).toBe(dotsA);
+  });
+
+  it("invalidates the cache when a symbol sibling is removed and falls back to default styling", () => {
+    const ports = makeThreeCoincidentPorts(200, 200, {
+      strokeColor: "#0b57d0",
+      strokeWidth: 3,
+    });
+
+    const first = computeWireJunctionDots(portElements(ports));
+    expect(first[0].strokeColor).toBe("#0b57d0");
+    expect(first[0].radius).toBeCloseTo(6, 4);
+
+    const afterRemoved = computeWireJunctionDots(ports.map((p) => p.port));
+    expect(afterRemoved).not.toBe(first);
+    expect(afterRemoved[0].strokeColor).toBe("#1e1e1e");
+    expect(afterRemoved[0].radius).toBeCloseTo(4.5, 4);
+  });
 });

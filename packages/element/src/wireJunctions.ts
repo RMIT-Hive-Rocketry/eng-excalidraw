@@ -122,25 +122,30 @@ const computeDotRadius = (strokeWidth: number): number =>
   );
 
 interface CachedElementEntry {
-  element: ExcalidrawElement;
+  elementRef: WeakRef<ExcalidrawElement>;
   version: number;
   versionNonce: number;
 }
 
 interface CachedStyleEntry {
   groupId: string;
-  element: ExcalidrawElement;
+  elementRef: WeakRef<ExcalidrawElement> | null;
   version: number;
   versionNonce: number;
 }
 
-const EMPTY_WIRE_JUNCTION_DOTS: readonly WireJunctionDot[] = [];
-
-let lastWireJunctionCache: {
+interface WireJunctionCacheEntry {
   tracked: readonly CachedElementEntry[];
   styleEntries: readonly CachedStyleEntry[];
   dots: readonly WireJunctionDot[];
-} | null = null;
+}
+
+const EMPTY_WIRE_JUNCTION_DOTS: readonly WireJunctionDot[] = [];
+
+const wireJunctionCache = new WeakMap<
+  ExcalidrawElement,
+  WireJunctionCacheEntry
+>();
 
 /**
  * Computes rendered-only junction dot positions where wire/pipe objects and
@@ -151,13 +156,14 @@ let lastWireJunctionCache: {
 export const computeWireJunctionDots = (
   elements: Iterable<ExcalidrawElement>,
 ): readonly WireJunctionDot[] => {
-  const prev = lastWireJunctionCache;
-  const prevTracked = prev?.tracked;
-  let matchesPrev = prevTracked !== undefined;
+  let firstTracked: ExcalidrawElement | null = null;
+  let prev: WireJunctionCacheEntry | undefined;
+  let prevTracked: readonly CachedElementEntry[] | undefined;
+  let matchesPrev = false;
   let trackedCount = 0;
   let wireCount = 0;
   let portCount = 0;
-  let trackedElements: ExcalidrawElement[] | null = prevTracked ? null : [];
+  let trackedElements: ExcalidrawElement[] | null = null;
   let groupStyleMap: Map<string, ExcalidrawElement> | null = null;
 
   for (const el of elements) {
@@ -196,18 +202,33 @@ export const computeWireJunctionDots = (
       portCount += 1;
     }
 
-    if (matchesPrev) {
+    if (trackedCount === 0) {
+      firstTracked = el;
+      prev = wireJunctionCache.get(el);
+      prevTracked = prev?.tracked;
+      const firstCached = prevTracked?.[0];
+      if (
+        firstCached &&
+        firstCached.elementRef.deref() === el &&
+        firstCached.version === el.version &&
+        firstCached.versionNonce === el.versionNonce
+      ) {
+        matchesPrev = true;
+      } else {
+        trackedElements = [el];
+      }
+    } else if (matchesPrev) {
       const cached = prevTracked![trackedCount];
       if (
         !cached ||
-        cached.element !== el ||
+        cached.elementRef.deref() !== el ||
         cached.version !== el.version ||
         cached.versionNonce !== el.versionNonce
       ) {
         matchesPrev = false;
         trackedElements = prevTracked!
           .slice(0, trackedCount)
-          .map((entry) => entry.element);
+          .map((entry) => entry.elementRef.deref()!);
         trackedElements.push(el);
       }
     } else {
@@ -221,7 +242,9 @@ export const computeWireJunctionDots = (
     (wireCount === 0 && portCount < MIN_JUNCTION_BRANCH_COUNT) ||
     (wireCount === 1 && portCount === 0)
   ) {
-    lastWireJunctionCache = null;
+    if (firstTracked) {
+      wireJunctionCache.delete(firstTracked);
+    }
     return EMPTY_WIRE_JUNCTION_DOTS;
   }
 
@@ -229,14 +252,23 @@ export const computeWireJunctionDots = (
     let stylesMatch = true;
     for (const styleEntry of prev.styleEntries) {
       const cur = groupStyleMap?.get(styleEntry.groupId);
-      if (
-        !cur ||
-        cur !== styleEntry.element ||
-        cur.version !== styleEntry.version ||
-        cur.versionNonce !== styleEntry.versionNonce
-      ) {
-        stylesMatch = false;
-        break;
+      if (styleEntry.elementRef === null) {
+        if (cur !== undefined) {
+          stylesMatch = false;
+          break;
+        }
+      } else {
+        const cachedStyleEl = styleEntry.elementRef.deref();
+        if (
+          !cur ||
+          !cachedStyleEl ||
+          cur !== cachedStyleEl ||
+          cur.version !== styleEntry.version ||
+          cur.versionNonce !== styleEntry.versionNonce
+        ) {
+          stylesMatch = false;
+          break;
+        }
       }
     }
     if (stylesMatch) {
@@ -246,7 +278,9 @@ export const computeWireJunctionDots = (
 
   const activeElements =
     trackedElements ??
-    prevTracked!.slice(0, trackedCount).map((entry) => entry.element);
+    prevTracked!
+      .slice(0, trackedCount)
+      .map((entry) => entry.elementRef.deref()!);
 
   const wires: ExtractedWire[] = [];
   const symbolPorts: ExtractedSymbolPort[] = [];
@@ -256,12 +290,12 @@ export const computeWireJunctionDots = (
     if (getEngineeringData(el)?.kind === "symbol_port") {
       const groupId = el.groupIds[0];
       const styleEl = groupId ? groupStyleMap?.get(groupId) : undefined;
-      if (groupId && styleEl && !styleEntriesMap.has(groupId)) {
+      if (groupId && !styleEntriesMap.has(groupId)) {
         styleEntriesMap.set(groupId, {
           groupId,
-          element: styleEl,
-          version: styleEl.version,
-          versionNonce: styleEl.versionNonce,
+          elementRef: styleEl ? new WeakRef(styleEl) : null,
+          version: styleEl?.version ?? 0,
+          versionNonce: styleEl?.versionNonce ?? 0,
         });
       }
       const strokeColor = styleEl
@@ -353,15 +387,17 @@ export const computeWireJunctionDots = (
   const cacheAndReturn = (
     dots: readonly WireJunctionDot[],
   ): readonly WireJunctionDot[] => {
-    lastWireJunctionCache = {
-      tracked: activeElements.map((element) => ({
-        element,
-        version: element.version,
-        versionNonce: element.versionNonce,
-      })),
-      styleEntries,
-      dots,
-    };
+    if (firstTracked) {
+      wireJunctionCache.set(firstTracked, {
+        tracked: activeElements.map((element) => ({
+          elementRef: new WeakRef(element),
+          version: element.version,
+          versionNonce: element.versionNonce,
+        })),
+        styleEntries,
+        dots,
+      });
+    }
     return dots;
   };
 

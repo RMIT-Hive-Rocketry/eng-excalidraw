@@ -645,6 +645,13 @@ describe("Engineering angular dimension smaller/larger angle side", () => {
     expect(getAngular().customData?.engineering?.useLargerAngle).toBe(true);
   });
 
+  it("keeps the larger angle checked in the side dialog after placing the dimension", async () => {
+    const { smallerBtn, largerBtn } = await setupReflexCorner();
+
+    expect(largerBtn.getAttribute("aria-checked")).toBe("true");
+    expect(smallerBtn.getAttribute("aria-checked")).toBe("false");
+  });
+
   it("exports the reflex angle of a larger-angle dimension to SVG", async () => {
     await setupReflexCorner();
 

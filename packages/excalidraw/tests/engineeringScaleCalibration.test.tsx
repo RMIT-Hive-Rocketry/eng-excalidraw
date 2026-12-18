@@ -339,6 +339,18 @@ describe("Engineering drawing scale calibration", () => {
     },
   );
 
+  it("shows the updated length when the inline editor is reopened after a commit", async () => {
+    await setupCalibratedLinearDimension();
+    const input = await openLabelEditorAt(200, 152);
+    fireEvent.change(input, { target: { value: "150" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    API.setSelectedElements([getLinearDim()]);
+    const reopened = await openLabelEditorAt(250, 152);
+
+    expect(reopened.value).toBe("150.0");
+  });
+
   it("keeps the first point and axis of a linear dimension when committing an inline length edit", async () => {
     await setupCalibratedLinearDimension();
     const input = await openLabelEditorAt(200, 152);

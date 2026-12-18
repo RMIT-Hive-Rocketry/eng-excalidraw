@@ -697,4 +697,62 @@ describe("wire/pipe junction dots", () => {
       ]),
     ).toHaveLength(0);
   });
+
+  it("invalidates the cache when a visible style sibling is added to a previously unstyled symbol port group", () => {
+    const ports = makeThreeCoincidentPorts(200, 200, {
+      withSibling: false,
+    });
+
+    const first = computeWireJunctionDots(portElements(ports));
+    expect(first).toHaveLength(1);
+    expect(first[0].strokeColor).toBe("#1e1e1e");
+    expect(first[0].radius).toBeCloseTo(4.5, 4);
+    expect(computeWireJunctionDots(portElements(ports))).toBe(first);
+
+    const sibling = newLinearElement({
+      type: "line",
+      x: 180,
+      y: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(20, 0)],
+      strokeColor: "#d9480f",
+      strokeWidth: 4,
+      groupIds: [ports[0].port.groupIds[0]],
+    });
+
+    const afterSiblingAdded = computeWireJunctionDots([
+      ...portElements(ports),
+      sibling,
+    ]);
+    expect(afterSiblingAdded).not.toBe(first);
+    expect(afterSiblingAdded[0].strokeColor).toBe("#d9480f");
+    expect(afterSiblingAdded[0].radius).toBeCloseTo(7.5, 4);
+  });
+
+  it("invalidates the cache when a transparent symbol sibling becomes visible", () => {
+    const ports = makeThreeCoincidentPorts(200, 200, {
+      strokeColor: "transparent",
+      strokeWidth: 2,
+    });
+
+    const first = computeWireJunctionDots(portElements(ports));
+    expect(first[0].strokeColor).toBe("#1e1e1e");
+
+    const mutableSibling = ports[0].sibling! as NonNullable<
+      ReturnType<typeof makeSymbolPort>["sibling"]
+    > & {
+      strokeColor: string;
+      strokeWidth: number;
+      version: number;
+      versionNonce: number;
+    };
+    mutableSibling.strokeColor = "#0b57d0";
+    mutableSibling.strokeWidth = 3;
+    mutableSibling.version += 1;
+    mutableSibling.versionNonce += 1;
+
+    const afterVisible = computeWireJunctionDots(portElements(ports));
+    expect(afterVisible).not.toBe(first);
+    expect(afterVisible[0].strokeColor).toBe("#0b57d0");
+    expect(afterVisible[0].radius).toBeCloseTo(6, 4);
+  });
 });

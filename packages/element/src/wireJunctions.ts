@@ -129,7 +129,7 @@ interface CachedElementEntry {
 
 interface CachedStyleEntry {
   groupId: string;
-  element: ExcalidrawElement;
+  element: ExcalidrawElement | null;
   version: number;
   versionNonce: number;
 }
@@ -228,12 +228,12 @@ export const computeWireJunctionDots = (
   if (matchesPrev && prev && trackedCount === prevTracked!.length) {
     let stylesMatch = true;
     for (const styleEntry of prev.styleEntries) {
-      const cur = groupStyleMap?.get(styleEntry.groupId);
+      const cur = groupStyleMap?.get(styleEntry.groupId) ?? null;
       if (
-        !cur ||
         cur !== styleEntry.element ||
-        cur.version !== styleEntry.version ||
-        cur.versionNonce !== styleEntry.versionNonce
+        (cur !== null &&
+          (cur.version !== styleEntry.version ||
+            cur.versionNonce !== styleEntry.versionNonce))
       ) {
         stylesMatch = false;
         break;
@@ -256,12 +256,12 @@ export const computeWireJunctionDots = (
     if (getEngineeringData(el)?.kind === "symbol_port") {
       const groupId = el.groupIds[0];
       const styleEl = groupId ? groupStyleMap?.get(groupId) : undefined;
-      if (groupId && styleEl && !styleEntriesMap.has(groupId)) {
+      if (groupId && !styleEntriesMap.has(groupId)) {
         styleEntriesMap.set(groupId, {
           groupId,
-          element: styleEl,
-          version: styleEl.version,
-          versionNonce: styleEl.versionNonce,
+          element: styleEl ?? null,
+          version: styleEl?.version ?? 0,
+          versionNonce: styleEl?.versionNonce ?? 0,
         });
       }
       const strokeColor = styleEl

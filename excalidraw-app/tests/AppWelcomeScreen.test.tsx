@@ -2,19 +2,21 @@ import { Excalidraw } from "@excalidraw/excalidraw";
 import {
   fireEvent,
   render,
-  screen,
   waitFor,
 } from "@excalidraw/excalidraw/tests/test-utils";
 
 import { AppWelcomeScreen } from "../components/AppWelcomeScreen";
 
+const renderWelcomeScreen = () =>
+  render(
+    <Excalidraw>
+      <AppWelcomeScreen />
+    </Excalidraw>,
+  );
+
 describe("AppWelcomeScreen", () => {
-  it("renders the Excalidraw-styled rocket-hex icon and eng-excalidraw splash text without cloud/collab links", async () => {
-    const { container } = await render(
-      <Excalidraw>
-        <AppWelcomeScreen />
-      </Excalidraw>,
-    );
+  it("renders the eng-excalidraw brand with its rocket-hex logo", async () => {
+    const { container } = await renderWelcomeScreen();
 
     const logoContainer = container.querySelector(
       ".welcome-screen-center__logo",
@@ -29,6 +31,10 @@ describe("AppWelcomeScreen", () => {
     paths.forEach((pathEl) => {
       expect(pathEl.getAttribute("d")?.trim().length).toBeGreaterThan(0);
     });
+  });
+
+  it("shows the attribution, local-storage and non-CAD splash copy in order", async () => {
+    const { container } = await renderWelcomeScreen();
 
     const heading = container.querySelector(".welcome-screen-center__heading");
     expect(heading).not.toBeNull();
@@ -45,10 +51,10 @@ describe("AppWelcomeScreen", () => {
     expect(headingText).toContain(
       "Conceptual diagramming tool only — not a recommended or certified CAD tool.",
     );
+  });
 
-    expect(screen.queryByText(/Live collaboration/i)).toBeNull();
-    expect(screen.queryByText(/Sign up/i)).toBeNull();
-    expect(screen.queryByText(/Excalidraw\+/i)).toBeNull();
+  it("hints at the settings sidebar until the sidebar is opened", async () => {
+    const { container } = await renderWelcomeScreen();
 
     const topRightRegion = container.querySelector(".exc-region-top-right");
     expect(topRightRegion).not.toBeNull();

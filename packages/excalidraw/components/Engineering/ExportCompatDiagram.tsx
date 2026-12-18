@@ -351,6 +351,19 @@ export const ExportCompatDiagram = () => {
           </p>
         </div>
       </div>
+
+      <p
+        className="engineering-export-compat__caveat"
+        data-testid="engineering-export-compat-caveat"
+      >
+        <strong>Round-trip note:</strong> Reopening a saved{" "}
+        <code>.excalidraw</code> file directly in{" "}
+        <strong>eng-excalidraw</strong> is lossless. If you edit and re-save it
+        in standard Excalidraw, changes to baked engineering objects won&apos;t
+        sync back (reopening restores the original live snapshot unless the
+        baked group is ungrouped or deleted), and drawing-level engineering
+        settings (scale, grid mode, and balloon counter/style) will be dropped.
+      </p>
     </section>
   );
 };

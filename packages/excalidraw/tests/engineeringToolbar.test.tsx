@@ -432,6 +432,13 @@ describe("Engineering toolbar, sidebar, LaTeX & symbol picker", () => {
         name: "Baked grouped primitives in standard Excalidraw",
       }),
     ).toBeTruthy();
+
+    const caveat = screen.getByTestId("engineering-export-compat-caveat");
+    expect(caveat.textContent).toContain("Round-trip note:");
+    expect(caveat.textContent).toContain("lossless");
+    expect(caveat.textContent).toContain(
+      "drawing-level engineering settings",
+    );
   });
 
   it("shows bottom-canvas HintViewer hints for all engineering tools", async () => {

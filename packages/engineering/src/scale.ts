@@ -108,67 +108,36 @@ export const parseCloudflareTraceCountry = (
   return code;
 };
 
-const measureCssUnitRatio = (
-  widthStyle: string,
-  divisor: number,
-  fallback: number,
-  doc?: Document,
-): number => {
-  const targetDoc =
-    doc ?? (typeof document !== "undefined" ? document : undefined);
-  if (targetDoc?.body) {
-    try {
-      const probe = targetDoc.createElement("div");
-      probe.style.cssText = `position:absolute;left:-9999px;top:-9999px;width:${widthStyle};height:0;visibility:hidden;pointer-events:none;`;
-      targetDoc.body.appendChild(probe);
-      const measuredPx = probe.getBoundingClientRect().width;
-      probe.remove();
-      if (Number.isFinite(measuredPx) && measuredPx > 0) {
-        return Math.round((measuredPx / divisor) * 100) / 100;
-      }
-    } catch {
-      // Fall back to CSS reference ratio in non-DOM environments
-    }
-  }
-  return fallback;
-};
+/**
+ * Returns the grid-aligned default CSS pixels per millimeter derived from the
+ * CSS reference pixel ratio (96 DPI -> 96/25.4 px/mm, snapped to a whole-number
+ * `20 px` minor grid step: 4 px/mm = 5 mm minor / 25 mm major grid).
+ */
+export const estimateScreenPixelsPerMm = (_doc?: Document): number =>
+  DEFAULT_SCREEN_PIXELS_PER_MM;
 
 /**
- * Estimates the physical CSS pixels per millimeter of the active display using
- * CSS `mm` unit sizing and rounds to a whole-number `20 px` minor grid step
- * (falling back to 96 DPI -> 4 px/mm = 5 mm minor / 25 mm major grid).
+ * Returns the grid-aligned default CSS pixels per inch derived from the CSS
+ * reference pixel ratio (96 DPI -> 96 px/in, snapped to a whole-number
+ * `100 px` bold major grid step: 100 px/in = 0.2 in minor / 1 in major grid).
  */
-export const estimateScreenPixelsPerMm = (doc?: Document): number =>
-  snapPixelsPerUnitToNiceGrid(
-    measureCssUnitRatio("100mm", 100, CSS_PIXELS_PER_MM, doc),
-    DEFAULT_GRID_MINOR_PX,
-  );
-
-/**
- * Estimates the physical CSS pixels per inch of the active display using CSS
- * `in` unit sizing and rounds to a whole-number `100 px` bold major grid step
- * (falling back to 96 DPI -> 100 px/in = 0.2 in minor / 1 in major grid).
- */
-export const estimateScreenPixelsPerInch = (doc?: Document): number =>
-  snapPixelsPerUnitToNiceGrid(
-    measureCssUnitRatio("10in", 10, CSS_PIXELS_PER_INCH, doc),
-    DEFAULT_GRID_MAJOR_PX,
-  );
+export const estimateScreenPixelsPerInch = (_doc?: Document): number =>
+  DEFAULT_SCREEN_PIXELS_PER_INCH;
 
 export const getEstimatedScreenDrawingScale = (
-  doc?: Document,
+  _doc?: Document,
   system: MeasurementSystem = "metric",
 ): DrawingScaleConfig =>
   system === "imperial"
     ? {
-        pixelsPerUnit: estimateScreenPixelsPerInch(doc),
+        pixelsPerUnit: DEFAULT_SCREEN_PIXELS_PER_INCH,
         unit: "in",
         precision: 2,
         showScaleBar: false,
       }
     : {
         ...DEFAULT_DRAWING_SCALE,
-        pixelsPerUnit: estimateScreenPixelsPerMm(doc),
+        pixelsPerUnit: DEFAULT_SCREEN_PIXELS_PER_MM,
       };
 
 export const isDrawingScaleCalibrated = (scale?: DrawingScaleConfig): boolean =>

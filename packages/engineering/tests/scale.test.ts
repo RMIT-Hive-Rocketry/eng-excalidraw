@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   computeScaleBarSpec,
@@ -79,6 +79,26 @@ describe("scale & units", () => {
     expect(getEstimatedScreenDrawingScale(undefined)).toEqual(
       DEFAULT_DRAWING_SCALE,
     );
+
+    const createElement = vi.fn();
+    const appendChild = vi.fn();
+    const mockDoc = {
+      body: { appendChild },
+      createElement,
+    } as unknown as Document;
+    expect(estimateScreenPixelsPerMm(mockDoc)).toBe(4);
+    expect(estimateScreenPixelsPerInch(mockDoc)).toBe(100);
+    expect(getEstimatedScreenDrawingScale(mockDoc, "metric")).toEqual(
+      DEFAULT_DRAWING_SCALE,
+    );
+    expect(getEstimatedScreenDrawingScale(mockDoc, "imperial")).toEqual({
+      pixelsPerUnit: 100,
+      unit: "in",
+      precision: 2,
+      showScaleBar: false,
+    });
+    expect(createElement).not.toHaveBeenCalled();
+    expect(appendChild).not.toHaveBeenCalled();
     expect(snapPixelsPerUnitToNiceGrid(3.78, 20)).toBe(4);
     expect(snapPixelsPerUnitToNiceGrid(7.56, 20)).toBe(10);
     expect(snapPixelsPerUnitToNiceGrid(1.89, 20)).toBe(2);

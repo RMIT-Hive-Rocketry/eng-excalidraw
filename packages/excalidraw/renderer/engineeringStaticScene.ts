@@ -206,6 +206,115 @@ const strokeIsometricGrid = (
   context.restore();
 };
 
+interface PolarArcBounds {
+  readonly startAngle: number;
+  readonly endAngle: number;
+  readonly startCos: number;
+  readonly startSin: number;
+}
+
+const FULL_CIRCLE_ARC_BOUNDS: PolarArcBounds = {
+  startAngle: 0,
+  endAngle: Math.PI * 2,
+  startCos: 1,
+  startSin: 0,
+};
+
+const normalizeAngleDelta = (angle: number): number => {
+  let delta = angle;
+  while (delta <= -Math.PI) {
+    delta += Math.PI * 2;
+  }
+  while (delta > Math.PI) {
+    delta -= Math.PI * 2;
+  }
+  return delta;
+};
+
+const getVisiblePolarArcBounds = (
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  minRadius: number,
+  strokePadding: number,
+): PolarArcBounds => {
+  if (minRadius === 0) {
+    return FULL_CIRCLE_ARC_BOUNDS;
+  }
+
+  // Since the origin is strictly outside the viewport rectangle, the viewport
+  // subtends less than π radians around its center angle. Measuring corner
+  // deltas relative to centerAngle handles the ±π wraparound seam seamlessly.
+  const centerAngle = Math.atan2((top + bottom) / 2, (left + right) / 2);
+  let minDelta = Infinity;
+  let maxDelta = -Infinity;
+
+  for (const x of [left, right]) {
+    for (const y of [top, bottom]) {
+      const delta = normalizeAngleDelta(Math.atan2(y, x) - centerAngle);
+      if (delta < minDelta) {
+        minDelta = delta;
+      }
+      if (delta > maxDelta) {
+        maxDelta = delta;
+      }
+    }
+  }
+
+  const anglePad = strokePadding / Math.max(minRadius, 1);
+  if (maxDelta - minDelta + 2 * anglePad >= Math.PI * 2) {
+    return FULL_CIRCLE_ARC_BOUNDS;
+  }
+
+  const startAngle = centerAngle + minDelta - anglePad;
+  const endAngle = centerAngle + maxDelta + anglePad;
+  return {
+    startAngle,
+    endAngle,
+    startCos: Math.cos(startAngle),
+    startSin: Math.sin(startAngle),
+  };
+};
+
+// Liang–Barsky slab test clipping a line through the origin with unit direction
+// (cos, sin) against [minX, maxX] × [minY, maxY].
+const clipDiameterToRect = (
+  cos: number,
+  sin: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+): readonly [number, number] | null => {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+
+  if (Math.abs(cos) < 1e-12) {
+    if (0 < minX || 0 > maxX) {
+      return null;
+    }
+  } else {
+    const tx1 = minX / cos;
+    const tx2 = maxX / cos;
+    tMin = Math.max(tMin, Math.min(tx1, tx2));
+    tMax = Math.min(tMax, Math.max(tx1, tx2));
+  }
+
+  if (Math.abs(sin) < 1e-12) {
+    if (0 < minY || 0 > maxY) {
+      return null;
+    }
+  } else {
+    const ty1 = minY / sin;
+    const ty2 = maxY / sin;
+    tMin = Math.max(tMin, Math.min(ty1, ty2));
+    tMax = Math.min(tMax, Math.max(ty1, ty2));
+  }
+
+  return tMin < tMax ? [tMin, tMax] : null;
+};
+
 const strokePolarGrid = (
   context: CanvasRenderingContext2D,
   gridSize: number,
@@ -248,7 +357,19 @@ const strokePolarGrid = (
   const hasBoldRings = gridStep > 1;
   const startRing = Math.max(1, Math.floor(minRadius / gridSize));
   const endRing = Math.ceil(maxRadius / gridSize) + 1;
-  const rayLength = maxRadius + gridSize;
+  const strokePadding = boldWidth * 2;
+  const arcBounds = getVisiblePolarArcBounds(
+    left,
+    top,
+    right,
+    bottom,
+    minRadius,
+    strokePadding,
+  );
+  const clipMinX = left - strokePadding;
+  const clipMaxX = right + strokePadding;
+  const clipMinY = top - strokePadding;
+  const clipMaxY = bottom + strokePadding;
 
   context.save();
   context.translate(scrollX, scrollY);
@@ -256,6 +377,7 @@ const strokePolarGrid = (
   // Batch directly on the 2D context instead of `new Path2D()` because
   // Excalidraw supports headless host environments without global `Path2D`.
   // Pass 1: thin/regular rings + diameters.
+  let hasThin = false;
   context.beginPath();
   context.lineWidth = thinWidth;
   context.strokeStyle = colors.regular;
@@ -268,8 +390,9 @@ const strokePolarGrid = (
       const r = k * gridSize;
       // Canvas 2D connects the previous subpath's endpoint to the start of a
       // new `arc()` with a straight line unless we explicitly `moveTo` first.
-      context.moveTo(r, 0);
-      context.arc(0, 0, r, 0, Math.PI * 2);
+      context.moveTo(r * arcBounds.startCos, r * arcBounds.startSin);
+      context.arc(0, 0, r, arcBounds.startAngle, arcBounds.endAngle);
+      hasThin = true;
     }
   }
 
@@ -277,14 +400,28 @@ const strokePolarGrid = (
     if (diameter.isBold) {
       continue;
     }
-    const dx = diameter.cos * rayLength;
-    const dy = diameter.sin * rayLength;
-    context.moveTo(-dx, -dy);
-    context.lineTo(dx, dy);
+    const clipped = clipDiameterToRect(
+      diameter.cos,
+      diameter.sin,
+      clipMinX,
+      clipMaxX,
+      clipMinY,
+      clipMaxY,
+    );
+    if (!clipped) {
+      continue;
+    }
+    const [tMin, tMax] = clipped;
+    context.moveTo(diameter.cos * tMin, diameter.sin * tMin);
+    context.lineTo(diameter.cos * tMax, diameter.sin * tMax);
+    hasThin = true;
   }
-  context.stroke();
+  if (hasThin) {
+    context.stroke();
+  }
 
   // Pass 2: bold/major rings + diameters.
+  let hasBold = false;
   context.beginPath();
   context.lineWidth = boldWidth;
   context.strokeStyle = colors.bold;
@@ -297,8 +434,9 @@ const strokePolarGrid = (
     ) {
       const r = k * gridSize;
       // Explicitly start a new subpath so Canvas does not connect rings.
-      context.moveTo(r, 0);
-      context.arc(0, 0, r, 0, Math.PI * 2);
+      context.moveTo(r * arcBounds.startCos, r * arcBounds.startSin);
+      context.arc(0, 0, r, arcBounds.startAngle, arcBounds.endAngle);
+      hasBold = true;
     }
   }
 
@@ -306,12 +444,25 @@ const strokePolarGrid = (
     if (!diameter.isBold) {
       continue;
     }
-    const dx = diameter.cos * rayLength;
-    const dy = diameter.sin * rayLength;
-    context.moveTo(-dx, -dy);
-    context.lineTo(dx, dy);
+    const clipped = clipDiameterToRect(
+      diameter.cos,
+      diameter.sin,
+      clipMinX,
+      clipMaxX,
+      clipMinY,
+      clipMaxY,
+    );
+    if (!clipped) {
+      continue;
+    }
+    const [tMin, tMax] = clipped;
+    context.moveTo(diameter.cos * tMin, diameter.sin * tMin);
+    context.lineTo(diameter.cos * tMax, diameter.sin * tMax);
+    hasBold = true;
   }
-  context.stroke();
+  if (hasBold) {
+    context.stroke();
+  }
 
   context.restore();
 };

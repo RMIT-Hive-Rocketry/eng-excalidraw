@@ -26,4 +26,4 @@ Pre-fill the Mermaid import preview dialog without overwriting your existing can
 - **Inline Mermaid**: `https://eng-excalidraw.hiverocketry.com/#mermaid=<URL-encoded or base64 Mermaid>` (plain `encodeURIComponent`, `base64:<...>`, or URL-safe base64 up to 50 KB)
 - **Remote `.mmd` file**: `https://eng-excalidraw.hiverocketry.com/#mermaidUrl=<URL-encoded https://... .mmd URL>` (requires CORS access from the browser)
 
-See [`https://eng-excalidraw.hiverocketry.com/llms.txt`](https://eng-excalidraw.hiverocketry.com/llms.txt) for the full symbol ID and prefix reference.
+See [`https://eng-excalidraw.hiverocketry.com/llms-full.txt`](https://eng-excalidraw.hiverocketry.com/llms-full.txt) for the full symbol ID and prefix reference (or [`llms.txt`](https://eng-excalidraw.hiverocketry.com/llms.txt) for the concise index).

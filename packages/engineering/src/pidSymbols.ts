@@ -3,7 +3,7 @@ import type {
   SchematicSymbolPrimitive,
 } from "./types";
 
-// Keep `public/llms.txt` (and `docs/mermaid-pid.md` if applicable) in sync
+// Keep `public/llms.txt`, `public/llms-full.txt` (and `docs/mermaid-pid.md` if applicable) in sync
 // when adding, renaming, or removing P&ID symbols, categories, or ISO
 // designator prefixes.
 export type PidSymbolId =

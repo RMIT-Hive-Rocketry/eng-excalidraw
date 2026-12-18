@@ -86,7 +86,24 @@ const CursorCoordsReadout = ({
     ctx.fillText(nextText, style.width / 2, style.height / 2 + 0.5);
   }, [app]);
 
-  const syncCanvasStyleAndDraw = useCallback(() => {
+  const flushPendingDraw = useCallback(() => {
+    rafIdRef.current = null;
+    drawText();
+  }, [drawText]);
+
+  const scheduleDraw = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      return;
+    }
+    rafIdRef.current = app.ownerWindow.requestAnimationFrame(flushPendingDraw);
+  }, [app, flushPendingDraw]);
+
+  useEffect(() => {
+    if (rafIdRef.current !== null) {
+      app.ownerWindow.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) {
       return;
@@ -122,27 +139,7 @@ const CursorCoordsReadout = ({
     styleRef.current = { width: cssWidth, height: cssHeight };
     lastTextRef.current = null;
     drawText();
-  }, [app, drawText]);
-
-  const flushPendingDraw = useCallback(() => {
-    rafIdRef.current = null;
-    drawText();
-  }, [drawText]);
-
-  const scheduleDraw = useCallback(() => {
-    if (rafIdRef.current !== null) {
-      return;
-    }
-    rafIdRef.current = app.ownerWindow.requestAnimationFrame(flushPendingDraw);
-  }, [app, flushPendingDraw]);
-
-  useEffect(() => {
-    if (rafIdRef.current !== null) {
-      app.ownerWindow.cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
-    }
-    syncCanvasStyleAndDraw();
-  }, [app, theme, syncCanvasStyleAndDraw]);
+  }, [app, theme, drawText]);
 
   useEffect(() => {
     const unsubscribe = app.engineering.subscribeCursor(scheduleDraw);

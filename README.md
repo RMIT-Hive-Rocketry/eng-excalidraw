@@ -11,11 +11,12 @@
 
 An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools.
 
->[!INFO]
+>[!IMPORTANT]
 > Go to website: [here]([eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com))
 
 <!-- prettier-ignore -->
 > [!NOTE]
+> This project is maintained on a best-effort basis. Issues and pull requests are welcome, but there is no SLA or guaranteed response time.
 > `eng-excalidraw` is a conceptual diagramming tool — it is **not** a recommended or certified CAD tool and should not be used for manufacturing drawings or safety-critical engineering sign-off.
 
 ![eng-excalidraw superset overview highlighting the Engineering tools menu, pinnable symbol palettes, drafting sidebar, bottom status bar with live coordinates, and on-canvas dimensions, schematics, and LaTeX over dimmed stock Excalidraw](docs/images/superset-overview.png)

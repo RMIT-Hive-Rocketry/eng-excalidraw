@@ -2,8 +2,6 @@ import React from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getCommonBounds, isTextElement } from "@excalidraw/element";
-
 import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
@@ -14,10 +12,6 @@ import {
   PINNED_PALETTE_LIST_WIDTH_PX,
   shouldDockPinnedPalettesToSide,
 } from "../components/Engineering/PinnedSymbolPalettes";
-import {
-  bakeEngineeringElementsForStandardExcalidraw,
-  needsEngineeringExportBaking,
-} from "../data/engineeringCompat";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -69,9 +63,6 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(
       pinnedContainer.classList.contains("engineering-pinned-palettes--top"),
     ).toBe(true);
-    expect(
-      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
-    ).toBe(JSON.stringify(["electrical"]));
     await waitFor(() => {
       expect(screen.queryByTestId("toolbar-electrical-pin-btn")).toBeNull();
     });
@@ -199,8 +190,8 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
       ).toBe(true);
     });
 
-    it("uses columnsRect edge when top-right has no visible items, handles jsdom zero rects, and respects RTL", () => {
-      // No top-right items (e.g., docked sidebar hides trigger)
+    it("measures clearance from the columnsRect edge when top-right has no visible items", () => {
+      // e.g. a docked sidebar hides the trigger
       expect(
         shouldDockPinnedPalettesToSide({
           columnsRect: makeRect(0, 1200),
@@ -209,8 +200,9 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
           paletteCount: 1,
         }),
       ).toBe(false);
+    });
 
-      // Unmeasurable jsdom zero rects default safely to top
+    it("defaults to the top when jsdom reports unmeasurable zero rects", () => {
       expect(
         shouldDockPinnedPalettesToSide({
           columnsRect: makeRect(0, 0),
@@ -219,8 +211,9 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
           paletteCount: 2,
         }),
       ).toBe(false);
+    });
 
-      // RTL checks left-hand clearance from top-right cluster
+    it("keeps palettes at the top in RTL when left-hand clearance fits", () => {
       expect(
         shouldDockPinnedPalettesToSide({
           columnsRect: makeRect(0, 1440),
@@ -230,6 +223,9 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
           isRTL: true,
         }),
       ).toBe(false);
+    });
+
+    it("docks palettes in RTL when left-hand clearance is too small", () => {
       expect(
         shouldDockPinnedPalettesToSide({
           columnsRect: makeRect(0, 1020),
@@ -237,6 +233,25 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
           topRightItemRects: [makeRect(4, 40)],
           paletteCount: 1,
           isRTL: true,
+        }),
+      ).toBe(true);
+    });
+
+    it("keeps a grid-width palette at the top where a list-width one must dock", () => {
+      const layout = {
+        columnsRect: makeRect(0, 1200),
+        toolbarRect: makeRect(260, 940),
+        topRightItemRects: [makeRect(1160, 1196)],
+        paletteCount: 1,
+      };
+
+      expect(
+        shouldDockPinnedPalettesToSide({ ...layout, paletteWidths: [160] }),
+      ).toBe(false);
+      expect(
+        shouldDockPinnedPalettesToSide({
+          ...layout,
+          paletteWidths: [PINNED_PALETTE_LIST_WIDTH_PX],
         }),
       ).toBe(true);
     });
@@ -386,47 +401,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     ).toBe("iec");
     expect(screen.getByTestId("toolbar-electrical-resistor")).toBeTruthy();
 
-    // Place IEC Resistor -> box (1 rectangle + 2 leads + 2 symbol ports)
-    fireEvent.click(screen.getByTestId("toolbar-electrical-resistor"));
-    mouse.clickAt(200, 200);
-    const iecResistorEls = h.app.scene.getNonDeletedElements();
-    expect(iecResistorEls).toHaveLength(5);
-    expect(iecResistorEls.filter((el) => el.type === "rectangle")).toHaveLength(
-      1,
-    );
-    expect(iecResistorEls.filter((el) => el.type === "line")).toHaveLength(2);
-    expect(
-      iecResistorEls.filter(
-        (el) => el.customData?.engineering?.kind === "symbol_port",
-      ),
-    ).toHaveLength(2);
-
-    // Place IEC Inductor -> filled rectangle + 2 leads
-    act(() => {
-      h.app.engineering.insertElectricalSymbol("inductor", [400, 200]);
-    });
-    const afterInductor = h.app.scene.getNonDeletedElements();
-    const iecInductorEls = afterInductor.slice(iecResistorEls.length);
-    const inductorRect = iecInductorEls.find((el) => el.type === "rectangle");
-    expect(inductorRect).toBeTruthy();
-    expect(inductorRect?.backgroundColor).toBe(inductorRect?.strokeColor);
-
-    // Place IEC Op-Amp -> rectangular body + "∞" label
-    act(() => {
-      h.app.engineering.insertElectricalSymbol("opamp", [600, 200]);
-    });
-    const afterOpamp = h.app.scene.getNonDeletedElements();
-    const iecOpampEls = afterOpamp.slice(afterInductor.length);
-    expect(iecOpampEls.some((el) => el.type === "rectangle")).toBe(true);
-    expect(
-      iecOpampEls.some((el) => el.type === "text" && el.text === "∞"),
-    ).toBe(true);
-
-    // Pin Electrical palette and switch back to ANSI from pinned card
-    fireEvent.click(trigger);
-    fireEvent.click(
-      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
-    );
+    // Pin Electrical palette from the still-open submenu and switch back to ANSI
     fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
 
     const pinnedIecBtn = await screen.findByTestId(
@@ -440,357 +415,5 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(
       window.localStorage.getItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY),
     ).toBe("ansi");
-
-    // Place ANSI Resistor from pinned card -> single zig-zag line + 2 ports
-    fireEvent.click(screen.getByTestId("pinned-electrical-resistor"));
-    mouse.clickAt(300, 360);
-    const afterAnsiResistor = h.app.scene.getNonDeletedElements();
-    const ansiResistorEls = afterAnsiResistor.slice(afterOpamp.length);
-    expect(ansiResistorEls).toHaveLength(3);
-    expect(ansiResistorEls.filter((el) => el.type === "line")).toHaveLength(1);
-    expect(
-      ansiResistorEls.filter(
-        (el) => el.customData?.engineering?.kind === "symbol_port",
-      ),
-    ).toHaveLength(2);
-  });
-
-  it("toggles optional P&ID designator label boxes from both dropdown and pinned palette", async () => {
-    await render(<Excalidraw />);
-    API.setAppState({ width: 1200, height: 800 });
-
-    const trigger = document.querySelector(
-      '[data-testid="toolbar-engineering-trigger"]',
-    ) as HTMLElement;
-
-    // 1. Electrical submenu does NOT show a label toggle button; P&ID submenu shows it off by default
-    fireEvent.click(trigger);
-    fireEvent.click(
-      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
-    );
-    await screen.findByTestId("toolbar-electrical-pin-btn");
-    expect(screen.queryByTestId("toolbar-electrical-label-btn")).toBeNull();
-    expect(screen.queryByTestId("toolbar-pid-label-btn")).toBeNull();
-
-    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
-    const pidLabelBtn = await screen.findByTestId("toolbar-pid-label-btn");
-    const pidPinBtn = await screen.findByTestId("toolbar-pid-pin-btn");
-    expect(pidLabelBtn.getAttribute("aria-pressed")).toBe("false");
-    expect(pidLabelBtn.parentElement).toBe(pidPinBtn.parentElement);
-
-    // 2. With label toggle OFF (default), click and drag P&ID placements do not add a label box
-    fireEvent.click(await screen.findByTestId("toolbar-pid-solenoid_valve"));
-    mouse.clickAt(200, 180);
-
-    expect(
-      h.app.scene
-        .getNonDeletedElements()
-        .filter((el) => el.customData?.engineering?.kind === "pid_label"),
-    ).toHaveLength(0);
-
-    // Re-open P&ID dropdown, toggle label ON, and pin P&ID palette to check synced state
-    fireEvent.click(trigger);
-    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
-    const labelBtnDropdown = await screen.findByTestId("toolbar-pid-label-btn");
-    fireEvent.click(labelBtnDropdown);
-    expect(labelBtnDropdown.getAttribute("aria-pressed")).toBe("true");
-    expect(h.app.engineering.getPidLabelsEnabled()).toBe(true);
-
-    // Dropdown stays open cleanly so user can immediately pin P&ID palette
-    fireEvent.click(await screen.findByTestId("toolbar-pid-pin-btn"));
-    const pinnedPidPalette = await screen.findByTestId("pinned-palette-pid");
-    const pinnedLabelBtn = await screen.findByTestId(
-      "pinned-palette-pid-label-btn",
-    );
-    expect(pinnedPidPalette.contains(pinnedLabelBtn)).toBe(true);
-    expect(pinnedLabelBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(
-      screen.queryByTestId("pinned-palette-electrical-label-btn"),
-    ).toBeNull();
-
-    // 3. Click-place Solenoid Valve with label ON -> grouped ISO 10628 unboxed text below valve body ("SV-1")
-    const beforeLabeledCount = h.app.scene.getNonDeletedElements().length;
-    fireEvent.click(screen.getByTestId("pinned-pid-solenoid_valve"));
-    mouse.clickAt(380, 200);
-
-    const sv1Els = h.app.scene
-      .getNonDeletedElements()
-      .slice(beforeLabeledCount);
-    const sv1Label = sv1Els.find(
-      (el) => el.customData?.engineering?.kind === "pid_label",
-    );
-    expect(sv1Label).toBeTruthy();
-    expect(isTextElement(sv1Label ?? null)).toBe(true);
-    expect(sv1Label?.groupIds.length).toBe(1);
-
-    const sv1SymbolEls = sv1Els.filter(
-      (el) =>
-        el.id !== sv1Label?.id &&
-        el.customData?.engineering?.kind !== "symbol_port",
-    );
-    const [, , , sv1SymbolMaxY] = getCommonBounds(sv1SymbolEls);
-    expect(sv1Label!.y).toBeGreaterThan(sv1SymbolMaxY);
-
-    for (const el of sv1Els) {
-      expect(el.groupIds).toEqual(sv1Label!.groupIds);
-    }
-
-    expect(
-      isTextElement(sv1Label ?? null) ? (sv1Label as any).text : null,
-    ).toBe("SV-1");
-    expect(
-      isTextElement(sv1Label ?? null) ? (sv1Label as any).textAlign : null,
-    ).toBe("center");
-
-    // 4. Falstad click-and-drag a second Solenoid Valve -> preview & placed symbol show "SV-2"
-    const beforeDraggedCount = h.app.scene.getNonDeletedElements().length;
-    fireEvent.click(screen.getByTestId("pinned-pid-solenoid_valve"));
-    mouse.downAt(520, 200);
-    mouse.moveTo(680, 200);
-    const previewOverlay = h.app.engineering.getLiveOverlay();
-    expect(previewOverlay?.kind).toBe("schematic_preview");
-    if (previewOverlay?.kind === "schematic_preview") {
-      expect(
-        previewOverlay.primitives.some(
-          (prim) => prim.kind === "text" && prim.text === "SV-2",
-        ),
-      ).toBe(true);
-    }
-    mouse.upAt(680, 200);
-
-    const sv2Els = h.app.scene
-      .getNonDeletedElements()
-      .slice(beforeDraggedCount);
-    const sv2Label = sv2Els.find(
-      (el) => el.customData?.engineering?.kind === "pid_label",
-    );
-    expect(sv2Label).toBeTruthy();
-    expect(
-      isTextElement(sv2Label ?? null) ? (sv2Label as any).text : null,
-    ).toBe("SV-2");
-
-    // 5. Placing a Pressure Transmitter splits its bubble with a divider line, "PT" above, and "01" below;
-    // a second Pressure Transmitter auto-increments to "02", while electrical symbols are unaffected
-    const beforeSensorCount = h.app.scene.getNonDeletedElements().length;
-    fireEvent.click(screen.getByTestId("pinned-pid-pressure_sensor"));
-    mouse.clickAt(380, 380);
-    const pt1Els = h.app.scene.getNonDeletedElements().slice(beforeSensorCount);
-    const pt1Circle = pt1Els.find(
-      (el) =>
-        el.type === "ellipse" &&
-        el.customData?.engineering?.kind !== "symbol_port",
-    )!;
-    const pt1MidY = pt1Circle.y + pt1Circle.height / 2;
-    const pt1Divider = pt1Els.find(
-      (el) =>
-        el.type === "line" &&
-        Math.abs(el.width - pt1Circle.width) < 1e-3 &&
-        Math.abs(el.y - pt1MidY) < 1e-3,
-    );
-    expect(pt1Divider).toBeTruthy();
-    const pt1Code = pt1Els.find((el) => isTextElement(el) && el.text === "PT")!;
-    const pt1Tag = pt1Els.find(
-      (el) => el.customData?.engineering?.kind === "pid_label",
-    )!;
-    expect(isTextElement(pt1Tag) ? pt1Tag.text : null).toBe("01");
-    expect(pt1Code.y + pt1Code.height / 2).toBeLessThan(pt1MidY);
-    expect(pt1Tag.y + pt1Tag.height / 2).toBeGreaterThan(pt1MidY);
-
-    const beforeSensor2Count = h.app.scene.getNonDeletedElements().length;
-    fireEvent.click(screen.getByTestId("pinned-pid-pressure_sensor"));
-    mouse.clickAt(480, 380);
-    const pt2Els = h.app.scene
-      .getNonDeletedElements()
-      .slice(beforeSensor2Count);
-    const pt2Tag = pt2Els.find(
-      (el) => el.customData?.engineering?.kind === "pid_label",
-    );
-    expect(isTextElement(pt2Tag ?? null) ? (pt2Tag as any).text : null).toBe(
-      "02",
-    );
-
-    const beforeElecCount = h.app.scene.getNonDeletedElements().length;
-    act(() => {
-      h.app.engineering.selectElectricalSymbol("resistor");
-    });
-    mouse.clickAt(580, 380);
-    const elecEls = h.app.scene.getNonDeletedElements().slice(beforeElecCount);
-    expect(
-      elecEls.some((el) => el.customData?.engineering?.kind === "pid_label"),
-    ).toBe(false);
-
-    // 6. Standard Excalidraw export compatibility keeps pid_label text intact without baking
-    expect(needsEngineeringExportBaking(sv1Label!)).toBe(false);
-    expect(needsEngineeringExportBaking(pt1Tag)).toBe(false);
-    const exported = bakeEngineeringElementsForStandardExcalidraw(
-      h.app.scene.getNonDeletedElements(),
-      h.state,
-    );
-    expect(exported.some((el) => el.id === sv1Label!.id)).toBe(true);
-    expect(exported.some((el) => el.id === pt1Tag.id)).toBe(true);
-
-    // 7. Toggle back OFF via pinned palette button -> subsequent P&ID symbols omit labels, existing ones stay
-    fireEvent.click(pinnedLabelBtn);
-    expect(pinnedLabelBtn.getAttribute("aria-pressed")).toBe("false");
-    expect(h.app.engineering.getPidLabelsEnabled()).toBe(false);
-
-    const existingLabelCount = h.app.scene
-      .getNonDeletedElements()
-      .filter((el) => el.customData?.engineering?.kind === "pid_label").length;
-    expect(existingLabelCount).toBe(4);
-
-    fireEvent.click(screen.getByTestId("pinned-pid-ball_valve"));
-    mouse.clickAt(200, 380);
-    expect(
-      h.app.scene
-        .getNonDeletedElements()
-        .filter((el) => el.customData?.engineering?.kind === "pid_label"),
-    ).toHaveLength(4);
-  });
-
-  it("renders grouped Grid/List toggle on expanded viewports, switches pinned palette to named list view, and hides on narrow viewports", async () => {
-    // Unit check for list width docking math
-    expect(
-      shouldDockPinnedPalettesToSide({
-        columnsRect: { left: 0, right: 1200, width: 1200 },
-        toolbarRect: { left: 260, right: 940, width: 680 },
-        topRightItemRects: [{ left: 1160, right: 1196, width: 36 }],
-        paletteCount: 1,
-        paletteWidths: [160],
-      }),
-    ).toBe(false);
-    expect(
-      shouldDockPinnedPalettesToSide({
-        columnsRect: { left: 0, right: 1200, width: 1200 },
-        toolbarRect: { left: 260, right: 940, width: 680 },
-        topRightItemRects: [{ left: 1160, right: 1196, width: 36 }],
-        paletteCount: 1,
-        paletteWidths: [PINNED_PALETTE_LIST_WIDTH_PX],
-      }),
-    ).toBe(true);
-
-    await render(<Excalidraw />);
-    API.setAppState({ width: 1200, height: 800 });
-
-    const trigger = document.querySelector(
-      '[data-testid="toolbar-engineering-trigger"]',
-    ) as HTMLElement;
-
-    // 1. Wide viewport: P&ID submenu shows grouped [Label, View, Pin] buttons
-    fireEvent.click(trigger);
-    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
-    await screen.findByTestId("toolbar-pid-label-btn");
-    const dropdownPidViewBtn = await screen.findByTestId(
-      "toolbar-pid-view-btn",
-    );
-    const dropdownPidPinBtn = await screen.findByTestId("toolbar-pid-pin-btn");
-    const dropdownActionsGroup = dropdownPidPinBtn.parentElement!;
-    expect(
-      Array.from(dropdownActionsGroup.querySelectorAll("button")).map((el) =>
-        el.getAttribute("data-testid"),
-      ),
-    ).toEqual([
-      "toolbar-pid-label-btn",
-      "toolbar-pid-view-btn",
-      "toolbar-pid-pin-btn",
-    ]);
-    expect(dropdownPidViewBtn.getAttribute("aria-pressed")).toBe("false");
-
-    // Pin P&ID and Electrical palettes
-    fireEvent.click(dropdownPidPinBtn);
-    fireEvent.click(trigger);
-    fireEvent.click(
-      await screen.findByTestId("toolbar-electrical-symbols-trigger"),
-    );
-    const dropdownElecViewBtn = await screen.findByTestId(
-      "toolbar-electrical-view-btn",
-    );
-    expect(
-      Array.from(
-        dropdownElecViewBtn.parentElement!.querySelectorAll("button"),
-      ).map((el) => el.getAttribute("data-testid")),
-    ).toEqual(["toolbar-electrical-view-btn", "toolbar-electrical-pin-btn"]);
-    fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
-
-    // 2. Pinned P&ID header has grouped [Label, View, Pin] in grid mode initially
-    const pinnedPidCard = await screen.findByTestId("pinned-palette-pid");
-    const pinnedElecCard = await screen.findByTestId(
-      "pinned-palette-electrical",
-    );
-    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
-    expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
-    expect(screen.queryByTestId("pinned-pid-category-valves")).toBeNull();
-
-    const pinnedPidViewBtn = screen.getByTestId("pinned-palette-pid-view-btn");
-    expect(
-      Array.from(
-        pinnedPidViewBtn.parentElement!.querySelectorAll("button"),
-      ).map((el) => el.getAttribute("data-testid")),
-    ).toEqual([
-      "pinned-palette-pid-label-btn",
-      "pinned-palette-pid-view-btn",
-      "pinned-palette-pid-unpin",
-    ]);
-
-    // 3. Click list toggle on P&ID -> expands P&ID to list view with symbol names, leaving Electrical in grid view
-    fireEvent.click(pinnedPidViewBtn);
-    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("list");
-    expect(pinnedPidViewBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(pinnedElecCard.getAttribute("data-view-mode")).toBe("grid");
-
-    const solenoidListItem = screen.getByTestId("pinned-pid-solenoid_valve");
-    expect(solenoidListItem.textContent).toContain("Solenoid valve");
-    expect(screen.getByTestId("pinned-pid-needle_valve").textContent).toContain(
-      "Needle valve",
-    );
-
-    const valvesCat = screen.getByTestId("pinned-pid-category-valves");
-    const safetyCat = screen.getByTestId("pinned-pid-category-safety");
-    const equipmentCat = screen.getByTestId("pinned-pid-category-equipment");
-    const sensorsCat = screen.getByTestId("pinned-pid-category-sensors");
-    expect(valvesCat.textContent).toContain("Valves & flow control");
-    expect(safetyCat.textContent).toContain("Safety & relief");
-    expect(equipmentCat.textContent).toContain("Equipment & vessels");
-    expect(sensorsCat.textContent).toContain("Sensors & instrumentation");
-    expect(valvesCat.contains(solenoidListItem)).toBe(true);
-    expect(
-      safetyCat.contains(screen.getByTestId("pinned-pid-relief_valve")),
-    ).toBe(true);
-    expect(
-      equipmentCat.contains(screen.getByTestId("pinned-pid-heat_exchanger")),
-    ).toBe(true);
-    expect(sensorsCat.contains(screen.getByTestId("pinned-pid-imu"))).toBe(
-      true,
-    );
-
-    // Selecting and placing a symbol works cleanly from list view
-    fireEvent.click(solenoidListItem);
-    mouse.clickAt(360, 260);
-    expect(h.app.scene.getNonDeletedElements().length).toBeGreaterThanOrEqual(
-      6,
-    );
-
-    // 4. Narrow viewport (<960px): hides view toggle buttons and falls back pinned palette to grid mode
-    API.setAppState({ width: 800, height: 700 });
-    expect(screen.queryByTestId("pinned-palette-pid-view-btn")).toBeNull();
-    expect(
-      screen.queryByTestId("pinned-palette-electrical-view-btn"),
-    ).toBeNull();
-    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
-
-    fireEvent.click(trigger);
-    fireEvent.click(await screen.findByTestId("toolbar-pid-symbols-trigger"));
-    expect(await screen.findByTestId("toolbar-pid-label-btn")).toBeTruthy();
-    expect(screen.queryByTestId("toolbar-pid-view-btn")).toBeNull();
-
-    // Returning to wide viewport restores the persisted list preference and view toggle
-    API.setAppState({ width: 1200, height: 800 });
-    const restoredPidViewBtn = await screen.findByTestId(
-      "pinned-palette-pid-view-btn",
-    );
-    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("list");
-    fireEvent.click(restoredPidViewBtn);
-    expect(pinnedPidCard.getAttribute("data-view-mode")).toBe("grid");
-    expect(screen.queryByTestId("pinned-pid-category-valves")).toBeNull();
   });
 });

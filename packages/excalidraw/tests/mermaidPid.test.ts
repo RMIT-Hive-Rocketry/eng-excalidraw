@@ -51,6 +51,8 @@ const createRectVertex = ({
   },
 });
 
+const PID_SYMBOL_IDS = Object.keys(PID_SYMBOL_DESIGNATORS) as PidSymbolId[];
+
 describe("Mermaid P&ID parsing & translation", () => {
   describe("isPidMermaidDiagram and getMermaidFlowDirection", () => {
     it("detects opt-in %% pid / %% eng:pid directives only on flowcharts", () => {
@@ -83,29 +85,32 @@ describe("Mermaid P&ID parsing & translation", () => {
   });
 
   describe("resolvePidMermaidNode", () => {
-    it("resolves all 19 P&ID symbols via ISO prefixes without prefix collisions", () => {
-      const symbolIds = Object.keys(PID_SYMBOL_DESIGNATORS) as PidSymbolId[];
-      expect(symbolIds).toHaveLength(PID_SYMBOLS.length);
+    it("declares an ISO designator prefix for every P&ID symbol", () => {
+      expect(PID_SYMBOL_IDS).toHaveLength(PID_SYMBOLS.length);
+    });
 
-      for (const symbolId of symbolIds) {
+    it.each(PID_SYMBOL_IDS)(
+      "resolves %s from its ISO designator prefix",
+      (symbolId) => {
         const prefix = PID_SYMBOL_DESIGNATORS[symbolId];
         const nodeId = `${prefix}-01`;
-        const resolved = resolvePidMermaidNode(nodeId, nodeId);
-        expect(resolved).toEqual({
+        expect(resolvePidMermaidNode(nodeId, nodeId)).toEqual({
           symbolId,
           designator: `${prefix}-01`,
         });
-      }
+      },
+    );
 
-      // Ambiguous prefixes pick longest match (`PRV` vs `PR` vs `P`, `PT` vs `P`, `FT` vs `F`)
-      expect(resolvePidMermaidNode("PRV-02")?.symbolId).toBe("relief_valve");
-      expect(resolvePidMermaidNode("PR-02")?.symbolId).toBe(
-        "pressure_regulator",
-      );
-      expect(resolvePidMermaidNode("P-02")?.symbolId).toBe("pump");
-      expect(resolvePidMermaidNode("PT-02")?.symbolId).toBe("pressure_sensor");
-      expect(resolvePidMermaidNode("FT-02")?.symbolId).toBe("flow_meter");
-      expect(resolvePidMermaidNode("F-02")?.symbolId).toBe("filter");
+    // Ambiguous prefixes pick longest match (`PRV` vs `PR` vs `P`, `PT` vs `P`, `FT` vs `F`)
+    it.each([
+      ["PRV-02", "relief_valve"],
+      ["PR-02", "pressure_regulator"],
+      ["P-02", "pump"],
+      ["PT-02", "pressure_sensor"],
+      ["FT-02", "flow_meter"],
+      ["F-02", "filter"],
+    ])("resolves ambiguous prefix %s to %s by longest match", (nodeId, id) => {
+      expect(resolvePidMermaidNode(nodeId)?.symbolId).toBe(id);
     });
 
     it("supports underscored IDs, subtitles, explicit symbol IDs, bubble split tags, and generic node IDs", () => {
@@ -198,7 +203,10 @@ describe("Mermaid P&ID parsing & translation", () => {
   });
 
   describe("convertPidMermaidElements", () => {
-    it("translates P&ID vertices, preserves subgraphs & unmatched boxes, rebinds pipes to symbol_ports, and strips internal metadata", () => {
+    // Titled subgraph + P&ID tank/solenoid/sensor + an unmatched chamber box,
+    // wired by a labelled pipe, a pipe to the unmatched box, and two parallel
+    // signal lines sharing an edge ID.
+    const convertFeedSystem = () => {
       const skeletons: any[] = [
         // Titled subgraph container + title band must remain intact
         {
@@ -316,10 +324,14 @@ describe("Mermaid P&ID parsing & translation", () => {
         },
       ];
 
-      const elements = convertPidMermaidElements(
+      return convertPidMermaidElements(
         skeletons,
         "%% pid\nflowchart LR\nTK-01 -->|LOX| SV-01\nSV-01 --> Chamber",
       );
+    };
+
+    it("keeps non-P&ID nodes and subgraphs", () => {
+      const elements = convertFeedSystem();
 
       // Subgraph container + __title preserved
       expect(
@@ -333,6 +345,11 @@ describe("Mermaid P&ID parsing & translation", () => {
             (el.originalText ?? el.text) === "Combustion Chamber",
         ),
       ).toBe(true);
+    });
+
+    it("translates symbols and their designator labels", () => {
+      const elements = convertFeedSystem();
+
       // ISO 10628 tank designator, valve designator + subtitle, and split bubble tag + subtitle present
       const textValues = elements
         .filter((el) => isTextElement(el))
@@ -345,12 +362,22 @@ describe("Mermaid P&ID parsing & translation", () => {
       expect(textValues).toContain("01");
       expect(textValues).toContain("Tank Pressure");
 
-      const ports = elements.filter(
-        (el) => el.customData?.engineering?.kind === "symbol_port",
-      );
       // tank (2) + solenoid (3) + PT (1) = 6 ports
-      expect(ports).toHaveLength(6);
-      const portIds = new Set(ports.map((p) => p.id));
+      expect(
+        elements.filter(
+          (el) => el.customData?.engineering?.kind === "symbol_port",
+        ),
+      ).toHaveLength(6);
+    });
+
+    it("binds wires to ports and strips internal metadata", () => {
+      const elements = convertFeedSystem();
+
+      const portIds = new Set(
+        elements
+          .filter((el) => el.customData?.engineering?.kind === "symbol_port")
+          .map((el) => el.id),
+      );
 
       const arrows = elements.filter((el) => isArrowElement(el));
       expect(arrows.length).toBeGreaterThanOrEqual(4);
@@ -359,9 +386,9 @@ describe("Mermaid P&ID parsing & translation", () => {
       );
       expect(wireArrows).toHaveLength(4);
 
-      for (const wire of wireArrows) {
-        expect(wire.customData?.__mermaidPidEdgeKey).toBeUndefined();
-      }
+      expect(
+        wireArrows.map((wire) => wire.customData?.__mermaidPidEdgeKey),
+      ).toEqual([undefined, undefined, undefined, undefined]);
 
       // First wire (TK-01 -> SV-01) bound on both sides to symbol_ports & keeps LOX label
       const loxWire = wireArrows.find((w) => {

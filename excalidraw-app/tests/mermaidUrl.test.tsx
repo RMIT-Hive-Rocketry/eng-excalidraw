@@ -67,35 +67,33 @@ describe("Opening Mermaid diagrams via URL hash", () => {
     vi.restoreAllMocks();
   });
 
-  it("parses and decodes URI-encoded, base64-prefixed, and URL-safe base64 inline #mermaid hashes", async () => {
-    const diagram = "flowchart TD\n  A[Rocket + LOX Ω] --> B[Ignite]";
-
-    expect(parseMermaidHash("")).toBeNull();
-    expect(
-      parseMermaidHash("#url=https://example.com/a.excalidraw"),
-    ).toBeNull();
-    expect(parseMermaidHash("#mermaid=")).toBeNull();
-
-    // 1. Plain encodeURIComponent (preserving '+' and UTF-8)
-    const uriResult = await resolveMermaidFromHash(
-      `#mermaid=${encodeURIComponent(diagram)}`,
-    );
-    expect(uriResult).toEqual({ ok: true, definition: diagram });
-
-    // 2. Explicit base64: prefix (standard base64)
-    const prefixedResult = await resolveMermaidFromHash(
-      `#mermaid=base64:${encodeBase64Utf8(diagram)}`,
-    );
-    expect(prefixedResult).toEqual({ ok: true, definition: diagram });
-
-    // 3. Unprefixed URL-safe base64 auto-detected via Mermaid header
-    const urlSafeResult = await resolveMermaidFromHash(
-      `#mermaid=${encodeUrlSafeBase64Utf8(diagram)}`,
-    );
-    expect(urlSafeResult).toEqual({ ok: true, definition: diagram });
+  it.each([
+    ["an empty hash", ""],
+    ["a non-mermaid parameter", "#url=https://example.com/a.excalidraw"],
+    ["an empty #mermaid value", "#mermaid="],
+  ])("parseMermaidHash returns null for %s", (_label, hash) => {
+    expect(parseMermaidHash(hash)).toBeNull();
   });
 
-  it("fetches remote #mermaidUrl files and validates protocols, empty payloads, and size caps", async () => {
+  it.each([
+    // Plain encodeURIComponent (preserving '+' and UTF-8)
+    ["URI-encoded", encodeURIComponent],
+    // Explicit base64: prefix (standard base64)
+    [
+      "base64-prefixed",
+      (diagram: string) => `base64:${encodeBase64Utf8(diagram)}`,
+    ],
+    // Unprefixed URL-safe base64 auto-detected via Mermaid header
+    ["URL-safe base64", encodeUrlSafeBase64Utf8],
+  ])("decodes %s inline #mermaid hashes", async (_label, encode) => {
+    const diagram = "flowchart TD\n  A[Rocket + LOX Ω] --> B[Ignite]";
+
+    expect(await resolveMermaidFromHash(`#mermaid=${encode(diagram)}`)).toEqual(
+      { ok: true, definition: diagram },
+    );
+  });
+
+  it("fetches remote #mermaidUrl files over https", async () => {
     const remoteDiagram = "sequenceDiagram\n  Alice->>Bob: Telemetry OK";
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -109,26 +107,30 @@ describe("Opening Mermaid diagrams via URL hash", () => {
     );
     expect(okResult).toEqual({ ok: true, definition: remoteDiagram });
     expect(fetchMock).toHaveBeenCalledWith("https://example.com/diagram.mmd");
+  });
 
-    // Reject non-HTTP schemes (e.g. ftp:, data:)
-    const ftpScheme = await resolveMermaidFromHash(
-      `#mermaidUrl=${encodeURIComponent("ftp://example.com/diagram.mmd")}`,
-      fetchMock as unknown as typeof fetch,
-    );
-    expect(ftpScheme).toMatchObject({ ok: false });
+  it.each([
+    ["ftp:", "ftp://example.com/diagram.mmd"],
+    ["data:", "data:text/plain,flowchart%20TD"],
+  ])("rejects non-HTTP %s #mermaidUrl schemes", async (_label, url) => {
+    const fetchMock = vi.fn();
 
-    const dataScheme = await resolveMermaidFromHash(
-      `#mermaidUrl=${encodeURIComponent("data:text/plain,flowchart%20TD")}`,
-      fetchMock as unknown as typeof fetch,
-    );
-    expect(dataScheme).toMatchObject({ ok: false });
+    expect(
+      await resolveMermaidFromHash(
+        `#mermaidUrl=${encodeURIComponent(url)}`,
+        fetchMock as unknown as typeof fetch,
+      ),
+    ).toMatchObject({ ok: false });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-    // Reject HTTP errors
+  it("rejects #mermaidUrl responses with an HTTP error status", async () => {
     const httpErrFetch = vi.fn().mockResolvedValue({
       ok: false,
       status: 404,
       text: async () => "Not Found",
     } as unknown as Response);
+
     const httpErr = await resolveMermaidFromHash(
       `#mermaidUrl=${encodeURIComponent("https://example.com/missing.mmd")}`,
       httpErrFetch as unknown as typeof fetch,
@@ -137,8 +139,9 @@ describe("Opening Mermaid diagrams via URL hash", () => {
       ok: false,
       error: "Failed to fetch Mermaid diagram (HTTP 404).",
     });
+  });
 
-    // Reject whitespace-only inline payload
+  it("rejects whitespace-only inline #mermaid payloads", async () => {
     const emptyRes = await resolveMermaidFromHash(
       `#mermaid=${encodeURIComponent("   \n  ")}`,
     );
@@ -146,8 +149,9 @@ describe("Opening Mermaid diagrams via URL hash", () => {
       ok: false,
       error: "Empty Mermaid diagram in #mermaid parameter.",
     });
+  });
 
-    // Reject oversized payloads above MAX_MERMAID_URL_LENGTH
+  it("rejects inline #mermaid payloads above MAX_MERMAID_URL_LENGTH", async () => {
     const oversized = `flowchart TD\n${"A --> B\n".repeat(
       Math.ceil(MAX_MERMAID_URL_LENGTH / 7),
     )}`;

@@ -12,7 +12,7 @@
 An [Excalidraw](https://github.com/excalidraw/excalidraw) fork with engineering drafting, dimensioning, LaTeX, and schematic symbol tools.
 
 >[!IMPORTANT]
-> Go to website: [here]([eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com))
+> Go to website: [eng-excalidraw.hiverocketry.com](https://eng-excalidraw.hiverocketry.com)
 
 <!-- prettier-ignore -->
 > [!NOTE]

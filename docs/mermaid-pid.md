@@ -1,5 +1,7 @@
 # Mermaid P&ID & URL Import
 
+This was designed to me used my LLMs, but you can give it a go if you want. 
+
 Add a `%% pid` (or `%% eng:pid`) comment anywhere in a Mermaid `flowchart LR` / `flowchart TD` diagram to translate matched nodes into grouped P&ID symbols, snap ports, ISO 10628 labels, and piped wires:
 
 - **ISO designator shorthand**: Prefix node IDs or labels with `<PREFIX>-<NUM>` (`MV`, `NV`, `BV`, `SV`, `CV`, `PR`, `PRV`, `BD`, `F`, `P`, `TK`, `PT`, `TT`, `FT`, `TC`, `LC`, `LT`, `IMU`, `HX`) — e.g., `TK-01[LOX Tank]`, `SV-01[Main LOX]`, `PT-01`.

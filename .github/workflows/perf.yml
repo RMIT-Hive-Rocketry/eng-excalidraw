@@ -1,0 +1,100 @@
+name: Performance
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Comma-separated scenario IDs (blank = all)"
+        required: false
+        default: ""
+      iterations:
+        description: "Iterations per build (rounded up to even)"
+        required: false
+        default: "4"
+      base:
+        description: "Base git ref or URL to compare against"
+        required: false
+        default: "master"
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    if: >-
+      github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'perf')
+
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.x
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run engineering micro-benchmarks
+        continue-on-error: true
+        run: |
+          echo "## Micro-benchmarks (\`pnpm perf:bench\`)" > bench-summary.md
+          echo '```' >> bench-summary.md
+          pnpm perf:bench >> bench-summary.md 2>&1 || true
+          echo '```' >> bench-summary.md
+
+      - name: Compare browser perf against base
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || inputs.base || 'master' }}
+          SCENARIOS: ${{ inputs.scenario || '' }}
+          ITERATIONS: ${{ inputs.iterations || '4' }}
+        run: |
+          ARGS="--base ${BASE_REF} --iterations ${ITERATIONS} --check-budgets --out perf-report.json --markdown perf-summary.md"
+          if [ -n "${SCENARIOS}" ]; then
+            ARGS="${ARGS} --scenario ${SCENARIOS}"
+          fi
+          pnpm perf:compare ${ARGS}
+
+      - name: Write job summary
+        if: always()
+        run: |
+          if [ -f perf-summary.md ]; then
+            cat perf-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f bench-summary.md ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload perf artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-report
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            perf-report.json
+            perf-summary.md
+            bench-summary.md

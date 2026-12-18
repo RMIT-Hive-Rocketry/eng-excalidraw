@@ -1,0 +1,21 @@
+{
+  "deterministic": {
+    "maxFailedSamples": 0,
+    "absolute": {
+      "eng-pointer-coords": {
+        "layoutCount": { "max": 0 },
+        "recalcStyleCount": { "max": 0 }
+      }
+    },
+    "relative": {
+      "eng-editor-load": {
+        "jsBytes": { "maxPercentIncrease": 2.0 }
+      }
+    }
+  },
+  "timingWarnings": {
+    "significanceAlpha": 0.05,
+    "maxPercentIncrease": 15.0,
+    "metrics": ["ready", "frameMean", "frameP95", "coldRenderMs", "warmRenderP95", "importMs", "exportMs"]
+  }
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { MIME_TYPES, randomId } from "@excalidraw/common";
 import {
+  LinearElementEditor,
   getCommonBounds,
   getNonDeletedElements,
   newArrowElement,
@@ -10,9 +11,13 @@ import {
   newImageElement,
   newLinearElement,
 } from "@excalidraw/element";
-import { pointFrom, type LocalPoint } from "@excalidraw/math";
+import { pointFrom, type LocalPoint, type Radians } from "@excalidraw/math";
 
-import { DEFAULT_DRAWING_SCALE } from "@excalidraw/engineering";
+import {
+  DEFAULT_DRAWING_SCALE,
+  computeLinearDimensionGeometry,
+  computeRadialDimensionGeometry,
+} from "@excalidraw/engineering";
 
 import type { FileId, ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -1390,5 +1395,119 @@ describe("Regular Excalidraw import compatibility", () => {
       kind: "elbow_style",
       sharpElbow: true,
     });
+  });
+
+  it("bakes rotated linear and radial dimensions using the true element rotation center", () => {
+    const linearDim = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 300,
+        y: 300,
+        angle: (Math.PI / 2) as Radians,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+        startArrowhead: "arrow",
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: 40,
+            extGap: 4,
+            extOvershoot: 8,
+          },
+        },
+      },
+    );
+    const linearGeom = computeLinearDimensionGeometry(
+      linearDim.points[0],
+      linearDim.points[1],
+      40,
+      4,
+      8,
+    );
+    const expectedLinearStart = LinearElementEditor.getPointGlobalCoordinates(
+      linearDim,
+      pointFrom<LocalPoint>(linearGeom.dimStart[0], linearGeom.dimStart[1]),
+      new Map(),
+    );
+    const expectedLinearEnd = LinearElementEditor.getPointGlobalCoordinates(
+      linearDim,
+      pointFrom<LocalPoint>(linearGeom.dimEnd[0], linearGeom.dimEnd[1]),
+      new Map(),
+    );
+
+    const bakedLinear = bakeEngineeringElementsForStandardExcalidraw(
+      [linearDim],
+      { engineeringScale: DEFAULT_DRAWING_SCALE },
+    );
+    const bakedLinearArrow = bakedLinear.find(
+      (el) => el.type === "arrow",
+    ) as any;
+    expect(bakedLinearArrow).toBeDefined();
+    expect(bakedLinearArrow.x).toBeCloseTo(expectedLinearStart[0], 4);
+    expect(bakedLinearArrow.y).toBeCloseTo(expectedLinearStart[1], 4);
+    expect(bakedLinearArrow.x + bakedLinearArrow.points[1][0]).toBeCloseTo(
+      expectedLinearEnd[0],
+      4,
+    );
+    expect(bakedLinearArrow.y + bakedLinearArrow.points[1][1]).toBeCloseTo(
+      expectedLinearEnd[1],
+      4,
+    );
+
+    const radialDim = newElementWith(
+      newArrowElement({
+        type: "arrow",
+        x: 500,
+        y: 300,
+        angle: (Math.PI / 2) as Radians,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(50, 0)],
+        startArrowhead: "arrow",
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_radial",
+            mode: "diameter",
+          },
+        },
+      },
+    );
+    const radialGeom = computeRadialDimensionGeometry(
+      radialDim.points[0],
+      radialDim.points[1],
+      "diameter",
+    );
+    const expectedRadialStart = LinearElementEditor.getPointGlobalCoordinates(
+      radialDim,
+      pointFrom<LocalPoint>(radialGeom.lineStart[0], radialGeom.lineStart[1]),
+      new Map(),
+    );
+    const expectedRadialEnd = LinearElementEditor.getPointGlobalCoordinates(
+      radialDim,
+      pointFrom<LocalPoint>(radialGeom.lineEnd[0], radialGeom.lineEnd[1]),
+      new Map(),
+    );
+
+    const bakedRadial = bakeEngineeringElementsForStandardExcalidraw(
+      [radialDim],
+      { engineeringScale: DEFAULT_DRAWING_SCALE },
+    );
+    const bakedRadialArrow = bakedRadial.find(
+      (el) => el.type === "arrow",
+    ) as any;
+    expect(bakedRadialArrow).toBeDefined();
+    expect(bakedRadialArrow.x).toBeCloseTo(expectedRadialStart[0], 4);
+    expect(bakedRadialArrow.y).toBeCloseTo(expectedRadialStart[1], 4);
+    expect(bakedRadialArrow.x + bakedRadialArrow.points[1][0]).toBeCloseTo(
+      expectedRadialEnd[0],
+      4,
+    );
+    expect(bakedRadialArrow.y + bakedRadialArrow.points[1][1]).toBeCloseTo(
+      expectedRadialEnd[1],
+      4,
+    );
   });
 });

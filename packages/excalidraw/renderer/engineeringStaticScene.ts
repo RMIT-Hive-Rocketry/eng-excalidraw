@@ -17,6 +17,28 @@ const POLAR_BOLD_RAY_STEP_DEG = 45;
 const ISO_COS_30 = Math.sqrt(3) / 2;
 const ISO_SLOPE = 0.5 / ISO_COS_30; // tan(30°) = 1 / sqrt(3)
 
+interface PolarDiameter {
+  readonly cos: number;
+  readonly sin: number;
+  readonly isBold: boolean;
+}
+
+// Opposite rays (θ and θ + 180°) always share bold/thin parity because
+// 180 % POLAR_BOLD_RAY_STEP_DEG === 0, so 12 diameters replace 24 rays and
+// avoid overlapping line caps at the origin.
+const POLAR_DIAMETERS: readonly PolarDiameter[] = Array.from(
+  { length: 180 / POLAR_RAY_STEP_DEG },
+  (_, index) => {
+    const deg = index * POLAR_RAY_STEP_DEG;
+    const rad = (deg * Math.PI) / 180;
+    return {
+      cos: Math.cos(rad),
+      sin: Math.sin(rad),
+      isBold: deg % POLAR_BOLD_RAY_STEP_DEG === 0,
+    };
+  },
+);
+
 interface GridRenderMetrics {
   readonly left: number;
   readonly top: number;
@@ -196,19 +218,20 @@ const strokePolarGrid = (
   height: number,
   scale: number,
 ) => {
-  const actualGridSize = gridSize * zoom.value;
-  if (actualGridSize < MIN_RENDERABLE_GRID_PX) {
+  const metrics = getGridRenderMetrics(
+    gridSize,
+    scrollX,
+    scrollY,
+    zoom,
+    width,
+    height,
+    scale,
+  );
+  if (!metrics) {
     return;
   }
 
-  const left = -scrollX;
-  const top = -scrollY;
-  const right = left + width;
-  const bottom = top + height;
-
-  const devicePixels = zoom.value * scale;
-  const thinWidth = Math.min(scale, devicePixels) / devicePixels;
-  const boldWidth = Math.min(scale, 2 * devicePixels) / devicePixels;
+  const { left, top, right, bottom, thinWidth, boldWidth, showMinor } = metrics;
 
   const maxRadius = Math.hypot(
     Math.max(Math.abs(left), Math.abs(right)),
@@ -222,36 +245,73 @@ const strokePolarGrid = (
           top > 0 ? top : bottom < 0 ? bottom : 0,
         );
 
+  const hasBoldRings = gridStep > 1;
+  const startRing = Math.max(1, Math.floor(minRadius / gridSize));
+  const endRing = Math.ceil(maxRadius / gridSize) + 1;
+  const rayLength = maxRadius + gridSize;
+
   context.save();
   context.translate(scrollX, scrollY);
 
-  const startRing = Math.max(1, Math.floor(minRadius / gridSize));
-  const endRing = Math.ceil(maxRadius / gridSize) + 1;
-  for (let k = startRing; k <= endRing; k++) {
-    const isBold = gridStep > 1 && k % gridStep === 0;
-    if (!isBold && actualGridSize < MIN_MINOR_GRID_PX) {
-      continue;
+  // Batch directly on the 2D context instead of `new Path2D()` because
+  // Excalidraw supports headless host environments without global `Path2D`.
+  // Pass 1: thin/regular rings + diameters.
+  context.beginPath();
+  context.lineWidth = thinWidth;
+  context.strokeStyle = colors.regular;
+
+  if (showMinor) {
+    for (let k = startRing; k <= endRing; k++) {
+      if (hasBoldRings && k % gridStep === 0) {
+        continue;
+      }
+      const r = k * gridSize;
+      // Canvas 2D connects the previous subpath's endpoint to the start of a
+      // new `arc()` with a straight line unless we explicitly `moveTo` first.
+      context.moveTo(r, 0);
+      context.arc(0, 0, r, 0, Math.PI * 2);
     }
-    const r = k * gridSize;
-    context.beginPath();
-    context.lineWidth = isBold ? boldWidth : thinWidth;
-    context.strokeStyle = isBold ? colors.bold : colors.regular;
-    context.arc(0, 0, r, 0, Math.PI * 2);
-    context.stroke();
   }
 
-  // Radial rays every 15° (bold every 45°)
-  const rayLength = maxRadius + gridSize;
-  for (let deg = 0; deg < 360; deg += POLAR_RAY_STEP_DEG) {
-    const isBold = deg % POLAR_BOLD_RAY_STEP_DEG === 0;
-    const rad = (deg * Math.PI) / 180;
-    context.beginPath();
-    context.lineWidth = isBold ? boldWidth : thinWidth;
-    context.strokeStyle = isBold ? colors.bold : colors.regular;
-    context.moveTo(0, 0);
-    context.lineTo(Math.cos(rad) * rayLength, Math.sin(rad) * rayLength);
-    context.stroke();
+  for (const diameter of POLAR_DIAMETERS) {
+    if (diameter.isBold) {
+      continue;
+    }
+    const dx = diameter.cos * rayLength;
+    const dy = diameter.sin * rayLength;
+    context.moveTo(-dx, -dy);
+    context.lineTo(dx, dy);
   }
+  context.stroke();
+
+  // Pass 2: bold/major rings + diameters.
+  context.beginPath();
+  context.lineWidth = boldWidth;
+  context.strokeStyle = colors.bold;
+
+  if (hasBoldRings) {
+    for (
+      let k = Math.ceil(startRing / gridStep) * gridStep;
+      k <= endRing;
+      k += gridStep
+    ) {
+      const r = k * gridSize;
+      // Explicitly start a new subpath so Canvas does not connect rings.
+      context.moveTo(r, 0);
+      context.arc(0, 0, r, 0, Math.PI * 2);
+    }
+  }
+
+  for (const diameter of POLAR_DIAMETERS) {
+    if (!diameter.isBold) {
+      continue;
+    }
+    const dx = diameter.cos * rayLength;
+    const dy = diameter.sin * rayLength;
+    context.moveTo(-dx, -dy);
+    context.lineTo(dx, dy);
+  }
+  context.stroke();
 
   context.restore();
 };

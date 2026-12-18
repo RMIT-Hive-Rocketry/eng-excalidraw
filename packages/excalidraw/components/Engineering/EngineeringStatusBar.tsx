@@ -32,7 +32,7 @@ const DEFAULT_COORDS_HEIGHT = 24;
  * Renders the live cursor (X, Y) coordinate readout in the active scale units.
  *
  * WORKAROUND (standalone <canvas> instead of a DOM <span>):
- * Blink performance traces (`trace2.json`) showed that even when mutating a
+ * Blink performance traces showed that even when mutating a
  * single persistent Text node inside a `contain: strict` fixed-size <span>,
  * placing it inside the flex `.engineering-status-bar` caused Blink's relayout
  * boundary check to fail and bubble `InvalidateLayout` to `#document` (~14

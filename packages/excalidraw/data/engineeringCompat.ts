@@ -7,7 +7,9 @@ import {
   randomId,
 } from "@excalidraw/common";
 import {
+  LinearElementEditor,
   computeWireJunctionDots,
+  getBoundsFromPoints,
   getDimensionLabelInfo,
   isLinearElement,
   newArrowElement,
@@ -41,6 +43,7 @@ import {
 
 import type {
   Arrowhead,
+  ElementsMap,
   ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawLinearElement,
@@ -238,36 +241,28 @@ const normalizeUprightAngle = (angleRad: number): number => {
   return angle;
 };
 
+const EMPTY_ELEMENTS_MAP: ElementsMap = new Map();
+
 const makeToScenePoint = (element: ExcalidrawLinearElement) => {
-  if (!element.angle) {
+  if (!element.angle || element.points.length < 2) {
     return (p: readonly [number, number]): [number, number] => [
       element.x + p[0],
       element.y + p[1],
     ];
   }
 
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [px, py] of element.points) {
-    if (px < minX) {
-      minX = px;
-    }
-    if (py < minY) {
-      minY = py;
-    }
-    if (px > maxX) {
-      maxX = px;
-    }
-    if (py > maxY) {
-      maxY = py;
-    }
-  }
-  const center = pointFrom<GlobalPoint>(
-    element.x + (minX + maxX) / 2,
-    element.y + (minY + maxY) / 2,
+  const [, , , , absCx, absCy] = LinearElementEditor.getElementAbsoluteCoords(
+    element,
+    EMPTY_ELEMENTS_MAP,
   );
+  let cx = absCx;
+  let cy = absCy;
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) {
+    const [minX, minY, maxX, maxY] = getBoundsFromPoints(element.points);
+    cx = element.x + (minX + maxX) / 2;
+    cy = element.y + (minY + maxY) / 2;
+  }
+  const center = pointFrom<GlobalPoint>(cx, cy);
 
   return (p: readonly [number, number]): [number, number] => {
     const rotated = pointRotateRads(

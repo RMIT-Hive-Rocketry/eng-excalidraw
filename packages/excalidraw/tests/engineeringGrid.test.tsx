@@ -5,15 +5,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SIDEBAR, ENGINEERING_SIDEBAR_TAB } from "@excalidraw/common";
 
 import {
+  actionSetEngineeringGridMode,
+  actionToggleCleanCadPreset,
+} from "../actions/actionEngineering";
+import {
   ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
   ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
 } from "../components/App.engineering";
 import { ENGINEERING_TOOLS_SEEN_STORAGE_KEY } from "../components/Engineering/EngineeringToolsDropdown";
+import { t } from "../i18n";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { render } from "./test-utils";
+
+import type { TranslationKeys } from "../i18n";
 
 const { h } = window;
 
@@ -49,6 +56,17 @@ describe("Engineering grid mode & snapping", () => {
       ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY,
     );
     window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
+  });
+
+  it("uses valid i18n keys for engineering action labels", () => {
+    for (const action of [
+      actionToggleCleanCadPreset,
+      actionSetEngineeringGridMode,
+    ]) {
+      expect(typeof action.label).toBe("string");
+      const translated = t(action.label as TranslationKeys);
+      expect(translated).toBeTruthy();
+    }
   });
 
   it("renders a segmented Grid radiogroup in both the sidebar and the status bar", async () => {

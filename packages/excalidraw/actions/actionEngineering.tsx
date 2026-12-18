@@ -9,7 +9,7 @@ import { register } from "./register";
 
 export const actionToggleCleanCadPreset = register<boolean | undefined>({
   name: "toggleCleanCadPreset",
-  label: "Clean CAD preset",
+  label: "engineering.toggleCadPreset",
   keywords: ["cad", "engineering", "architect", "roughness", "sketchy"],
   trackEvent: false,
   viewMode: false,
@@ -47,7 +47,7 @@ export const actionSetEngineeringGridMode = register<
   EngineeringGridMode | "none"
 >({
   name: "setEngineeringGridMode",
-  label: "Engineering grid mode",
+  label: "engineering.gridLabel",
   keywords: ["grid", "blank", "isometric", "polar", "cartesian"],
   trackEvent: false,
   viewMode: true,

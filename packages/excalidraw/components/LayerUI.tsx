@@ -180,6 +180,7 @@ const LayerUI = ({
   onLockToggle,
   onPenModeToggle,
   showExitZenModeBtn,
+  langCode,
   renderTopLeftUI,
   renderTopRightUI,
   renderCustomStats,
@@ -854,7 +855,7 @@ const LayerUI = ({
       appState.openDialog?.name !== "elementLinkSelector",
     `${stylesPanelMode}-${toolbarFoldedCount}-${isSidebarDockedAndFits}-${Boolean(
       appState.openSidebar,
-    )}`,
+    )}-${langCode}`,
   );
 
   const layerUIJSX = (

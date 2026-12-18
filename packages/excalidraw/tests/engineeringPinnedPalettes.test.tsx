@@ -12,6 +12,7 @@ import {
   PINNED_PALETTE_LIST_WIDTH_PX,
   shouldDockPinnedPalettesToSide,
 } from "../components/Engineering/PinnedSymbolPalettes";
+import { defaultLang, setLanguage } from "../i18n";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -415,5 +416,100 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     expect(
       window.localStorage.getItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY),
     ).toBe("ansi");
+  });
+
+  it("re-measures pinned palette docking when langCode switches between LTR and RTL", async () => {
+    const origGetBoundingClientRect =
+      HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (
+          this.classList.contains("excalidraw-container") ||
+          this.classList.contains("exc-region-columns")
+        ) {
+          return {
+            x: 0,
+            y: 0,
+            left: 0,
+            top: 0,
+            right: 1440,
+            bottom: 800,
+            width: 1440,
+            height: 800,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        if (this.classList.contains("App-toolbar-container")) {
+          // Asymmetric position: right side fits both pinned palettes (580px),
+          // left side does not (120px).
+          return {
+            x: 160,
+            y: 16,
+            left: 160,
+            top: 16,
+            right: 820,
+            bottom: 60,
+            width: 660,
+            height: 44,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        if (
+          this.parentElement?.classList.contains("exc-region-top-right-content")
+        ) {
+          const isRTL = document.documentElement.dir === "rtl";
+          const left = isRTL ? 4 : 1400;
+          return {
+            x: left,
+            y: 16,
+            left,
+            top: 16,
+            right: left + 36,
+            bottom: 52,
+            width: 36,
+            height: 36,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return origGetBoundingClientRect.call(this);
+      });
+
+    try {
+      window.localStorage.setItem(
+        ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+        JSON.stringify(["electrical", "pid"]),
+      );
+
+      const { rerender } = await render(<Excalidraw langCode="en" />);
+
+      const topContainer = await screen.findByTestId(
+        "engineering-pinned-palettes",
+      );
+      expect(topContainer.getAttribute("data-placement")).toBe("top");
+
+      rerender(<Excalidraw langCode="ar-SA" />);
+      await waitFor(() => {
+        expect(document.documentElement.dir).toBe("rtl");
+        expect(
+          screen
+            .getByTestId("engineering-pinned-palettes")
+            .getAttribute("data-placement"),
+        ).toBe("side");
+      });
+
+      rerender(<Excalidraw langCode="en" />);
+      await waitFor(() => {
+        expect(document.documentElement.dir).toBe("ltr");
+        expect(
+          screen
+            .getByTestId("engineering-pinned-palettes")
+            .getAttribute("data-placement"),
+        ).toBe("top");
+      });
+    } finally {
+      rectSpy.mockRestore();
+      await act(() => setLanguage(defaultLang));
+    }
   });
 });

@@ -101,27 +101,20 @@ describe("FloatingStatusStack", () => {
     expect(stack.style.getPropertyValue("--exc-status-bottom")).toBe("64px");
   });
 
-  it("keeps centering inside the footer band on wide viewports when bottom-center is empty or hidden", () => {
-    const empty = renderStack({ withStatusBar: false, regionsWidth: 1400 });
-    expect(empty.stack.style.getPropertyValue("--exc-status-inset")).toBe(
-      "204px",
-    );
-    expect(empty.stack.style.getPropertyValue("--exc-status-bottom")).toBe(
-      "16px",
-    );
-
-    const hidden = renderStack({
-      withStatusBar: true,
-      statusBarStyle: { visibility: "hidden" },
-      regionsWidth: 1400,
-    });
-    expect(hidden.stack.style.getPropertyValue("--exc-status-inset")).toBe(
-      "204px",
-    );
-    expect(hidden.stack.style.getPropertyValue("--exc-status-bottom")).toBe(
-      "16px",
-    );
-  });
+  it.each([
+    ["empty", { withStatusBar: false }],
+    [
+      "hidden",
+      { withStatusBar: true, statusBarStyle: { visibility: "hidden" } },
+    ],
+  ] as const)(
+    "keeps centering inside the footer band on wide viewports when bottom-center is %s",
+    (_label, options) => {
+      const { stack } = renderStack({ ...options, regionsWidth: 1400 });
+      expect(stack.style.getPropertyValue("--exc-status-inset")).toBe("204px");
+      expect(stack.style.getPropertyValue("--exc-status-bottom")).toBe("16px");
+    },
+  );
 
   it("still lifts above the footer band when viewport space between left and right controls is too narrow", () => {
     const { stack } = renderStack({ withStatusBar: false, regionsWidth: 680 });

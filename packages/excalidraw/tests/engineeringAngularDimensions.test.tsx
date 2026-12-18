@@ -2,9 +2,14 @@ import React from "react";
 import { act, fireEvent, queryByTestId, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { getDimensionLabelInfo, newElementWith } from "@excalidraw/element";
+import { sceneCoordsToViewportCoords } from "@excalidraw/common";
+import {
+  getDimensionLabelInfo,
+  LinearElementEditor,
+  newElementWith,
+} from "@excalidraw/element";
 import { computeAngularDimensionGeometry } from "@excalidraw/engineering";
-import { pointFrom, type LocalPoint } from "@excalidraw/math";
+import { pointFrom, type LocalPoint, type Radians } from "@excalidraw/math";
 
 import { Excalidraw } from "../index";
 import { renderEngineeringInteractiveOverlay } from "../renderer/engineeringInteractiveScene";
@@ -733,5 +738,72 @@ describe("Engineering angular dimension smaller/larger angle side", () => {
       getAngular().customData.engineering.useLargerAngle,
     );
     expect((geomAfter.angleRad * 180) / Math.PI).toBeCloseTo(240, 2);
+  });
+});
+
+describe("rotated dimension label editor positioning", () => {
+  it("positions the inline editor using the element's true rotation center", async () => {
+    await render(<Excalidraw />);
+    API.setAppState({
+      width: 1200,
+      height: 800,
+      engineeringScale: {
+        pixelsPerUnit: 2,
+        unit: "mm",
+        precision: 1,
+        showScaleBar: false,
+      },
+    });
+
+    const dim = newElementWith(
+      API.createElement({
+        type: "arrow",
+        x: 300,
+        y: 300,
+        angle: (Math.PI / 2) as Radians,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+        startArrowhead: "arrow",
+        endArrowhead: "arrow",
+      }),
+      {
+        customData: {
+          engineering: {
+            kind: "dimension_linear",
+            offset: 40,
+            extGap: 4,
+            extOvershoot: 8,
+          },
+        },
+      },
+    );
+    API.setElements([dim]);
+    API.setSelectedElements([dim]);
+
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    const labelInfo = getDimensionLabelInfo(dim, h.state.engineeringScale)!;
+    const [expectedSceneX, expectedSceneY] =
+      LinearElementEditor.getPointGlobalCoordinates(
+        dim,
+        pointFrom<LocalPoint>(labelInfo.x, labelInfo.y),
+        elementsMap,
+      );
+    const { x: expectedViewX, y: expectedViewY } = sceneCoordsToViewportCoords(
+      { sceneX: expectedSceneX, sceneY: expectedSceneY },
+      h.app.state,
+    );
+
+    act(() => {
+      h.app.engineering.startEditingDimension(dim.id);
+    });
+
+    const editor = await screen.findByTestId("engineering-dim-label-editor");
+    expect(parseFloat(editor.style.left)).toBeCloseTo(
+      expectedViewX - h.app.state.offsetLeft,
+      4,
+    );
+    expect(parseFloat(editor.style.top)).toBeCloseTo(
+      expectedViewY - h.app.state.offsetTop,
+      4,
+    );
   });
 });

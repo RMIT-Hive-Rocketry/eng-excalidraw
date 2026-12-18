@@ -8,7 +8,11 @@ import {
 } from "react";
 
 import { sceneCoordsToViewportCoords } from "@excalidraw/common";
-import { getDimensionLabelInfo, isLinearElement } from "@excalidraw/element";
+import {
+  getDimensionLabelInfo,
+  isLinearElement,
+  LinearElementEditor,
+} from "@excalidraw/element";
 import {
   computeAngularDimensionGeometry,
   computeLinearDimensionGeometry,
@@ -16,12 +20,7 @@ import {
   isDrawingScaleCalibrated,
   pxToWorld,
 } from "@excalidraw/engineering";
-import {
-  clamp,
-  pointFrom,
-  pointRotateRads,
-  type GlobalPoint,
-} from "@excalidraw/math";
+import { clamp, pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import { t } from "../../i18n";
 
@@ -181,35 +180,13 @@ export const DimensionLabelEditor = ({ app }: { app: App }) => {
   let sceneX = element.x + dimLabel.x;
   let sceneY = element.y + dimLabel.y;
   if (element.angle) {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const [px, py] of element.points) {
-      if (px < minX) {
-        minX = px;
-      }
-      if (py < minY) {
-        minY = py;
-      }
-      if (px > maxX) {
-        maxX = px;
-      }
-      if (py > maxY) {
-        maxY = py;
-      }
-    }
-    const center = pointFrom<GlobalPoint>(
-      element.x + (minX + maxX) / 2,
-      element.y + (minY + maxY) / 2,
+    const [rotatedX, rotatedY] = LinearElementEditor.getPointGlobalCoordinates(
+      element,
+      pointFrom<LocalPoint>(dimLabel.x, dimLabel.y),
+      app.scene.getNonDeletedElementsMap(),
     );
-    const rotated = pointRotateRads(
-      pointFrom<GlobalPoint>(sceneX, sceneY),
-      center,
-      element.angle,
-    );
-    sceneX = rotated[0];
-    sceneY = rotated[1];
+    sceneX = rotatedX;
+    sceneY = rotatedY;
   }
 
   const { x: viewX, y: viewY } = sceneCoordsToViewportCoords(

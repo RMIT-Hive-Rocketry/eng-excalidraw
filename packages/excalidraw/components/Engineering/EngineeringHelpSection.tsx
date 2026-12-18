@@ -49,7 +49,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Linear dimension",
         hints: ["Shift"],
         description:
-          "Drag to place a dimension; hold Shift to keep it horizontal or vertical. Snaps to nearby object edges/corners and updates automatically when the target moves, resizes, or rotates.",
+          "Drag to place a dimension; hold Shift to lock to 15° increments (Ctrl/Cmd disables snapping). Snaps to nearby object edges/corners and updates automatically when the target moves, resizes, or rotates.",
       },
       {
         title: "Edit calibrated length",
@@ -61,7 +61,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Angular & radial dimensions",
         hints: ["Double-click", "Shift 10°"],
         description:
-          "Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius/diameter callouts. Double-click an angular dimension to type an exact angle (° or rad) and press Enter or click away. Switch between Smaller and Larger angles in the left panel or Stats to measure reflex (> 180°) angles, and configure offset, tolerance, arc radius, or label override.",
+          "Click vertex, 1st ray, then 2nd ray for angles (hold Shift for 10° increments), or drag out radius callouts (hold Alt for diameter). Double-click an angular dimension to type an exact angle (° or rad) and press Enter or click away. Switch between Smaller and Larger angles in the left panel or Stats to measure reflex (> 180°) angles, and configure offset, tolerance, arc radius, or label override.",
       },
       {
         title: "Wire / Pipe tool",
@@ -79,7 +79,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Electrical & P&ID symbols",
         hints: ["Click / Drag", "Shift+R"],
         description:
-          "Open Engineering Tools in the top toolbar and pick an Electrical or P&ID symbol. The ghost preview anchors at pin 1 / the inlet port (snapping to nearby ports); press Shift+R to rotate around that anchor in 90° steps before clicking to place, or click-and-drag (Falstad-style) to rotate and extend leads.",
+          "Open Engineering Tools in the top toolbar and pick an Electrical or P&ID symbol. The ghost preview anchors at pin 1 / the inlet port (snapping to nearby ports); press Shift+R to rotate around that anchor in 90° steps before clicking to place, or click-and-drag (Falstad-style) to rotate and extend leads or stems (hold Alt to place multiple).",
       },
       {
         title: "Snap ports & standards",
@@ -95,7 +95,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
         title: "Component value suffixes",
         hints: ["Double-click"],
         description:
-          "Double-clicking a resistor or inductor body automatically appends Ω or H when entering component values.",
+          "Double-clicking an IEC resistor or inductor body pre-populates Ω or H when entering component values.",
       },
     ],
   },
@@ -104,7 +104,7 @@ export const ENGINEERING_HELP_GROUPS: readonly EngineeringHelpGroup[] = [
     caption: "Annotations, Math & Compatibility",
     items: [
       {
-        title: "Callout leader",
+        title: "Leader callout",
         description:
           "Place a bent leader arrow; a text box is automatically added to the flat shelf and focused for typing.",
       },

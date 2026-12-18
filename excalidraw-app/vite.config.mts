@@ -256,6 +256,7 @@ export default defineConfig(({ mode }) => {
           globIgnores: [
             "404.html",
             "llms.txt",
+            "llms-full.txt",
             "og-image.png",
             "robots.txt",
             "fonts.css",

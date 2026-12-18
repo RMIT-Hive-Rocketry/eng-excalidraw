@@ -90,7 +90,22 @@ describe("Engineering stroke styles, arch_tick & ShapeCache invalidation", () =>
     expect(ShapeCache.get(edited, null)).toBeUndefined();
   });
 
-  it("evicts ShapeCache on in-place mutateElement of customData or strokeStyle", () => {
+  it.each<[string, Parameters<typeof mutateElement>[2]]>([
+    ["strokeStyle", { strokeStyle: "center" }],
+    [
+      "customData",
+      {
+        customData: {
+          engineering: {
+            kind: "balloon",
+            number: 1,
+            prefix: "",
+            style: "numeric",
+          },
+        },
+      },
+    ],
+  ])("evicts ShapeCache on in-place mutateElement of %s", (_label, updates) => {
     const rect = newElement({
       type: "rectangle",
       x: 0,
@@ -101,22 +116,7 @@ describe("Engineering stroke styles, arch_tick & ShapeCache invalidation", () =>
     ShapeCache.generateElementShape(rect, null);
     expect(ShapeCache.get(rect, null)).toBeDefined();
 
-    mutateElement(rect, new Map(), { strokeStyle: "center" });
-    expect(ShapeCache.get(rect, null)).toBeUndefined();
-
-    ShapeCache.generateElementShape(rect, null);
-    expect(ShapeCache.get(rect, null)).toBeDefined();
-
-    mutateElement(rect, new Map(), {
-      customData: {
-        engineering: {
-          kind: "balloon",
-          number: 1,
-          prefix: "",
-          style: "numeric",
-        },
-      },
-    });
+    mutateElement(rect, new Map(), updates);
     expect(ShapeCache.get(rect, null)).toBeUndefined();
   });
 });

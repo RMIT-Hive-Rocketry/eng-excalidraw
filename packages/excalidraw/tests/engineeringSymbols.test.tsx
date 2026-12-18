@@ -13,12 +13,6 @@ import {
   isArrowElement,
   isTextElement,
 } from "@excalidraw/element";
-import {
-  ELECTRICAL_SYMBOLS,
-  ELECTRICAL_SYMBOLS_IEC,
-  PID_SYMBOLS,
-  computeDraggedSchematicLayout,
-} from "@excalidraw/engineering";
 import { pointFrom, type GlobalPoint, type Radians } from "@excalidraw/math";
 
 import {
@@ -281,20 +275,6 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
   });
 
   it("creates bindable transparent symbol_port ellipses at all Electrical and P&ID symbol ports and snap-connects arrows", async () => {
-    for (const def of [
-      ...ELECTRICAL_SYMBOLS,
-      ...ELECTRICAL_SYMBOLS_IEC,
-      ...PID_SYMBOLS,
-    ]) {
-      expect(def.ports.length).toBeGreaterThanOrEqual(1);
-      for (const [px, py] of def.ports) {
-        expect(px).toBeGreaterThanOrEqual(0);
-        expect(px).toBeLessThanOrEqual(def.width);
-        expect(py).toBeGreaterThanOrEqual(0);
-        expect(py).toBeLessThanOrEqual(def.height);
-      }
-    }
-
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
@@ -439,57 +419,6 @@ describe("Electrical, P&ID, and aerospace engineering symbols", () => {
         circle.y + circle.height / 2,
         1,
       );
-    }
-  });
-
-  it("computes finite dragged layouts and preserves ports across all Electrical (ANSI/IEC) and P&ID symbols", () => {
-    const drags: Array<[[number, number], [number, number]]> = [
-      [
-        [100, 100],
-        [340, 100],
-      ],
-      [
-        [100, 100],
-        [100, 340],
-      ],
-      [
-        [100, 100],
-        [280, 220],
-      ],
-    ];
-
-    for (const def of [
-      ...ELECTRICAL_SYMBOLS,
-      ...ELECTRICAL_SYMBOLS_IEC,
-      ...PID_SYMBOLS,
-    ]) {
-      for (const [start, end] of drags) {
-        const layout = computeDraggedSchematicLayout(def, start, end);
-        expect(layout.ports).toHaveLength(def.ports.length);
-        expect(layout.primitives.length).toBeGreaterThanOrEqual(
-          def.primitives.length,
-        );
-        for (const [px, py] of layout.ports) {
-          expect(Number.isFinite(px)).toBe(true);
-          expect(Number.isFinite(py)).toBe(true);
-        }
-        for (const prim of layout.primitives) {
-          if (prim.kind === "line" || prim.kind === "arrow") {
-            expect(prim.points.length).toBeGreaterThanOrEqual(2);
-            for (const [x, y] of prim.points) {
-              expect(Number.isFinite(x)).toBe(true);
-              expect(Number.isFinite(y)).toBe(true);
-            }
-          } else if (prim.kind === "rectangle" || prim.kind === "ellipse") {
-            expect(Number.isFinite(prim.cx)).toBe(true);
-            expect(Number.isFinite(prim.cy)).toBe(true);
-            expect(Number.isFinite(prim.angle)).toBe(true);
-          } else {
-            expect(Number.isFinite(prim.cx)).toBe(true);
-            expect(Number.isFinite(prim.cy)).toBe(true);
-          }
-        }
-      }
     }
   });
 

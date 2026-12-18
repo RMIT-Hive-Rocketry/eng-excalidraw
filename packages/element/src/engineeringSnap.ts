@@ -11,6 +11,7 @@ import {
   type Radians,
 } from "@excalidraw/math";
 
+import { getBoundsFromPoints, getElementAbsoluteCoords } from "./bounds";
 import { isBindableElement, isLinearElement } from "./typeChecks";
 
 import type {
@@ -181,6 +182,7 @@ const closestPointOnBindableOutlineLocal = (
 const getLinearPointsGlobal = (
   el: ExcalidrawLinearElement,
   allVertices: boolean,
+  elementsMap: ElementsMap,
 ): readonly [number, number][] => {
   if (el.points.length === 0) {
     return [];
@@ -196,28 +198,22 @@ const getLinearPointsGlobal = (
       el.y + el.points[idx][1],
     ]);
   }
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [px, py] of el.points) {
-    if (px < minX) {
-      minX = px;
-    }
-    if (py < minY) {
-      minY = py;
-    }
-    if (px > maxX) {
-      maxX = px;
-    }
-    if (py > maxY) {
-      maxY = py;
-    }
+  let cx: number;
+  let cy: number;
+  if (el.points.length >= 2) {
+    const [, , , , absCx, absCy] = getElementAbsoluteCoords(el, elementsMap);
+    cx = absCx;
+    cy = absCy;
+  } else {
+    cx = NaN;
+    cy = NaN;
   }
-  const rotCenter = pointFrom<GlobalPoint>(
-    el.x + (minX + maxX) / 2,
-    el.y + (minY + maxY) / 2,
-  );
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) {
+    const [minX, minY, maxX, maxY] = getBoundsFromPoints(el.points);
+    cx = el.x + (minX + maxX) / 2;
+    cy = el.y + (minY + maxY) / 2;
+  }
+  const rotCenter = pointFrom<GlobalPoint>(cx, cy);
   return indices.map((idx) => {
     const rotated = pointRotateRads(
       pointFrom<GlobalPoint>(
@@ -239,7 +235,7 @@ export const findDimensionSnapTarget = (
   sceneX: number,
   sceneY: number,
   elements: readonly NonDeletedExcalidrawElement[],
-  _elementsMap: ElementsMap,
+  elementsMap: ElementsMap,
   zoom: number,
   excludeElementId?: string,
   opts?: {
@@ -358,7 +354,7 @@ export const findDimensionSnapTarget = (
 
     if (isLinearElement(el)) {
       const includeSegments = Boolean(opts?.includeWireSegments);
-      const pts = getLinearPointsGlobal(el, includeSegments);
+      const pts = getLinearPointsGlobal(el, includeSegments, elementsMap);
       for (const pt of pts) {
         const dist = Math.hypot(pt[0] - sceneX, pt[1] - sceneY);
         if (dist <= anchorThreshold) {

@@ -221,6 +221,7 @@ type TooltipProps = {
    * `true` for the default delay, or a number of ms
    */
   delay?: boolean | number;
+  position?: "bottom" | "top";
 };
 
 export const Tooltip = ({
@@ -231,6 +232,7 @@ export const Tooltip = ({
   className,
   disabled,
   delay = false,
+  position = "bottom",
 }: TooltipProps) => {
   if (disabled) {
     return null;
@@ -239,7 +241,7 @@ export const Tooltip = ({
     <div
       className={clsx("excalidraw-tooltip-wrapper", className)}
       onPointerEnter={(event) =>
-        showTooltip(event.currentTarget, label, { long, delay })
+        showTooltip(event.currentTarget, label, { long, delay, position })
       }
       onPointerLeave={hideTooltip}
       style={style}

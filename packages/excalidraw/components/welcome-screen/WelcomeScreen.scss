@@ -45,11 +45,12 @@
     &--help {
       display: flex;
       position: absolute;
-      right: 0;
-      bottom: 100%;
+      right: 100%;
+      bottom: 0.25rem;
+      white-space: nowrap;
 
       :root[dir="rtl"] & {
-        left: 0;
+        left: 100%;
         right: auto;
       }
 
@@ -58,10 +59,8 @@
         width: 85px;
         height: 71px;
 
-        transform: scaleX(-1) rotate(80deg);
-
         :root[dir="rtl"] & {
-          transform: rotate(80deg);
+          transform: scaleX(-1);
         }
       }
     }

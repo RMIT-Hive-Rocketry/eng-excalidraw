@@ -75,6 +75,7 @@ import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
+import { GithubButton } from "./GithubButton";
 import { HelpButton } from "./HelpButton";
 import { FloatingStatusStack } from "./regions/FloatingStatusStack";
 import { RegionCluster } from "./regions/RegionItems";
@@ -407,6 +408,7 @@ const LayerUI = ({
       <div
         className={clsx("exc-regions", {
           "exc-regions--minimap": shouldRenderMinimap,
+          "exc-regions--github": defaultUIEnabled,
         })}
         style={
           {
@@ -739,11 +741,14 @@ const LayerUI = ({
                             <tunnels.WelcomeScreenHelpHintTunnel.Out />
                           )}
                           {defaultUIEnabled && (
-                            <HelpButton
-                              onClick={() =>
-                                actionManager.executeAction(actionShortcuts)
-                              }
-                            />
+                            <>
+                              <GithubButton />
+                              <HelpButton
+                                onClick={() =>
+                                  actionManager.executeAction(actionShortcuts)
+                                }
+                              />
+                            </>
                           )}
                         </div>,
                       ),

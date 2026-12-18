@@ -704,6 +704,12 @@ body.excalidraw-cursor-resize * {
     margin-bottom: calc(1rem + var(--minimap-height) + var(--minimap-gap));
   }
 
+  // the GitHub link button floats above the bottom-right help button: keep
+  // center-right panels (stats, pinned palettes) clear of it
+  .exc-regions--github .exc-region-center-right {
+    margin-bottom: calc(1rem + var(--lg-button-size) + 0.5rem);
+  }
+
   .exc-region-center-right {
     place-content: start end;
   }
@@ -888,6 +894,34 @@ body.excalidraw-cursor-resize * {
     // stay inside the viewport-status frame border when a follow-mode frame
     // is shown
     max-width: calc(100% - 2 * var(--viewport-status-frame-border-width));
+  }
+
+  .github-icon-wrapper {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    inset-inline-end: 0;
+  }
+
+  .github-icon {
+    @include outlineButtonStyles;
+    @include filledButtonOnCanvas;
+    @include buttonNoHighlight;
+
+    width: var(--lg-button-size);
+    height: var(--lg-button-size);
+    color: var(--button-color, var(--color-on-surface));
+    text-decoration: none;
+
+    &:hover,
+    &:active {
+      text-decoration: none;
+      color: var(--button-color, var(--color-on-surface));
+    }
+
+    svg {
+      width: var(--lg-icon-size);
+      height: var(--lg-icon-size);
+    }
   }
 
   .help-icon {

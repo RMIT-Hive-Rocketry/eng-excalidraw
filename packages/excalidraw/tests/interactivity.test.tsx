@@ -595,6 +595,7 @@ describe("ui={false}", () => {
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);
     expect(queryContainer(".zoom-actions")).toBe(null);
     expect(queryContainer(".undo-redo-buttons")).toBe(null);
+    expect(queryContainer(".github-icon")).toBe(null);
     expect(queryContainer(".help-icon")).toBe(null);
   });
 
@@ -668,6 +669,7 @@ describe("ui={{ enabled: ... }}", () => {
     expect(queryContainer(".App-toolbar")).toBe(null);
     expect(queryContainer(".main-menu-trigger")).toBe(null);
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);
+    expect(queryContainer(".github-icon")).toBe(null);
     expect(queryContainer(".help-icon")).toBe(null);
     expect(
       queryContainer(".excalidraw-container")!.classList.contains(

@@ -78,30 +78,30 @@ const getMathJaxPipeline = (): Promise<MathJaxPipeline> => {
 
       const adaptor = liteAdaptor();
       const handler = RegisterHTMLHandler(adaptor);
-      let html: ReturnType<typeof mathjax.document>;
       try {
         const tex = new TeX({
           packages: AllPackages.filter((pkg) => pkg !== "noundefined"),
         });
         const svg = new SVG({ fontCache: "none" });
-        html = mathjax.document("", { InputJax: tex, OutputJax: svg });
+        const html = mathjax.document("", { InputJax: tex, OutputJax: svg });
+
+        return {
+          convert: (latex: string, display: boolean) => {
+            tex.reset();
+            const node = html.convert(latex, { display });
+            const firstChild = adaptor.firstChild(node);
+            const htmlStr =
+              firstChild && "attributes" in firstChild
+                ? adaptor.outerHTML(firstChild)
+                : adaptor.innerHTML(node);
+            const svgMatch = htmlStr.match(/<svg[\s\S]*<\/svg>/);
+            return svgMatch ? svgMatch[0] : htmlStr;
+          },
+        };
       } catch (error) {
         mathjax.handlers.unregister(handler);
         throw error;
       }
-
-      return {
-        convert: (latex: string, display: boolean) => {
-          const node = html.convert(latex, { display });
-          const firstChild = adaptor.firstChild(node);
-          const htmlStr =
-            firstChild && "attributes" in firstChild
-              ? adaptor.outerHTML(firstChild)
-              : adaptor.innerHTML(node);
-          const svgMatch = htmlStr.match(/<svg[\s\S]*<\/svg>/);
-          return svgMatch ? svgMatch[0] : htmlStr;
-        },
-      };
     })().catch((error) => {
       if (pipelinePromise === pending) {
         pipelinePromise = null;

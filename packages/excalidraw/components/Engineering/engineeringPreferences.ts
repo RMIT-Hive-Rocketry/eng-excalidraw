@@ -21,6 +21,9 @@ export interface ArrowPrefsSnapshot {
 export const ENGINEERING_PINNED_PALETTES_STORAGE_KEY =
   "eng-excalidraw-pinned-symbol-palettes";
 
+export const DEFAULT_PINNED_SYMBOL_PALETTES: readonly EngineeringSymbolPalette[] =
+  ["electrical", "pid"];
+
 export const ENGINEERING_PINNED_PALETTE_VIEW_MODES_STORAGE_KEY =
   "eng-excalidraw-pinned-palette-view-modes";
 
@@ -55,7 +58,8 @@ export class EngineeringPreferencesStore {
     itemKey: string;
     timestamp: number;
   } | null = null;
-  private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] = [];
+  private pinnedSymbolPalettes: readonly EngineeringSymbolPalette[] =
+    DEFAULT_PINNED_SYMBOL_PALETTES;
   private pinnedPalettesLoaded = false;
   private pinnedPaletteViewModes: Readonly<
     Record<EngineeringSymbolPalette, PinnedPaletteViewMode>

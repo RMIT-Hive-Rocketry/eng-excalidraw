@@ -113,9 +113,7 @@ describe("P&ID designator labels", () => {
     expect(dropdownLabelBtn.getAttribute("aria-pressed")).toBe("true");
     expect(h.app.engineering.getPidLabelsEnabled()).toBe(true);
 
-    // Dropdown stays open cleanly so user can immediately pin P&ID palette
-    fireEvent.click(await screen.findByTestId("toolbar-pid-pin-btn"));
-
+    // P&ID palette is already pinned by default; verify the enabled toggle mirrors onto it
     const pinnedPidPalette = await screen.findByTestId("pinned-palette-pid");
     const pinnedLabelBtn = await screen.findByTestId(
       "pinned-palette-pid-label-btn",
@@ -253,8 +251,6 @@ describe("P&ID designator labels", () => {
   it("stops labelling newly placed symbols once the pinned toggle is switched off", async () => {
     await renderEditorWithPidLabels();
 
-    await openPidSubmenu();
-    fireEvent.click(await screen.findByTestId("toolbar-pid-pin-btn"));
     const pinnedLabelBtn = await screen.findByTestId(
       "pinned-palette-pid-label-btn",
     );

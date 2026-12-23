@@ -42,16 +42,10 @@ const testIdsOf = (container: HTMLElement) =>
     el.getAttribute("data-testid"),
   );
 
-/** Renders a wide viewport with both the P&ID and Electrical palettes pinned. */
+/** Renders a wide viewport with both the P&ID and Electrical palettes pinned (default). */
 const renderWithBothPalettesPinned = async () => {
   await render(<Excalidraw />);
   API.setAppState({ width: 1200, height: 800 });
-
-  await openPidSubmenu();
-  fireEvent.click(await screen.findByTestId("toolbar-pid-pin-btn"));
-
-  await openElectricalSubmenu();
-  fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
 
   return {
     pidCard: await screen.findByTestId("pinned-palette-pid"),

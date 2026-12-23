@@ -32,7 +32,48 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     window.localStorage.removeItem(ENGINEERING_ELECTRICAL_STANDARD_STORAGE_KEY);
   });
 
+  it("pins both Electrical and P&ID symbol palettes open by default and persists unpinning", async () => {
+    const { unmount } = await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+
+    const topCenter = document.querySelector(".exc-region-top-center");
+    expect(topCenter).toBeTruthy();
+
+    const electricalPalette = await screen.findByTestId(
+      "pinned-palette-electrical",
+    );
+    const pidPalette = await screen.findByTestId("pinned-palette-pid");
+    expect(topCenter?.contains(electricalPalette)).toBe(true);
+    expect(topCenter?.contains(pidPalette)).toBe(true);
+
+    const pinnedContainer = screen.getByTestId("engineering-pinned-palettes");
+    expect(pinnedContainer.getAttribute("data-placement")).toBe("top");
+    expect(
+      pinnedContainer.classList.contains("engineering-pinned-palettes--top"),
+    ).toBe(true);
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBeNull();
+
+    // Unpin both and verify the empty preference persists across remount
+    fireEvent.click(screen.getByTestId("pinned-palette-electrical-unpin"));
+    fireEvent.click(screen.getByTestId("pinned-palette-pid-unpin"));
+    expect(screen.queryByTestId("engineering-pinned-palettes")).toBeNull();
+    expect(
+      window.localStorage.getItem(ENGINEERING_PINNED_PALETTES_STORAGE_KEY),
+    ).toBe(JSON.stringify([]));
+
+    unmount();
+    await render(<Excalidraw />);
+    API.setAppState({ width: 1200, height: 800 });
+    expect(screen.queryByTestId("engineering-pinned-palettes")).toBeNull();
+  });
+
   it("pins and unpins Electrical and P&ID symbol palettes beside the top toolbar and places symbols on canvas click", async () => {
+    window.localStorage.setItem(
+      ENGINEERING_PINNED_PALETTES_STORAGE_KEY,
+      JSON.stringify([]),
+    );
     await render(<Excalidraw />);
     API.setAppState({ width: 1200, height: 800 });
 
@@ -402,9 +443,7 @@ describe("Pinned engineering symbol palettes & responsive controls", () => {
     ).toBe("iec");
     expect(screen.getByTestId("toolbar-electrical-resistor")).toBeTruthy();
 
-    // Pin Electrical palette from the still-open submenu and switch back to ANSI
-    fireEvent.click(await screen.findByTestId("toolbar-electrical-pin-btn"));
-
+    // Electrical palette is already pinned by default; verify it mirrors IEC and switch back to ANSI
     const pinnedIecBtn = await screen.findByTestId(
       "pinned-electrical-standard-iec",
     );
